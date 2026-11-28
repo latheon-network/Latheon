@@ -152,8 +152,8 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     const code = (await aud.textContent('#nonceOut')).trim();
 
     // ---- report with the keys of withdrawn notes
-    const buildReport = async (lines, codeText, withKeys) => {
-      await page.click('#tab-disclose');
+    const buildReport = async (lines, codeText, withKeys, kind = 'mixed') => {
+      await page.click('#tab-disclose'); await page.click('#rpKind-' + kind);
       await page.fill('#reportInput', lines.join('\n')); await page.fill('#reportNonceInput', codeText);
       if (withKeys) await page.check('#reportKeys'); else await page.uncheck('#reportKeys');
       await page.evaluate(() => { document.getElementById('reportStatus').textContent = ''; window.__latheonLastReport = null; });
@@ -206,8 +206,30 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     const otherCode = await buildReport([noteB], '999', false);
     const v5 = await verify(otherCode.text);
     rec('D12. A report made for another code: valid proofs, but the code column fails and the report is not accepted', /did not pass/.test(v5.status) && v5.rows[0][4] === '✓' && v5.rows[0][5] === '✗', v5.rows[0].slice(4, 7).join(' '));
-    const plainKey = await buildReport(['not a note'], code, false);
-    rec('D13. A line that is neither a note nor a master key is refused with its line number', /Line 1:/.test(plainKey.status), plainKey.status.slice(0, 80));
+    const plainKey = await buildReport(['latheon-v5:not-a-note'], code, false);
+    const noKey = await buildReport(['not a note at all'], code, false);
+    rec('D13. A broken note is refused with its line number; text with no note or key at all is refused as empty', /Line 1:/.test(plainKey.status) && /at least one note or master key/.test(noKey.status), plainKey.status.slice(0, 50) + ' · ' + noKey.status.slice(0, 40));
+
+    // ---- the user chooses what to add (notes, master keys, both, a payout file) and can load a downloaded .txt
+    const wantNote = await buildReport([key], code, false, 'note');
+    const wantMaster = await buildReport([noteB], code, false, 'master');
+    rec('D27. Mode "Notes" refuses a master key and mode "Master keys" refuses a note, each saying which mode to choose', /Line 1: this is a master key\. Choose “Master keys”/.test(wantNote.status) && /Line 1: this is a note\. Choose “Notes”/.test(wantMaster.status), wantNote.status.slice(0, 50) + ' · ' + wantMaster.status.slice(0, 40));
+    const noteFile = ['Latheon note: keep it private', 'Anyone who holds it can withdraw.', '', 'Network: Latheon Testnet', 'Pool: 50 LTH', '', 'Note:', noteB, ''].join('\n');
+    const keyFile = ['Latheon master key', '', 'Router: 0x…', 'Master key:', key, ''].join('\n');
+    const loadFile = async (kind, name, body) => {
+      await page.click('#tab-disclose'); await page.click('#rpKind-' + kind); await page.fill('#reportInput', '');
+      await page.setInputFiles('#reportFile', { name, mimeType: 'text/plain', buffer: Buffer.from(body) });
+      await page.waitForFunction(() => document.getElementById('reportFileOut').textContent.trim() !== '', null, { timeout: 10000 });
+      return { out: (await page.textContent('#reportFileOut')).trim(), field: await page.inputValue('#reportInput') };
+    };
+    const lf1 = await loadFile('note', 'latheon-note-50.txt', noteFile);
+    const lf2 = await loadFile('master', 'latheon-note-50.txt', noteFile);
+    const lf3 = await loadFile('master', 'latheon-master-key.txt', keyFile);
+    rec('D28. "Load from a file": the note is taken out of a downloaded note file; in "Master keys" the same file is refused with a hint; a master-key file gives the key',
+      lf1.field.trim() === noteB && /^Added 1 from latheon-note-50\.txt/.test(lf1.out) && lf2.field === '' && /No master key found .*It holds notes/.test(lf2.out) && lf3.field.trim() === key,
+      lf1.out.slice(0, 40) + ' · ' + lf2.out.slice(0, 50));
+    const pasted = await buildReport([keyFile], code, false, 'master');
+    rec('D29. A whole master-key file pasted as text: header lines skipped and counted, the report is made from the key', /Report ready: 4 notes/.test(pasted.status) && /lines without a note or key were skipped/.test(pasted.status), pasted.status.slice(0, 90));
 
     // ---- the old single-proof flow still works next to the report
     await page.click('#tab-disclose'); await page.fill('#discloseNoteInput', noteB); await page.fill('#auditorNonceInput', code);
@@ -274,9 +296,11 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     if (await page.locator('#poUseRelay').count() && await page.isVisible('#poUseRelay')) await page.uncheck('#poUseRelay');
     await page.click('#poPayBtn'); await waitText(page, '#poPayStatus', /Done:|stopped/, 900000);
     const paidQ = (await eth.getBalance(q1)) === 111n * E18 && (await eth.getBalance(q2)) === 23n * E18;
-    const rQ = await buildReport([payoutText], code, true);
+    const asNotes = await buildReport([payoutText], code, true, 'note');
+    const rQ = await buildReport([payoutText], code, true, 'payout');
     const vQ = rQ.text ? await verify(rQ.text) : { status: '', rows: [] };
     const sQ = (a) => a.slice(0, 6) + '…' + a.slice(-4), colQ = vQ.rows.map((c) => c[8]);
+    rec('D30. A payout file outside the "Payout file" mode is refused with a hint', /This is a payout file\. Choose “Payout file”/.test(asNotes.status), asNotes.status.slice(0, 60));
     rec('D26. Payout to two recipients from the wallet (111, 23 LTH), then the report from the payout file pasted as is: 8 notes valid, each recipient with exactly its own notes, labelled as the payout',
       paidQ && /Report ready: 8 notes, 134 LTH/.test(rQ.status) && /Every note in the report is valid/.test(vQ.status) && vQ.rows.length === 8 &&
       colQ.filter((x) => x === sQ(q1)).length === 3 && colQ.filter((x) => x === sQ(q2)).length === 5 && vQ.rows.every((c) => c[11] === 'payout to 2 recipients'),

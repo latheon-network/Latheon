@@ -448,8 +448,16 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
     <div class="a-step rep-block" id="reportBlock">
       <h4 data-i18n="rp.h4">Report for an accountant or auditor: many notes at once</h4>
       <p class="muted small" data-i18n="rp.lead">Paste notes and master keys, one per line. One proof is made for every note and all of them go into one file that the auditor checks in one step. Only notes you paste are included.</p>
-      <label class="field-label" for="reportInput" data-i18n="rp.field">Notes and master keys, one per line</label>
-      <textarea id="reportInput" placeholder="latheon-master:&lt;chainId&gt;:&lt;router&gt;:&lt;master&gt;&#10;latheon-v5:&lt;chainId&gt;:&lt;pool&gt;:&lt;spendKey&gt;:&lt;viewKey&gt;" spellcheck="false" autocomplete="off" style="min-height:90px"></textarea>
+      <div class="seg" role="group" aria-label="What you add" id="rpKindSeg">
+        <button type="button" id="rpKind-note" aria-pressed="true" data-i18n="rp.kNote">Notes</button>
+        <button type="button" id="rpKind-master" aria-pressed="false" data-i18n="rp.kMaster">Master keys</button>
+        <button type="button" id="rpKind-mixed" aria-pressed="false" data-i18n="rp.kMixed">Both</button>
+        <button type="button" id="rpKind-payout" aria-pressed="false" data-i18n="rp.kPayout">Payout file</button>
+      </div>
+      <label class="field-label" for="reportInput" id="reportInputLabel" data-i18n="rp.field_note">Notes, one per line</label>
+      <textarea id="reportInput" placeholder="latheon-v5:&lt;chainId&gt;:&lt;pool&gt;:&lt;spendKey&gt;:&lt;viewKey&gt;" spellcheck="false" autocomplete="off" style="min-height:90px"></textarea>
+      <div class="btn-row"><button type="button" class="secondary small" id="reportFileBtn" data-i18n="rp.fileBtn">Load from a file</button><input type="file" id="reportFile" accept=".txt,.json,text/plain,application/json" hidden></div>
+      <div class="muted small" id="reportFileOut" aria-live="polite"></div>
       <label class="field-label" for="reportNonceInput" data-i18n="field.nonce">Auditor's one-time code</label>
       <input id="reportNonceInput" placeholder="A number the auditor gave you" data-i18n-placeholder="field.noncePh" inputmode="numeric" autocomplete="off">
       <label class="check-row"><input type="checkbox" id="reportLink"> <span data-i18n="rp.link">V8 notes: prove which withdrawal is each note's (receipts, no keys)</span></label>
@@ -675,7 +683,13 @@ const I18N = {
     'au.pass': 'Verified: the sender controls this specific deposit. You did not receive their keys, their other deposits, or where funds were withdrawn to.',
     'au.fail': 'Not verified. See the details below.',
     'au.passNoCode': 'Proof valid and the deposit exists, but not verified against a code you issued: no code was generated on this page in this session. Only accept it if {code} is the code you gave; otherwise generate a code and ask for a new proof.',
-    'rp.h4': 'Report for an accountant or auditor: many notes at once', 'rp.lead': 'Paste notes and master keys, one per line. One proof is made for every note and all of them go into one file that the auditor checks in one step. Only notes you paste are included.',
+    'rp.h4': 'Report for an accountant or auditor: many notes at once', 'rp.lead': 'Choose what you add: notes, master keys, both, or a payout file. Paste it, or load the .txt file you downloaded (it is read in your browser only). One proof is made for every note and all of them go into one file that the auditor checks in one step. Only notes you add are included.',
+    'rp.kNote': 'Notes', 'rp.kMaster': 'Master keys', 'rp.kMixed': 'Both', 'rp.kPayout': 'Payout file',
+    'rp.field_note': 'Notes, one per line; optionally a label after “#” (project, period, department)', 'rp.field_master': 'Master keys, one per line; optionally a label after “#” (project, period, department)', 'rp.field_mixed': 'Notes and master keys, one per line; optionally a label after “#”', 'rp.field_payout': 'A payout file from the Payouts tab: paste it or load it',
+    'rp.fileBtn': 'Load from a file', 'rp.fileOk': 'Added {n} from {name}. The file was read in your browser only.', 'rp.fileOkPayout': 'Payout file {name} loaded. It was read in your browser only.', 'rp.fileBig': 'The file is too large (over 1 MB).',
+    'rp.fileNone_note': 'No note found in {name}.', 'rp.fileNone_master': 'No master key found in {name}.', 'rp.fileNone_mixed': 'No note or master key found in {name}.', 'rp.fileNoPayout': '{name} is not a payout file.',
+    'rp.hintMaster': ' It holds a master key: choose “Master keys” above.', 'rp.hintNote': ' It holds notes: choose “Notes” above.', 'rp.hintPayout': ' It is a payout file: choose “Payout file” above.',
+    'rp.errWantNote': 'this is a master key. Choose “Master keys” or “Both” above.', 'rp.errWantMaster': 'this is a note. Choose “Notes” or “Both” above.', 'rp.errIsPayout': 'This is a payout file. Choose “Payout file” above.', 'rp.errNotPayout': 'This is not a payout file from the Payouts tab.', 'rp.skippedLines': '{n} lines without a note or key were skipped.',
     'rp.field': 'Notes and master keys, one per line, or a payout file; optionally a label after “#” (project, period, department)', 'rp.keys': 'Also show where withdrawn notes went', 'rp.btn': 'Build report',
     'rp.keysWarn': 'This adds the keys of notes that are already withdrawn, so the auditor can see the recipient, relayer and fee of each withdrawal. Those keys can no longer spend anything, but unlike a proof they are not tied to this auditor: whoever holds them can show them to anyone and can make new disclosures for those notes. Use it for your own accountant, not for strangers. Keys of notes that are not withdrawn are never added.',
     'rp.s1': 'Find the notes on chain', 'rp.s2': 'Generate the proofs in your browser', 'rp.s3': 'Check them on-chain (free)',
@@ -926,7 +940,13 @@ const I18N = {
     'au.pass': 'Проверено: отправитель контролирует именно этот депозит. Вы не получили ни его ключей, ни других депозитов, ни адреса, куда выводились средства.',
     'au.fail': 'Не подтверждено. Подробности ниже.',
     'au.passNoCode': 'Доказательство верно и депозит существует, но не сверено с выданным вами кодом: на этой странице в этой сессии код не создавался. Принимайте, только если {code} — код, который вы дали; иначе создайте код и попросите новое доказательство.',
-    'rp.h4': 'Отчёт для бухгалтера или аудитора: много нот сразу', 'rp.lead': 'Вставьте ноты и мастер-ключи, по одному на строку. На каждую ноту строится доказательство, и все они попадают в один файл, который аудитор проверяет за один шаг. В отчёт попадают только вставленные ноты.',
+    'rp.h4': 'Отчёт для бухгалтера или аудитора: много нот сразу', 'rp.lead': 'Выберите, что добавляете: ноты, мастер-ключи, и то и другое или файл выплат. Вставьте текст или загрузите скачанный .txt-файл (он читается только в вашем браузере). На каждую ноту строится доказательство, и все они попадают в один файл, который аудитор проверяет за один шаг. В отчёт попадают только добавленные ноты.',
+    'rp.kNote': 'Ноты', 'rp.kMaster': 'Мастер-ключи', 'rp.kMixed': 'И то и другое', 'rp.kPayout': 'Файл выплат',
+    'rp.field_note': 'Ноты, по одной на строку; после «#» можно добавить метку (проект, период, отдел)', 'rp.field_master': 'Мастер-ключи, по одному на строку; после «#» можно добавить метку (проект, период, отдел)', 'rp.field_mixed': 'Ноты и мастер-ключи, по одному на строку; после «#» можно добавить метку', 'rp.field_payout': 'Файл выплат со вкладки «Выплаты»: вставьте или загрузите его',
+    'rp.fileBtn': 'Загрузить из файла', 'rp.fileOk': 'Добавлено: {n} из {name}. Файл прочитан только в вашем браузере.', 'rp.fileOkPayout': 'Файл выплат {name} загружен. Он прочитан только в вашем браузере.', 'rp.fileBig': 'Файл слишком большой (больше 1 МБ).',
+    'rp.fileNone_note': 'В {name} нет нот.', 'rp.fileNone_master': 'В {name} нет мастер-ключа.', 'rp.fileNone_mixed': 'В {name} нет ни нот, ни мастер-ключей.', 'rp.fileNoPayout': '{name} — не файл выплат.',
+    'rp.hintMaster': ' В нём мастер-ключ: выберите выше «Мастер-ключи».', 'rp.hintNote': ' В нём ноты: выберите выше «Ноты».', 'rp.hintPayout': ' Это файл выплат: выберите выше «Файл выплат».',
+    'rp.errWantNote': 'это мастер-ключ. Выберите выше «Мастер-ключи» или «И то и другое».', 'rp.errWantMaster': 'это нота. Выберите выше «Ноты» или «И то и другое».', 'rp.errIsPayout': 'Это файл выплат. Выберите выше «Файл выплат».', 'rp.errNotPayout': 'Это не файл выплат со вкладки «Выплаты».', 'rp.skippedLines': 'Пропущено строк без ноты или ключа: {n}.',
     'rp.field': 'Ноты и мастер-ключи, по одному на строку, или файл выплаты; после «#» можно добавить метку (проект, период, отдел)', 'rp.keys': 'Также показать, куда ушли выведенные ноты', 'rp.btn': 'Собрать отчёт',
     'rp.keysWarn': 'В отчёт добавятся ключи уже выведенных нот, чтобы аудитор увидел получателя, релейер и комиссию каждого вывода. Эти ключи больше ничего не могут потратить, но, в отличие от доказательства, они не привязаны к этому аудитору: владелец ключей может показать их кому угодно и создавать новые раскрытия этих нот. Используйте для своего бухгалтера, не для посторонних. Ключи невыведенных нот не добавляются никогда.',
     'rp.s1': 'Найти ноты в сети', 'rp.s2': 'Построить доказательства в браузере', 'rp.s3': 'Проверить их в сети (бесплатно)',
@@ -1177,7 +1197,13 @@ const I18N = {
     'au.pass': '已验证：发送方控制这笔特定存款。您没有获得对方的密钥、其他存款或资金去向。',
     'au.fail': '未通过验证。详情见下方。',
     'au.passNoCode': '证明有效且存款存在，但未与您签发的代码核对：本次会话中未在此页面生成代码。仅当 {code} 是您给出的代码时才接受；否则请生成代码并要求新的证明。',
-    'rp.h4': '给会计或审计方的报告：一次多个凭证', 'rp.lead': '粘贴凭证和主密钥，每行一个。每个凭证生成一个证明，全部放入一个文件，审计方一步即可核验。只包含您粘贴的凭证。',
+    'rp.h4': '给会计或审计方的报告：一次多个凭证', 'rp.lead': '选择要添加的内容：凭证、主密钥、两者都有或付款文件。粘贴文本，或加载您下载的 .txt 文件（只在您的浏览器中读取）。每个凭证生成一个证明，全部放入一个文件，审计方一步即可核验。只包含您添加的凭证。',
+    'rp.kNote': '凭证', 'rp.kMaster': '主密钥', 'rp.kMixed': '两者都有', 'rp.kPayout': '付款文件',
+    'rp.field_note': '凭证，每行一个；可在 “#” 后添加标签（项目、期间、部门）', 'rp.field_master': '主密钥，每行一个；可在 “#” 后添加标签（项目、期间、部门）', 'rp.field_mixed': '凭证和主密钥，每行一个；可在 “#” 后添加标签', 'rp.field_payout': '来自“付款”标签页的付款文件：粘贴或加载',
+    'rp.fileBtn': '从文件加载', 'rp.fileOk': '已从 {name} 添加 {n} 项。文件只在您的浏览器中读取。', 'rp.fileOkPayout': '已加载付款文件 {name}。只在您的浏览器中读取。', 'rp.fileBig': '文件过大（超过 1 MB）。',
+    'rp.fileNone_note': '{name} 中没有凭证。', 'rp.fileNone_master': '{name} 中没有主密钥。', 'rp.fileNone_mixed': '{name} 中没有凭证或主密钥。', 'rp.fileNoPayout': '{name} 不是付款文件。',
+    'rp.hintMaster': ' 其中有主密钥：请在上方选择“主密钥”。', 'rp.hintNote': ' 其中有凭证：请在上方选择“凭证”。', 'rp.hintPayout': ' 这是付款文件：请在上方选择“付款文件”。',
+    'rp.errWantNote': '这是主密钥。请在上方选择“主密钥”或“两者都有”。', 'rp.errWantMaster': '这是凭证。请在上方选择“凭证”或“两者都有”。', 'rp.errIsPayout': '这是付款文件。请在上方选择“付款文件”。', 'rp.errNotPayout': '这不是“付款”标签页生成的付款文件。', 'rp.skippedLines': '已跳过 {n} 行不含凭证或密钥的内容。',
     'rp.field': '凭证和主密钥，每行一个，或付款文件；可在 “#” 后添加标签（项目、期间、部门）', 'rp.keys': '同时显示已取出凭证的去向', 'rp.btn': '生成报告',
     'rp.keysWarn': '这会加入已取出凭证的密钥，让审计方看到每笔取款的收款人、中继和手续费。这些密钥已无法再花费任何资金，但与证明不同，它们不绑定此审计方：持有者可以向任何人出示，并可为这些凭证生成新的披露。请只用于您自己的会计，不要给陌生人。未取出凭证的密钥永远不会加入。',
     'rp.s1': '在链上查找凭证', 'rp.s2': '在浏览器中生成证明', 'rp.s3': '在链上核验（免费）',
@@ -3139,17 +3165,70 @@ function reportPayoutLines(text) {
 }
 /** A report label: the user's own text after "#", single line, no control characters, at most 60 characters. */
 const reportLabel = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
-async function reportNotes(text) {
-  // A payout file (Payouts tab) may be pasted as is: its master keys are taken, each note labelled with its payee.
+// What the user adds to a report (chosen above the field): 'note', 'master', 'mixed' (both) or 'payout'.
+let rpKind = 'note', rpSkipped = 0;
+const RP_TOKEN = /latheon-(?:v5|master):[^\s#]+/;
+const rpPlaceholders = { note: 'latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>', master: 'latheon-master:<chainId>:<router>:<master>', mixed: 'latheon-master:<chainId>:<router>:<master>\nlatheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>', payout: '{ "kind": … }' };
+function setRpKind(k) {
+  rpKind = k;
+  for (const x of ['note', 'master', 'mixed', 'payout']) $('rpKind-' + x).setAttribute('aria-pressed', String(x === k));
+  $('reportInputLabel').setAttribute('data-i18n', 'rp.field_' + k); $('reportInputLabel').innerHTML = t('rp.field_' + k);
+  $('reportInput').placeholder = rpPlaceholders[k]; $('reportFileOut').textContent = '';
+}
+for (const x of ['note', 'master', 'mixed', 'payout']) $('rpKind-' + x).addEventListener('click', () => setRpKind(x));
+/** Keys of the allowed kinds found in a text (a pasted or downloaded .txt file), one per line with its "#" label. */
+function rpExtract(text, kinds) {
+  const out = [], seen = new Set(); let other = 0;
+  for (const line of String(text).split('\n')) {
+    const m = line.match(RP_TOKEN); if (!m) continue;
+    const kind = m[0].startsWith('latheon-master:') ? 'master' : 'note';
+    if (!kinds.includes(kind)) { other++; continue; }
+    const hash = line.indexOf('#', m.index + m[0].length), lab = hash >= 0 ? reportLabel(line.slice(hash + 1)) : '';
+    const v = m[0] + (lab ? ' # ' + lab : ''); if (!seen.has(m[0])) { seen.add(m[0]); out.push(v); }
+  }
+  return { keys: out, other };
+}
+$('reportFileBtn').addEventListener('click', () => $('reportFile').click());
+$('reportFile').addEventListener('change', async () => {
+  const f = $('reportFile').files[0]; $('reportFile').value = ''; if (!f) return;
+  const out = $('reportFileOut'), name = f.name.slice(0, 80);
+  if (f.size > 1024 * 1024) { out.textContent = t('rp.fileBig'); return; }
+  const text = await f.text();   // read locally; nothing is sent anywhere
+  if (rpKind === 'payout') {
+    if (reportPayoutLines(text)) { $('reportInput').value = text.trim(); out.textContent = t('rp.fileOkPayout', { name }); }
+    else out.textContent = t('rp.fileNoPayout', { name });
+    return;
+  }
+  const kinds = rpKind === 'mixed' ? ['note', 'master'] : [rpKind];
+  const r = rpExtract(text, kinds);
+  if (!r.keys.length) {
+    const hint = reportPayoutLines(text) ? t('rp.hintPayout') : r.other ? t(rpKind === 'note' ? 'rp.hintMaster' : 'rp.hintNote') : '';
+    out.textContent = t('rp.fileNone_' + rpKind, { name }) + hint; return;
+  }
+  const have = new Set($('reportInput').value.split('\n').map((l) => (l.match(RP_TOKEN) || [''])[0]).filter(Boolean));
+  const add = r.keys.filter((k) => !have.has(k.match(RP_TOKEN)[0]));
+  $('reportInput').value = ($('reportInput').value.trim() ? $('reportInput').value.trim() + '\n' : '') + add.join('\n');
+  out.textContent = t('rp.fileOk', { n: add.length, name });
+});
+async function reportNotes(text, kind = 'mixed') {
+  // A payout file (Payouts tab): its master keys are taken, each note labelled with its payee. Only in the "Payout file" mode.
   const payoutLines = reportPayoutLines(String(text));
-  const lines = payoutLines || String(text).split('\n').map((x) => x.trim()).filter(Boolean);
+  if (kind === 'payout' && !payoutLines) throw new Error(t('rp.errNotPayout'));
+  if (kind !== 'payout' && payoutLines) throw new Error(t('rp.errIsPayout'));
+  // Lines without any "latheon-" key (headers of a pasted .txt file) are skipped and counted.
+  const all = payoutLines || String(text).split('\n').map((x) => x.trim()).filter(Boolean);
+  const lines = all.filter((l) => l.includes('latheon-'));
+  rpSkipped = all.length - lines.length;
   if (!lines.length) throw new Error(t('rp.errEmpty'));
   const notes = new Map();
   for (let i = 0; i < lines.length; i++) {
     try {
       // Optional label after the key: "latheon-master:… # Project A, Q4". The user's own text, not proven; it goes into the report as such.
-      const hash = lines[i].indexOf('#'), keyText = (hash >= 0 ? lines[i].slice(0, hash) : lines[i]).trim();
+      const hash = lines[i].indexOf('#'), raw = (hash >= 0 ? lines[i].slice(0, hash) : lines[i]).trim();
+      const tok = raw.match(RP_TOKEN), keyText = tok ? tok[0] : raw;
       const label = hash >= 0 ? reportLabel(lines[i].slice(hash + 1)) : '';
+      if (kind === 'note' && keyText.startsWith('latheon-master:')) throw new Error(t('rp.errWantNote'));
+      if (kind === 'master' && !keyText.startsWith('latheon-master:')) throw new Error(t('rp.errWantMaster'));
       if (keyText.startsWith('latheon-master:')) {
         const mk = parseMasterKey(keyText);
         const router = ROUTERS.find((r) => r.net.chainId === mk.chainId && r.address.toLowerCase() === mk.router.toLowerCase());
@@ -3187,7 +3266,7 @@ $('reportBtn').addEventListener('click', async () => {
     const auditorNonce = BigInt(nonceText), withKeys = $('reportKeys').checked, withLink = $('reportLink').checked;
     st.go(0);
     depositMaps.clear();   // each report scans blocks added since the last one (the scan cache is incremental)
-    const notes = await reportNotes($('reportInput').value);
+    const notes = await reportNotes($('reportInput').value, rpKind);
     const net = notes[0].pool.net, rp = readProvider(net);
     for (const n of notes) {
       const d = (await depositMap(n.pool)).get(n.commitment);
@@ -3237,7 +3316,7 @@ $('reportBtn').addEventListener('click', async () => {
       verifiers: Object.fromEntries(discloseKinds(net).map((k) => [k, discloseVerifierOf(net, k)])), auditorNonce: auditorNonce.toString(), items, totals: { notes: items.length, deposited: sumsText(items), withdrawn: items.filter((x) => x.withdrawn).length } };
     const text = JSON.stringify(report, null, 1), keyed = items.filter((x) => x.keys).length, unspent = items.filter((x) => !x.withdrawn).length;
     const skipped = withKeys ? notes.filter((n) => n.spent && !n.wdConfirmed).length : 0;
-    setStatus('reportStatus', t('rp.ok', { n: items.length, total: report.totals.deposited }) + (withKeys ? ' ' + t('rp.okKeys', { k: keyed, u: unspent }) : '') + (skipped ? ' ' + t('rp.okKeysSkip', { s: skipped }) : ''), skipped ? 'warn' : 'ok');
+    setStatus('reportStatus', t('rp.ok', { n: items.length, total: report.totals.deposited }) + (withKeys ? ' ' + t('rp.okKeys', { k: keyed, u: unspent }) : '') + (skipped ? ' ' + t('rp.okKeysSkip', { s: skipped }) : '') + (rpSkipped ? ' ' + t('rp.skippedLines', { n: rpSkipped }) : ''), skipped ? 'warn' : 'ok');
     $('reportResult').innerHTML = '<div class="secret-box"><strong>' + esc(t('rp.boxTitle')) + '</strong><div class="muted small" style="margin-top:4px">' + esc(t('rp.boxSub')) + '</div>' +
       '<div class="rep-actions"><button id="reportDlBtn" class="small">' + esc(t('rp.download')) + '</button><button id="reportCopyBtn" class="secondary small">' + esc(t('btn.copy')) + '</button></div></div>';
     const fname = 'latheon-disclosure-' + net.chainId + '-' + report.created.slice(0, 10) + '.json';

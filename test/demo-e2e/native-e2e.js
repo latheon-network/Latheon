@@ -470,7 +470,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       const a3 = await audit(JSON.stringify(forged));
       rec('D3. The same V8 proof presented as a V7 disclosure (no circuit field) is not verified', /^Not verified/.test(a3.status), a3.status.slice(0, 50));
       // a report with receipts for the V8 master key withdrawn in N10 and the note of N15
-      await page.click('#tab-disclose'); await page.fill('#reportInput', key + ' # payroll\n' + note2); await page.fill('#reportNonceInput', code);
+      await page.click('#tab-disclose'); await page.click('#rpKind-mixed'); await page.fill('#reportInput', key + ' # payroll\n' + note2); await page.fill('#reportNonceInput', code);
       await page.check('#reportLink'); if (await page.isChecked('#reportKeys')) await page.uncheck('#reportKeys');
       await page.click('#reportBtn'); await waitText('#reportStatus', /Report ready|Failed/, 600000);
       const rep = JSON.parse(await page.evaluate(() => window.__latheonLastReport) || '{}');
