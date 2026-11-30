@@ -4,7 +4,7 @@
 
 Latheon is being developed as a modular blockchain architecture with privacy-preserving transactions at its core. The current implementation is a focused prototype of the privacy layer, not a complete network. See [`STATUS.md`](../STATUS.md) for exactly what is live versus planned.
 
-## Current flow (V7 pools on the Latheon test chain)
+## Current flow (V8 pools on the Latheon test chain, since 24 November 2026)
 
 ```
 User
@@ -12,33 +12,36 @@ User
   | deposit (fixed size: 100 / 50 / 10 / 1 LTH, paid in the chain's own coin;
   |          any amount through the router, which splits it into such notes)
   v
-LatheonShieldedPoolV7Native  ── holds the coin; the commitment is inserted into
+LatheonShieldedPoolV8Native  ── holds the coin; the commitment is inserted into
   |                             an on-chain Poseidon Merkle tree (20 levels) in the same transaction
   | spendKey / viewKey known only to the depositor
   v
-Prover in the browser (snarkjs, circuits/withdraw_v5.circom)
+Prover in the browser (snarkjs, circuits/withdraw_v6.circom)
   |
-  | Groth16 proof over (root, nullifierHash, recipient, relayer, fee)
+  | Groth16 proof over (root, nullifierHash, ctx = H(chain, pool), extDataHash)
+  | extDataHash = H(recipient, relayer, fee, paymentRef, destChainId)
   v
-WithdrawVerifierV5.verifyProof(...)  ── on-chain; recipient, relayer and fee are taken from
-  |                                      the call the pool is about to pay, so none of them can be swapped
-  | valid proof + known root (last 100) + unused nullifier
+WithdrawVerifierV6.verifyProof(...)  ── on-chain; the pool computes ctx and extDataHash itself from
+  |                                      the call it is about to pay, so nothing in them can be swapped
+  | valid proof + known root (every root is kept) + unused nullifier
   v
 Withdrawal to the recipient the proof was made for (sent by the user's wallet,
 or by the chain's relayer, which pays the gas and receives the fee named in the proof)
 ```
 
-Optionally, `circuits/disclose.circom` produces a separate proof that binds one deposit to one auditor's nonce (see
+Optionally, `circuits/disclose_v2.circom` produces a separate proof that binds one deposit to one auditor's nonce, and
+`circuits/disclose_link.circom` a receipt that also names the note's withdrawal (see
 [`selective-disclosure-design.md`](./selective-disclosure-design.md)). Full mechanics and honest limitations:
 [`THREAT-MODEL.md`](../THREAT-MODEL.md). Earlier generations are described in `STATUS.md`: V3/V4 lack the recipient
 binding, and every circuit before V7 (V3–V6) carries the Merkle-path flaw of `THREAT-MODEL.md` §8.0, so those pools are
-deprecated and kept only so existing notes can be withdrawn. Addresses: [`testnet.md`](./testnet.md), machine-readable
+deprecated and kept only so existing notes can be withdrawn. The V7 pools (`withdraw_v5`, flaw fixed) are closed for
+deposits since 25 November 2026; their notes can be withdrawn or moved to V8. Addresses: [`testnet.md`](./testnet.md), machine-readable
 `sdk/deployments.json`.
 
 ## Repository layout
 
 ```
-contracts/   token, faucet, pools (V3–V7; only V7 is current), distribution routers, verifiers, Poseidon hashing library
+contracts/   token, faucet, pools (V3–V8; only V8 is current), distribution routers, verifiers, Poseidon hashing library
 circuits/    circom circuits (withdraw v1/v2/v3/v4/v5, disclose), compiled artifacts in build/, the phase-1 ptau file in ptau/
 sdk/         pool and router registry (deployments.json), router helpers (distribution.js), reference app for the frozen
              V5 pools (demo-app-v5.html), JavaScript SDK (V3 pool, see its compatibility table)

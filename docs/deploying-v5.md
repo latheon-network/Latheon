@@ -1,6 +1,6 @@
 # Deploying V5 pools
 
-> **Deprecated generation (27 October 2026).** V5 pools use `withdraw_v3`, which carries the pre-V7 flaw (`THREAT-MODEL.md` §8.0); do not deploy new ones for use. The current generation is V7 on the Latheon test chain, deployed with the scripts in `latheon-network/l2-eval-ci` (`testnet/latheon`). This checklist is kept as a record and for the pitfalls, which still apply.
+> **Deprecated generation (27 October 2026).** V5 pools use `withdraw_v3`, which carries the pre-V7 flaw (`THREAT-MODEL.md` §8.0); do not deploy new ones for use. The current generation is V8 on the Latheon test chain (V7 before it, closed for deposits since 25 November 2026), deployed with the scripts in `latheon-network/l2-eval-ci` (`testnet/latheon`). This checklist is kept as a record and for the pitfalls, which still apply.
 
 A checklist distilled from the first real deployments (three networks, 16 pools). It complements
 `DEPLOYMENT-CHECKLIST.en.md`, which describes the V3 stack.

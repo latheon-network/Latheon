@@ -2,7 +2,7 @@
 
 ## Project status
 
-Latheon is experimental software. All deployments are research and development prototypes on testnets and must not be treated as production financial infrastructure: the current V7 pools run on the Latheon test chain (our own Arbitrum Orbit chain on Arbitrum Sepolia, `docs/testnet.md`); the earlier deployments on Ethereum Sepolia, Arbitrum Sepolia and Robinhood Chain Testnet are deprecated since 27 October 2026 and kept only for withdrawals. None of them has undergone a formal third-party security audit.
+Latheon is experimental software. All deployments are research and development prototypes on testnets and must not be treated as production financial infrastructure: the current V8 pools run on the Latheon test chain (V7 is closed for deposits since 25 November 2026) (our own Arbitrum Orbit chain on Arbitrum Sepolia, `docs/testnet.md`); the earlier deployments on Ethereum Sepolia, Arbitrum Sepolia and Robinhood Chain Testnet are deprecated since 27 October 2026 and kept only for withdrawals. None of them has undergone a formal third-party security audit.
 
 ## Scope
 
@@ -58,7 +58,7 @@ All Latheon deployments are experimental testnet deployments. Do not use real-wo
 
 ## Security roadmap
 
-1. Expanded automated tests and circuit test vectors (done for the current generation: `test/native-v7`, `test/zk-review`, the demo's browser tests; earlier generations keep their own suites, see `README.md`, "Verify it yourself").
+1. Expanded automated tests and circuit test vectors (done for the current generation: `test/circuits-v8`, `test/native-v8`, `sdk/test/e2e-v8.js`, the demo's browser tests, all but the browser tests in CI; for V7: `test/native-v7`, `test/zk-review`; earlier generations keep their own suites, see `README.md`, "Verify it yourself").
 2. Invariant and fuzz testing for contracts (`test/fuzz-v7` exists; not yet run in CI on every change).
 3. Independent code review.
 4. Independent cryptographic review of the circuit and trusted setup.
