@@ -117,7 +117,7 @@ From `THREAT-MODEL.md` §8.5 and `docs/self-review-2026-11-06.md`:
 - New note string prefix (for example `latheon-v8:`); master keys stay (derivation unchanged; notes found per pool).
 - Demo, SDK, relayer, payout files and disclosure reports learn V8 next to V7. The disclosure report keeps layer 1 and 1b for V7 notes; for V8 notes it uses `disclose_v2` for layer 1 and `disclose_link` where a receipt or reserves are asked for (corrected 24 November 2026; the draft said `disclose_link` for V8 notes, which would have revealed every disclosed note's nullifier).
 - Requirement (decided 14 November 2026): a V7 master key and V7 notes stay usable after V8 is out. The same master key finds the user's V7 notes and V8 notes; nothing the user saved for V7 becomes worthless.
-- Demo "Move to V8" (planned with V8): withdraw V7 notes and deposit the same amounts into V8 from the same master key in one flow, through the relayer by default. A move is an ordinary withdrawal followed by an ordinary deposit, so it is public that some V7 note left and some V8 deposit arrived; with delayed sending the two are not linked by time. It cannot be done for the user without their keys, so there is no automatic transfer.
+- Demo "Move to V8" (in the demo since 24 November 2026): withdraw V7 notes and deposit the same amounts into V8 from the same master key in one flow, through the relayer by default. A move is an ordinary withdrawal followed by an ordinary deposit, so it is public that some V7 note left and some V8 deposit arrived; with delayed sending the two are not linked by time. It cannot be done for the user without their keys, so there is no automatic transfer.
 
 ## 10. Tests and review before any deployment
 

@@ -28,7 +28,7 @@ that has to add the network, the relayer stand-in, a visitor with no wallet, and
 30 deposits (V5) or 100 (V6) into the pool between proving and sending, and the demo must make a new proof on its own.
 18 checks with real proofs (the V6 and V7 runs take much longer because of those 100 deposits). `V6=1` runs the
 same checks on the V6 pools and router (`withdraw_v4`, 20-level trees, relayer and fee in the proof), `V7=1` on the
-current V7 pools and router (`withdraw_v5`; 18/18 on 2 November 2026):
+V7 pools and router (`withdraw_v5`, closed for deposits since 25 November 2026; 18/18 on 2 November 2026, 27/27 with later checks on 28 November):
 
 ```
 DEMO=/path/to/demo node native-e2e.js
