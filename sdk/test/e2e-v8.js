@@ -172,6 +172,12 @@ async function main() {
   const m2 = sdk.randomFieldElement();
   const dep7 = await sdk.depositAny(alice, R('v7'), 11n * E18, { master: m2 });
   const dep8 = await sdk.depositAny(alice, R('v8'), 60n * E18, { master: m2 });
+  // I-2 guard: a note or master key the caller supplies is checked against its pool before anything is sent
+  let dupMsg = ''; const bal0 = await provider.getBalance(await alice.getAddress());
+  try { await sdk.depositAny(alice, R('v8'), 60n * E18, { master: m2 }); } catch (e) { dupMsg = e.message; }
+  let dupMsg2 = ''; try { await sdk.deposit(alice, P('v8', 10), { spendKey: d2.spendKey, viewKey: d2.viewKey }); } catch (e) { dupMsg2 = e.message; }
+  ok('a reused master key or a reused note is refused before sending (its notes are already in their pools)', /already in the .* pool/.test(dupMsg) && /already in the .* pool/.test(dupMsg2) && (await provider.getBalance(await alice.getAddress())) === bal0, dupMsg.slice(0, 60));
+  ok('commitmentInPool: true for a deposited note, false for a fresh one', (await sdk.commitmentInPool(provider, P('v8', 10), d2.commitment)) && !(await sdk.commitmentInPool(provider, P('v8', 10), sdk.generateNote(P('v8', 10)).commitment)));
   const all = await sdk.findNotesAll(provider, REG, dep7.masterKey, { minBlock: dep8.receipt.blockNumber });
   const sumBy = (v) => all.notes.filter((x) => x.router.version === v).reduce((s, x) => s + x.value, 0);
   ok('findNotesAll with the V7 master key finds its 11 LTH in V7 and the 60 LTH deposited under the same master in V8', sumBy('v7') === 11 && sumBy('v8') === 60 && all.unspent.length === 4);

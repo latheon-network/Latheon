@@ -12,7 +12,7 @@ const { deriveNotes, formatMasterKey, parseMasterKey, encodeNote, MASTER_SCAN_LI
 const { fetchDeposits, fetchSpent, buildTreeLevels, getMerklePath } = require('./merkleTree');
 const { loadCircuit, buildWithdrawInput, proveWithdraw } = require('./prove');
 const { relayWithdrawMany, hasRelayer } = require('./relayer');
-const { sendWithGasMargin, feeOverrides, isStaleRoot, ROOT_RETRIES, isSigner, providerOf, poolContract } = require('./pool');
+const { sendWithGasMargin, feeOverrides, isStaleRoot, ROOT_RETRIES, isSigner, providerOf, poolContract, assertNotDeposited } = require('./pool');
 
 const routerContract = (router, runner) => new Contract(router.address, ROUTER_ABI[router.version], runner);
 
@@ -69,6 +69,8 @@ async function depositAny(signer, router, amount, opts = {}) {
   const derived = deriveNotes(master, router.net.chainId, plan.total, router.version);
   const notes = derived.map((n, i) => Object.assign(n, { pool: plan.notes[i], nullifierHash: nullifierFor(plan.notes[i], n.spendKey), note: encodeNote(plan.notes[i], n.spendKey, n.viewKey) }));
   const commitments = notes.map((n) => n.commitment);
+  // A master key the caller supplies may have been used before: its notes would land on top of the old ones.
+  if (opts.master !== undefined && !opts.allowDuplicate) await assertNotDeposited(signer.provider, notes.map((n) => ({ pool: n.pool, commitment: n.commitment })));
   if (!router.native) {
     const token = new Contract(router.tok.address, ERC20_ABI, signer);
     const owner = await signer.getAddress();

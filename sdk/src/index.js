@@ -56,7 +56,7 @@ module.exports = Object.assign({},
     buildWithdrawInputV8: prove.buildWithdrawInputV8, buildDiscloseLinkInput: prove.buildDiscloseLinkInput, proveDiscloseLink: prove.proveDiscloseLink,
   },
   // one pool
-  { deposit: pool.deposit, isSpent: pool.isSpent, isKnownRoot: pool.isKnownRoot, verifyOnChain: pool.verifyOnChain, withdraw: pool.withdraw, withdrawNote: pool.withdrawNote, ROOT_RETRIES: pool.ROOT_RETRIES },
+  { deposit: pool.deposit, commitmentInPool: pool.commitmentInPool, isSpent: pool.isSpent, isKnownRoot: pool.isKnownRoot, verifyOnChain: pool.verifyOnChain, withdraw: pool.withdraw, withdrawNote: pool.withdrawNote, ROOT_RETRIES: pool.ROOT_RETRIES },
   // router
   {
     toUnits: router.toUnits, fromUnits: router.fromUnits, planDeposit: router.planDeposit, checkRouterOnChain: router.checkRouterOnChain, depositAny: router.depositAny,

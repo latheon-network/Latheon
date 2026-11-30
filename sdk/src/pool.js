@@ -3,7 +3,7 @@
  * One fixed pool: deposit (V8 and V7), and withdraw with a proof bound to recipient, relayer, fee, payment reference and
  * chain (V8), to recipient, relayer and fee (V7/V6) or to the recipient (V5, withdrawals of existing notes only).
  */
-const { Contract, ZeroAddress, getAddress } = require('ethers');
+const { Contract, ZeroAddress, getAddress, toBeHex } = require('ethers');
 const { POOL_ABI, VERIFIER_ABI, ERC20_ABI, ROOT_HISTORY } = require('./constants');
 const { assertDepositable } = require('./deployments');
 const { computeNullifierHash, computeCommitment, commitmentFor, nullifierFor, contextOf } = require('./poseidon');
@@ -34,10 +34,30 @@ async function feeOverrides(provider) {
  * Native pools take the coin as msg.value; an ERC-20 pool gets an approve first.
  * @returns {Promise<{note: string, spendKey: bigint, viewKey: bigint, commitment: bigint, leafIndex: number, txHash: string, receipt: object}>}
  */
+/**
+ * True when `commitment` was already deposited into `pool` (one eth_getLogs query on the Deposit event, whose commitment
+ * is indexed). The same note twice in one pool can be withdrawn only once (both leaves have the same nullifier; review
+ * finding I-2, fixed in the V8.1 contract, not deployed), so deposits with caller-supplied keys check first.
+ */
+async function commitmentInPool(provider, pool, commitment) {
+  const c = poolContract(pool, providerOf(provider));
+  const logs = await providerOf(provider).getLogs({ address: pool.address, topics: [c.interface.getEvent('Deposit').topicHash, toBeHex(BigInt(commitment), 32)], fromBlock: pool.deployBlock || 0, toBlock: 'latest' });
+  return logs.length > 0;
+}
+
+/** Refuse a deposit whose commitment(s) already sit in their pool. items: [{ pool, commitment }]. */
+async function assertNotDeposited(provider, items) {
+  const found = await Promise.all(items.map((x) => commitmentInPool(provider, x.pool, x.commitment)));
+  const dup = items.filter((_, i) => found[i]);
+  if (dup.length) throw new Error(`This note is already in the ${dup.map((x) => x.pool.id || x.pool.address).join(', ')} pool: a second deposit of the same note could never be withdrawn. Use new keys (or a new master key). Pass { allowDuplicate: true } only if you really mean it.`);
+}
+
 async function deposit(signer, pool, opts = {}) {
   assertDepositable(pool);
   if (!isSigner(signer)) throw new Error('deposit needs an ethers Signer');
   const n = generateNote(pool, opts);
+  // Random keys never repeat; keys the caller supplies might (a retried deposit), so check those first.
+  if ((opts.spendKey !== undefined || opts.viewKey !== undefined) && !opts.allowDuplicate) await assertNotDeposited(signer.provider, [{ pool, commitment: n.commitment }]);
   const contract = poolContract(pool, signer);
   const overrides = {};
   if (pool.native) overrides.value = pool.denomination;
@@ -167,4 +187,4 @@ async function withdrawNote(signerOrProvider, pool, note, recipient, opts = {}) 
   }
 }
 
-module.exports = { deposit, isSpent, isKnownRoot, verifyOnChain, withdraw, withdrawNote, sendWithGasMargin, feeOverrides, isStaleRoot, ROOT_RETRIES, isSigner, providerOf, poolContract };
+module.exports = { deposit, commitmentInPool, assertNotDeposited, isSpent, isKnownRoot, verifyOnChain, withdraw, withdrawNote, sendWithGasMargin, feeOverrides, isStaleRoot, ROOT_RETRIES, isSigner, providerOf, poolContract };

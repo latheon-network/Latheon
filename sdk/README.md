@@ -154,7 +154,7 @@ that read the chain take an ethers `Provider` (or a `Signer` with one); function
 
 ### One pool
 
-- `deposit(signer, pool, { spendKey?, viewKey? })` (V7 only; native coin as `msg.value`, ERC-20 with approve) →
+- `deposit(signer, pool, { spendKey?, viewKey?, allowDuplicate? })` (V7 and V8; native coin as `msg.value`, ERC-20 with approve; with keys you supply it first refuses a note already in the pool, see `depositAny`) →
   `{ note, spendKey, viewKey, commitment, leafIndex, txHash, receipt }`
 - `isSpent(provider, pool, noteOrSpendKey, { spent?, scanOpts?, direct? })`, `isKnownRoot(provider, pool, root)`, `verifyOnChain(provider, pool, proof)`.
   `isSpent`, `withdrawNote` and `findNotes` decide "spent" locally from `fetchSpent(provider, pool)`: the nullifier hashes of
@@ -179,8 +179,12 @@ that read the chain take an ethers `Provider` (or a `Signer` with one); function
 ### Router
 
 - `toUnits(router, '160')`, `fromUnits(router, units)`, `planDeposit(router, amount, { mode: 'exact' | 'round', step })`
+- `commitmentInPool(provider, pool, commitment)`: true when that commitment was already deposited into the pool
 - `checkRouterOnChain(provider, router, amount?)`: token, pools, denominations and `split()` on chain equal the registry
-- `depositAny(signer, router, amount, { mode, step, master })` (V7 only) → `{ masterKey, master, plan, notes, txHash, receipt }`
+- `depositAny(signer, router, amount, { mode, step, master, allowDuplicate })` (V7 and V8) → `{ masterKey, master, plan, notes, txHash, receipt }`.
+  With a `master` you supply, it first checks that none of its notes is already in its pool and refuses otherwise:
+  the same note twice in one pool can be withdrawn only once (finding I-2; the V8.1 pool contract refuses it, not
+  deployed yet). A random master (the default) needs no check.
 - `findNotes(provider, router, masterKey)` → `{ notes, unspent, total, deposits }`; each note has `pool`, `poolIndex`,
   `leafIndex`, `value` (tokens), keys, `note` text, `spent`
 - Right after a deposit, pass `{ minBlock: receipt.blockNumber }` to `findNotes` or `withdrawNote`: a node can still
@@ -227,7 +231,7 @@ that read the chain take an ethers `Provider` (or a `Signer` with one); function
 ```bash
 npm test                # unit (94 checks, no network, no proofs) + proof (19 checks, real withdraw_v6 / v5 / v4 / v3, disclose, disclose_v2, disclose_link proofs) + report
 npm run test:e2e        # the SDK against the repository's V7, V6 and V5 contracts on a local EVM (ganache), real proofs
-npm run test:e2e-v8     # 22 checks (the last runs examples/v8-flow.js): the SDK against the V8 (and V7) contracts with the committed V8 development keys
+npm run test:e2e-v8     # 24 checks (the last runs examples/v8-flow.js): the SDK against the V8 (and V7) contracts with the committed V8 development keys
 ```
 
 The e2e test compiles `LatheonShieldedPoolV7Native`, `LatheonDistributionPoolV7Native`, `WithdrawVerifierV5` (and the
