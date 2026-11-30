@@ -12,9 +12,16 @@ CIRCOM=/path/to/circom-2.2.3 npm test      # about 15 minutes on 2 vCPUs
 
 Exit code 0 means every check passed.
 
-`DEV_KEYS=1 npm test` runs the same checks with the committed development keys and verifier instead (`circuits/build/withdraw_v6`, `contracts/WithdrawVerifierV6.sol`, `docs/dev-ceremony-v8.md`): the set that gets deployed. No circom needed then. Passed on 24 November 2026 (56 checks).
+`DEV_KEYS=1 npm test` runs the same checks with the committed development keys and verifier instead (`circuits/build/withdraw_v6`, `contracts/WithdrawVerifierV6.sol`, `docs/dev-ceremony-v8.md`): the set that gets deployed. No circom needed then. Passed on 24 November 2026 (56 checks); with the V8.1 section, 62 checks on 30 November 2026.
 
 ## What is checked
+
+- **V8.1 (finding I-2 of the internal review of 25 November 2026):** `contracts/LatheonShieldedPoolV81Native.sol`, not
+  deployed, is V8 with one change: `deposit()` refuses a commitment the pool already holds. Checked: on V8 a second
+  deposit of the same commitment is accepted and its coin can never be withdrawn; on V8.1 it reverts ("Commitment
+  already in this pool") from any sender, another pool still accepts the commitment, withdrawals work as in V8, and a
+  router deposit with a note already in its pool reverts as a whole. Cost: one storage slot, +22,401 gas per deposit
+  on the local EVM.
 
 - **Compiler:** the V8 contracts compile with solc 0.8.39 (pinned in their pragma) without warnings.
 - **Context and extData:** `ctx()` equals `keccak256(abi.encode("latheon.v8.ctx", chainid, pool)) mod p` and differs per

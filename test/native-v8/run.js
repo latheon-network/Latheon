@@ -101,6 +101,7 @@ async function main() {
   const sources = {
     'contracts/ILatheonV8.sol': { content: read(path.join(ROOT, 'contracts', 'ILatheonV8.sol')) },
     'contracts/Pool.sol': { content: read(path.join(ROOT, 'contracts', 'LatheonShieldedPoolV8Native.sol')) },
+    'contracts/Pool81.sol': { content: read(path.join(ROOT, 'contracts', 'LatheonShieldedPoolV81Native.sol')) },
     'contracts/Dist.sol': { content: read(path.join(ROOT, 'contracts', 'LatheonDistributionPoolV8Native.sol')) },
     'contracts/PoseidonT3.sol': { content: read(path.join(ROOT, 'contracts', 'PoseidonT3.sol')) },
     'contracts/Verifier.sol': { content: verifierSrc },
@@ -113,10 +114,10 @@ async function main() {
   }), { import: findImports }));
   const errors = (out.errors || []).filter((e) => e.severity === 'error');
   if (errors.length) { errors.forEach((e) => console.log(e.formattedMessage)); throw new Error('compilation failed'); }
-  const warnings = (out.errors || []).filter((e) => e.severity === 'warning' && /contracts\/(Pool|Dist|ILatheonV8)\.sol/.test(e.formattedMessage));
+  const warnings = (out.errors || []).filter((e) => e.severity === 'warning' && /contracts\/(Pool|Pool81|Dist|ILatheonV8)\.sol/.test(e.formattedMessage));
   rec('V8 contracts compile with solc 0.8.39 and no warnings', warnings.length === 0, warnings.map((w) => w.message).join('; ').slice(0, 120));
   const K = (f, n) => out.contracts['contracts/' + f][n];
-  const C = { Pool: K('Pool.sol', 'LatheonShieldedPoolV8Native'), Dist: K('Dist.sol', 'LatheonDistributionPoolV8Native'), Poseidon: K('PoseidonT3.sol', 'PoseidonT3'),
+  const C = { Pool: K('Pool.sol', 'LatheonShieldedPoolV8Native'), Pool81: K('Pool81.sol', 'LatheonShieldedPoolV81Native'), Dist: K('Dist.sol', 'LatheonDistributionPoolV8Native'), Poseidon: K('PoseidonT3.sol', 'PoseidonT3'),
     Ver: K('Verifier.sol', verifierName), Refusing: K('Doubles.sol', 'RefusingRecipient'), Burner: K('Doubles.sol', 'GasBurner'), Bomb: K('Doubles.sol', 'ReturnBomb'),
     Busy: K('Doubles.sol', 'BusyRecipient'), Hungry: K('Doubles.sol', 'HungryRecipient'), Reenter: K('Doubles.sol', 'ReenteringRecipient'), Rejecting: K('Doubles.sol', 'RejectingNativePool'),
     Timelock: out.contracts['@openzeppelin/contracts/governance/TimelockController.sol'].TimelockController };
@@ -399,6 +400,37 @@ async function main() {
   rec('withdrawMany: a note named twice in one batch is paid once and skipped once', (await bal(rcpt2)) === 2n * E18 && dupEv.length === 1, '');
   r = await refuseTx(set2.d.connect(relayer), 'withdrawMany', [[a2], rcpt2, Z], null, 'Nothing to withdraw');
   rec('withdrawMany: the router never holds coin', (await bal(set2.d.target)) === 0n && r.ok, '');
+
+  // ================================================================== V8.1 (I-2): a pool refuses a commitment it already holds
+  console.log('\nV8.1: the same commitment twice in one pool');
+  {
+    // V8 as deployed: the copy is accepted, and only one of the two leaves can ever be paid
+    const v8 = await makePool(E18); const nD = newNote();
+    await poolDeposit(v8, nD); await poolDeposit(v8, nD);
+    const e1 = extFor(newAddr()), e2 = extFor(newAddr());
+    const p1 = await proofFor(v8, nD, e1); await (await withdrawTx(v8, p1, e1)).wait();
+    r = await refuseTx(v8.connect(relayer), 'withdraw', [(await proofFor(v8, nD, e2)).proof, p1.root, p1.nullifier, extTuple(e2)], null, 'Note already spent');
+    rec('V8 (deployed): the same commitment deposited twice into one pool is accepted, and the second coin can never be withdrawn (same nullifier)', r.ok && (await bal(v8.target)) === E18, r.note);
+    // V8.1: the second deposit reverts; nothing is locked; other pools still accept the commitment
+    const p81 = await deploy(C.Pool81, [verAddr, E18, Z], libs), q81 = await deploy(C.Pool81, [verAddr, E18, Z], libs);
+    const nE = newNote(); await poolDeposit(p81, nE);
+    r = await refuseTx(p81.connect(stranger), 'deposit', [nE.commitment], { value: E18 }, 'Commitment already in this pool');
+    rec('V8.1: a second deposit of the same commitment into one pool reverts ("Commitment already in this pool"), from any sender; the pool holds one coin', r.ok && (await bal(p81.target)) === E18 && (await p81.commitments(nE.commitment)) === true, r.note);
+    await poolDeposit(q81, nE);
+    rec('V8.1: the same commitment is still accepted by another pool (there the nullifier differs)', (await bal(q81.target)) === E18, '');
+    const e3 = extFor(newAddr()); const p3 = await proofFor(p81, nE, e3); await (await withdrawTx(p81, p3, e3)).wait();
+    rec('V8.1: withdrawal works as in V8 (same circuit and verifier)', (await bal(e3.recipient)) === E18, '');
+    // the router: a deposit whose note is already in its pool reverts as a whole
+    const ps81 = []; for (const d of D18) ps81.push(await deploy(C.Pool81, [verAddr, d, Z], libs));
+    const d81 = await deploy(C.Dist, [await Promise.all(ps81.map((x) => x.getAddress()))]);
+    const nR = newNote(); await poolDeposit(ps81[3], nR);
+    const notesR = [newNote(), newNote(), nR];   // 12 LTH = 10 + 1 + 1; the last 1-LTH note is already in the 1-LTH pool
+    r = await refuseTx(d81, 'deposit', [12n * E18, notesR.map((x) => x.commitment)], { value: 12n * E18 }, 'Commitment already in this pool');
+    rec('V8.1 behind the V8 router: a deposit with a note already in its pool reverts as a whole, nothing is taken', r.ok && (await bal(d81.target)) === 0n && (await bal(ps81[2].target)) === 0n, r.note);
+    const g8 = (await poolDeposit(await makePool(E18), newNote())).gasUsed, g81 = (await poolDeposit(await deploy(C.Pool81, [verAddr, E18, Z], libs), newNote())).gasUsed;
+    console.log(`  pool deposit 1 note: V8 ${g8.toLocaleString('en-US')}, V8.1 ${g81.toLocaleString('en-US')} (+${(g81 - g8).toLocaleString('en-US')})`);
+    rec('V8.1 gas: one more storage slot per deposit (measured above)', g81 > g8 && g81 - g8 < 30000n, `+${g81 - g8}`);
+  }
 
   // ================================================================== gas
   console.log('\ngas (local EVM, ganache shanghai, solc 0.8.39 optimizer 200)');
