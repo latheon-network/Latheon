@@ -1,0 +1,42 @@
+# Latheon
+
+> Latheon is an open-source zero-knowledge privacy protocol with selective disclosure. Users deposit into shielded pools and withdraw to any address with a proof that does not reveal which deposit it was; they can later prove one specific deposit, or a report of several, to one auditor they choose, without giving that auditor any power to spend. Status: experimental public prototype, testnet only, no external audit, development keys from a single-party setup. Built by one founder, with AI-assisted development.
+
+Tagline: "Private by default. Verifiable on demand."
+
+## Current state (testnet)
+
+- Runs on the Latheon test chain: an Arbitrum Orbit chain settling to Arbitrum Sepolia, chain ID 60531373273, test LTH as the gas coin (no monetary value). One server, one sequencer and one validator, all run by the project; the chain can be down or reset.
+- Current contracts: V8 shielded pools and a distribution router (deposit any whole amount as several notes, withdraw several notes in one transaction), live on the test chain since 24 November 2026 and confirmed with real proofs. Not independently reviewed.
+- Withdrawals can go through a relayer, so an empty address can receive coins; the relayer's fee and the recipient are bound into the proof. The relayer sees the caller's IP address and the recipient.
+- Selective disclosure: a proof of one deposit for one auditor, bound to the auditor's one-time code; the auditor learns which deposit it is, not the keys or the user's other deposits.
+- Not protected: transaction timing and gas payer are public; bridging between the test chain and Arbitrum Sepolia is public; anonymity sets are small because the pools hold mostly test deposits.
+- Long-term goal: Latheon's own production chain on Arbitrum Orbit. No production chain is running and there is no launch date.
+
+## Key pages
+
+- [Website](https://latheon.xyz/): overview, live deposit counters, latest updates
+- [Demo](https://latheon.xyz/demo/): deposit, withdraw and disclose on the test chain in the browser
+- [Bridge](https://latheon.xyz/bridge/): move test coins between Arbitrum Sepolia and the test chain
+- [Developers](https://latheon.xyz/developers/): contract addresses on every network, RPC and explorer (generated from deployments.json)
+- [Roadmap](https://latheon.xyz/roadmap/): dated timeline and open items
+- [Security](https://latheon.xyz/security/): what the proofs guarantee, what stays publicly visible, open limitations
+
+## Source and documentation
+
+- [GitHub repository](https://github.com/latheon-network/Latheon): circuits, contracts, SDK, demo, tests
+- [STATUS.md](https://github.com/latheon-network/Latheon/blob/main/STATUS.md): what is live, measured numbers, known limitations (the authoritative current status)
+- [ROADMAP.md](https://github.com/latheon-network/Latheon/blob/main/ROADMAP.md): plans and open decisions
+- [THREAT-MODEL.md](https://github.com/latheon-network/Latheon/blob/main/THREAT-MODEL.md): threat model
+- [Test chain guide](https://github.com/latheon-network/Latheon/blob/main/docs/testnet.md): RPC, explorer, faucet, limits
+
+## Test chain
+
+- RPC: https://rpc.testnet.latheon.xyz
+- Explorer and faucet: https://explorer.testnet.latheon.xyz
+
+## Contact
+
+- Email: hello@latheon.xyz
+- X: https://x.com/Latheon_xyz
+- Telegram: https://t.me/Latheon

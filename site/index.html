@@ -341,7 +341,7 @@ html[lang="en"] .head h2 { font-family: 'Cinzel', Georgia, serif; } /* Cinzel ha
 .x-sup img { display: block; width: 102px; height: 16px; }
 </style>
 <style id="portal-theme">
-/* ===== Portal layer (v34): WebGL hex tunnel, custom cursor, 3D tilt, word reveals, scroll progress. Delete this block, the x-portal markup and the last script to return to v33. ===== */
+/* ===== Portal layer (v34): WebGL hex tunnel, 3D tilt, word reveals, scroll progress. Delete this block, the x-portal markup and the last script to return to v33. ===== */
 .x-portal { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
 html.x-gl .x-aurora { display: none; }
 .hero::before { content: ''; position: absolute; inset: -12% -22%; z-index: -1; pointer-events: none;
@@ -369,17 +369,6 @@ html.x-gl .x-aurora { display: none; }
   background: linear-gradient(90deg, var(--violet), var(--teal), var(--gold)); }
 .nav-links a.x-on { color: var(--text-primary); }
 .nav-links a.x-on::after { content: ''; display: block; height: 2px; margin-top: 2px; background: var(--teal); border-radius: 2px; }
-/* custom cursor (fine pointers only) */
-.x-cur { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .3s; }
-.x-cur.x-show { opacity: 1; }
-.x-cur i, .x-cur b { position: absolute; left: 0; top: 0; border-radius: 50%; display: block; }
-.x-cur i { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--teal); transition: background .25s, transform .25s; }
-.x-cur b { width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 1.5px solid rgba(93,202,165,.75); transition: transform .3s cubic-bezier(.16,1,.3,1), border-color .3s, background-color .3s; }
-.x-cur.x-hov b { transform: scale(1.7); border-color: rgba(246,197,90,.9); background-color: rgba(246,197,90,.08); }
-.x-cur.x-hov i { background: var(--gold); transform: scale(.6); }
-.x-cur.x-down b { transform: scale(.85); }
-html.x-fine body, html.x-fine a, html.x-fine button, html.x-fine summary, html.x-fine .step, html.x-fine .tab, html.x-fine .leaf { cursor: none; }
-html.x-fine select, html.x-fine input, html.x-fine textarea { cursor: auto; }
 /* tilt + hover details */
 .x-card, .col { transform-style: preserve-3d; }
 .x-card.x-tilt, .col.x-tilt { transition: transform .08s linear, border-color .25s; }
@@ -410,7 +399,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 180px 180px; }
 </style>
 <!-- x-begin -->
-<meta name="description" content="Latheon: a privacy protocol prototype on its own test chain. Private by default, verifiable on demand.">
+<meta name="description" content="Latheon: an open-source zero-knowledge privacy protocol with selective disclosure, on its own Arbitrum Orbit test chain. Private by default, verifiable on demand. Testnet only, no audit yet.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://latheon.xyz/">
 <meta property="og:title" content="Latheon — Private by default. Verifiable on demand.">
@@ -418,6 +407,8 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 <meta property="og:image" content="https://latheon.xyz/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@Latheon_xyz">
+<link rel="canonical" href="https://latheon.xyz/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://latheon.xyz/#org", "name": "Latheon", "url": "https://latheon.xyz/", "logo": "https://latheon.xyz/apple-touch-icon.png", "email": "hello@latheon.xyz", "sameAs": ["https://github.com/latheon-network/Latheon", "https://x.com/Latheon_xyz", "https://t.me/Latheon"]}, {"@type": "SoftwareApplication", "name": "Latheon", "url": "https://latheon.xyz/", "applicationCategory": "SecurityApplication", "operatingSystem": "Web browser", "description": "Open-source zero-knowledge privacy protocol with selective disclosure: private payments that can be proven to one chosen auditor without giving up keys. Runs on its own Arbitrum Orbit test chain; testnet only, no audit yet.", "publisher": {"@id": "https://latheon.xyz/#org"}, "softwareHelp": "https://github.com/latheon-network/Latheon/blob/main/STATUS.md"}]}</script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -735,7 +726,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   </div>
 </footer>
 <div class="toast" id="toast"></div>
-<!-- x-begin --><div class="x-prog" id="xProg" aria-hidden="true"></div><div class="x-cur" id="xCur" aria-hidden="true"><b></b><i></i></div><!-- x-end -->
+<!-- x-begin --><div class="x-prog" id="xProg" aria-hidden="true"></div><!-- x-end -->
 
 <script>
 (function () {
@@ -1359,7 +1350,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 <!-- x-end -->
 <!-- x-begin -->
 <script>
-/* Portal layer (v34): WebGL hex tunnel behind the hero and the final CTA (reacts to the pointer and to scrolling), custom cursor,
+/* Portal layer (v34): WebGL hex tunnel behind the hero and the final CTA (reacts to the pointer and to scrolling),
    3D tilt on cards, word-by-word headings, scroll progress, live-counter count-up, Merkle-path peek on the tree. No libraries.
    Everything here is cosmetic: with prefers-reduced-motion, without WebGL or on touch screens the page behaves as in v33. */
 (function () {
@@ -1529,26 +1520,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     } else heads.forEach(reveal);
     var sel = $('langSelect');
     if (sel) sel.addEventListener('change', function () { setTimeout(function () { (h1 ? [h1] : []).concat(heads).forEach(function (h) { if (h.classList.contains('is-in')) { split(h); h.classList.add('is-in'); } }); }, 30); });
-  }
-
-  /* ---------- custom cursor ---------- */
-  var cur = $('xCur');
-  if (cur && FINE && !REDUCED) {
-    H.classList.add('x-fine');
-    var dot = cur.querySelector('i'), ring = cur.querySelector('b'), cx = -100, cy = -100, rx = -100, ry = -100, craf = 0, seen = false;
-    function tick() { craf = 0; rx += (cx - rx) * 0.22; ry += (cy - ry) * 0.22; ring.style.transform = 'translate3d(' + rx.toFixed(1) + 'px,' + ry.toFixed(1) + 'px,0)'; if (Math.abs(cx - rx) + Math.abs(cy - ry) > 0.2) craf = requestAnimationFrame(tick); }
-    var HOV = 'a, button, summary, .step, .tab, .leaf, label';
-    document.addEventListener('pointermove', function (e) {
-      if (e.pointerType && e.pointerType !== 'mouse') return;
-      cx = e.clientX; cy = e.clientY; dot.style.transform = 'translate3d(' + cx + 'px,' + cy + 'px,0)';
-      if (!seen) { seen = true; rx = cx; ry = cy; cur.classList.add('x-show'); }
-      cur.classList.toggle('x-hov', !!(e.target.closest && e.target.closest(HOV)));
-      if (!craf) craf = requestAnimationFrame(tick);
-    });
-    document.addEventListener('pointerdown', function () { cur.classList.add('x-down'); });
-    document.addEventListener('pointerup', function () { cur.classList.remove('x-down'); });
-    document.addEventListener('mouseleave', function () { cur.classList.remove('x-show'); seen = false; });
-    H.addEventListener('mouseleave', function () { cur.classList.remove('x-show'); seen = false; });
   }
 
   /* ---------- 3D tilt on cards ---------- */
