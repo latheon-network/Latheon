@@ -127,6 +127,8 @@ The proof hides the link between a deposit and a withdrawal on chain. It does no
 
 **What a user can do today:** point the SDK or a local copy of the demo at their own node, and use a VPN or Tor for the connection. Private reads from an untrusted endpoint (private information retrieval) are research elsewhere and are not used here.
 
+**Open directions, not decided or scheduled:** (1) routing the app's RPC traffic through an anonymizing network using the Ethereum Foundation's anon-rpc proposal (a standard way for wallets to plug in Tor or Nym); (2) letting the app work from a local node, so that only submitting a transaction needs an IP-hiding route; (3) reducing what the app reveals in the first place (request patterns, timing). These follow feedback from ETHBEAT's privacy reviewers (December 2026) on the network-observer side of this model.
+
 ## 9. Future work
 
 ### 9.1 Long-term cryptographic risk: post-quantum security (not urgent, but not zero)
