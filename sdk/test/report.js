@@ -22,7 +22,10 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
     { pool: pool1, spendKey: 1002n, viewKey: 2002n, leafIndex: 9, depositTime: 1794300100, withdrawn: true, withKeys: true, label: 'Refund\nline two' },
     { pool: pool1, spendKey: 1003n, viewKey: 2003n, leafIndex: 3, depositTime: 1794200000, withdrawn: true },
   ];
-  const rep = await sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, created: '2026-11-12T00:00:00.000Z' });
+  // every pool of the chain, every generation, with no deposits: the keys of the withdrawn note control nothing else
+  const chainPools = reg.pools.filter((p) => p.net.chainId === net.chainId);
+  const emptyScan = () => ({ pools: chainPools, deposits: new Map(chainPools.map((p) => [p.address.toLowerCase(), []])), spent: new Map(chainPools.map((p) => [p.address.toLowerCase(), new Set()])) });
+  const rep = await sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, created: '2026-11-12T00:00:00.000Z', keyCheck: emptyScan() });
   ok('buildReport(): type, version 1, chain, verifier, code, items sorted by deposit time, totals', rep.type === 'latheon-disclosure-report' && rep.version === 1 && rep.chainId === net.chainId && rep.verifierAddress === net.discloseVerifier && rep.auditorNonce === '424242' &&
     rep.items.map((x) => x.leafIndex).join() === '3,7,9' && rep.totals.notes === 3 && rep.totals.deposited === '102 LTH' && rep.totals.withdrawn === 2, rep.totals.deposited);
   ok('buildReport(): keys only where asked and withdrawn; label cleaned (line break to space); every proof carries [commitment, tag, code]',
@@ -33,6 +36,20 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
     await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, circuit, notes: [notes[0], notes[0]] }), /twice/) &&
     await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, circuit, notes: [] }), /1 to 500/) &&
     await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, circuit, notes: new Array(501).fill(notes[0]) }), /1 to 500/));
+
+  // review of 20.12.2026, finding 3: the same keys also hold an unspent V8 deposit (one master key used in V7 and V8)
+  const v8pool = chainPools.find((p) => p.version === 'v8');
+  ok('the chain has a V8 pool to test the key check with', !!v8pool);
+  if (v8pool) {
+    const live = emptyScan(); const k = v8pool.address.toLowerCase();
+    live.deposits.set(k, [{ commitment: sdk.commitmentFor('v8', 1002n, 2002n), leafIndex: 4, timestamp: 1794300200 }]);
+    ok('unspentDepositsOfKeys(): finds an unspent V8 deposit made from the keys of the withdrawn V7 note', (await sdk.unspentDepositsOfKeys(null, chainPools, 1002n, 2002n, live)).length === 1);
+    ok('buildReport() refuses the keys of a withdrawn note when they still control an unspent deposit in another pool or generation',
+      await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, keyCheck: live }), /still control 1 unspent/));
+    live.spent.set(k, new Set([sdk.nullifierFor(v8pool, 1002n)]));
+    ok('buildReport() adds the keys once that V8 deposit is withdrawn too', (await sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, keyCheck: live })).items.filter((x) => x.keys).length === 1);
+  }
+  ok('buildReport() refuses keys without keyCheck', await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, notes, circuit }), /keyCheck/));
 
   const v = await sdk.verifyReport(rep, { circuit, expectedNonce: CODE });
   ok('verifyReport(): a fresh report passes with the issued code; 3 of 3 count; total 102 LTH; keys match and give the nullifier hash', v.ok && !v.codeFromFile && v.counted === 3 && v.total === '102 LTH' && v.items[2].keys === 'match' && /^\d+$/.test(v.items[2].nullifierHash) && v.items[2].tagMatches === true && v.notChecked.length === 4);

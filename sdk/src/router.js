@@ -67,7 +67,7 @@ async function depositAny(signer, router, amount, opts = {}) {
   if (!opts.skipChecks) await checkRouterOnChain(signer.provider, router, plan.amount);
   const master = opts.master !== undefined ? BigInt(opts.master) : randomFieldElement();
   const derived = deriveNotes(master, router.net.chainId, plan.total, router.version);
-  const notes = derived.map((n, i) => Object.assign(n, { pool: plan.notes[i], nullifierHash: nullifierFor(plan.notes[i], n.spendKey), note: encodeNote(plan.notes[i], n.spendKey, n.viewKey) }));
+  const notes = derived.map((n, i) => Object.assign(n, { pool: plan.notes[i], nullifierHash: nullifierFor(plan.notes[i], n.spendKey, n.viewKey), note: encodeNote(plan.notes[i], n.spendKey, n.viewKey) }));
   const commitments = notes.map((n) => n.commitment);
   // A master key the caller supplies may have been used before: its notes would land on top of the old ones.
   if (opts.master !== undefined && !opts.allowDuplicate) await assertNotDeposited(signer.provider, notes.map((n) => ({ pool: n.pool, commitment: n.commitment })));
@@ -107,7 +107,7 @@ async function findNotes(provider, router, masterKey, opts = {}) {
   for (const k0 of deriveNotes(mk.master, mk.chainId, opts.scanLimit || MASTER_SCAN_LIMIT, router.version)) for (const hit of byCommit.get(k0.commitment) || []) {
     const k = Object.assign({}, k0);
     const pool = router.pools[hit.pi];
-    notes.push(Object.assign(k, { poolIndex: hit.pi, pool, leafIndex: hit.leafIndex, timestamp: hit.timestamp, value: pool.amount, nullifierHash: nullifierFor(pool, k.spendKey), note: encodeNote(pool, k.spendKey, k.viewKey) }));
+    notes.push(Object.assign(k, { poolIndex: hit.pi, pool, leafIndex: hit.leafIndex, timestamp: hit.timestamp, value: pool.amount, nullifierHash: nullifierFor(pool, k.spendKey, k.viewKey), note: encodeNote(pool, k.spendKey, k.viewKey) }));
   }
   // Spent or not: from all withdrawals of the four pools (fetchSpent), never by asking about these notes one by one,
   // which would show the RPC endpoint that they belong to one owner.
@@ -230,7 +230,7 @@ async function withdrawByAmount(signerOrProvider, router, masterKey, amountToken
           rootChecked[n.poolIndex] = root;
         }
         const input = buildWithdrawInput({ version: router.version, spendKey: n.spendKey, viewKey: n.viewKey, pathElements, pathIndices, root, nullifierHash: n.nullifierHash, recipient: to, relayer: router.feeVersion ? relayerAddr : undefined, fee: router.feeVersion ? fee : undefined,
-          ctx: router.version === 'v8' ? contextOf(n.pool) : undefined, destChainId: router.net.chainId, paymentRef: opts.paymentRefs ? opts.paymentRefs[i] : undefined });
+          ctx: router.version === 'v8' ? contextOf(n.pool) : undefined, nullifierV81: !!n.pool.nullifierV81, destChainId: router.net.chainId, paymentRef: opts.paymentRefs ? opts.paymentRefs[i] : undefined });
         const proof = await proveWithdraw(input, circuit);
         items.push(buildWithdrawManyItem(router, n.poolIndex, proof, fee));
         log(`Proof ${i + 1}/${pending.length} made (${n.pool.amount} ${router.token}, leaf ${n.leafIndex})`);

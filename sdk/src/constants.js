@@ -34,6 +34,10 @@ const feeVersion = (version) => version === 'v6' || version === 'v7' || version 
 
 // Circuit of each generation: V8 -> withdraw_v6, V7 -> withdraw_v5, V6 -> withdraw_v4, V5 -> withdraw_v3.
 const CIRCUIT_OF = { v8: 'withdraw_v6', v7: 'withdraw_v5', v6: 'withdraw_v4', v5: 'withdraw_v3' };
+// V8.1 pools are generation 'v8' (same commitment, tree, contract calls and router) with the V8.1 nullifier
+// Poseidon(TAG_NULL, spendKey, viewKey, ctx) (review of 20 December 2026, finding 1): circuits withdraw_v7 and
+// disclose_link_v2. A registry pool marks it with nullifierV81 (deployments.js).
+const CIRCUIT_OF_V81 = { withdraw: 'withdraw_v7', discloseLink: 'disclose_link_v2' };
 // Disclosure circuits: V8 notes use disclose_v2 (no nullifier) and disclose_link (receipts, reveals the nullifier).
 const DISCLOSE_OF = { v8: 'disclose_v2', v7: 'disclose', v6: 'disclose', v5: 'disclose' };
 const circuitOf = (version) => {
@@ -44,6 +48,8 @@ const circuitOf = (version) => {
 // Public signals of each withdrawal circuit, in order (what exportSolidityCallData returns as `pubSignals`).
 const PUBLIC_SIGNALS = {
   withdraw_v6: ['root', 'nullifierHash', 'ctx', 'extDataHash'],
+  withdraw_v7: ['root', 'nullifierHash', 'ctx', 'extDataHash'],
+  disclose_link_v2: ['commitment', 'nullifierHash', 'ctx', 'auditorNonce', 'disclosureTag'],
   disclose_v2: ['commitment', 'disclosureTag', 'auditorNonce'],
   disclose_link: ['commitment', 'nullifierHash', 'ctx', 'auditorNonce', 'disclosureTag'],
   withdraw_v5: ['root', 'nullifierHash', 'recipient', 'relayer', 'fee'],
@@ -63,10 +69,16 @@ const circ = (dir, wasmSha256, zkeySha256, base = CIRCUIT_BASE) => ({
 // V8 development keys (docs/dev-ceremony-v8.md), pinned to the commit that added them.
 const CIRCUIT_COMMIT_V8 = 'c8c35ff043a5c7a8567f3931ecc88ac18d18ce10';
 const CIRCUIT_BASE_V8 = 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@' + CIRCUIT_COMMIT_V8 + '/circuits/build/';
+const CIRCUIT_COMMIT_V81 = null;   // the commit that publishes circuits/build/withdraw_v7 and disclose_link_v2
+const CIRCUIT_BASE_V81 = CIRCUIT_COMMIT_V81 ? 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@' + CIRCUIT_COMMIT_V81 + '/circuits/build/' : null;
 const CIRCUITS = {
   withdraw_v6: circ('withdraw_v6', 'c35826903926dd200414616c9d7d60dd8f7340899c5a1ad41c58b234fa6af041', '967c4e8b90b427bd22ab14df138631de1ca680cc6f97548982bec3b6b238b81c', CIRCUIT_BASE_V8),
   disclose_v2: circ('disclose_v2', '1b09707268e800968d35e92ddbedfe9f82aa38094ce131227471bc96e9b83fa8', '2062e44c6685212eb87e19f3b34cf7943a4adeee1bfec6642ccf2250a1b751e8', CIRCUIT_BASE_V8),
   disclose_link: circ('disclose_link', 'babfe878006e4868fd3daed5040d616972c5709e06b4f54463388c4950cfe387', '3d010b4ce0b0ea7bfb5eeb63a57c4f6fb89083468815f7e817ee21c1e8049e97', CIRCUIT_BASE_V8),
+  // V8.1 development keys (docs/dev-ceremony-v81.md). Not published yet: set CIRCUIT_COMMIT_V81 to the commit that adds
+  // them, and the download URLs work; until then load them from a checkout ({ dir }) or pass { wasm, zkey }.
+  withdraw_v7: Object.assign(circ('withdraw_v7', 'e3247dbcff14178ef3f05d96856ad290f31e7c8ab18e2364e76076b33132961f', '365db66ee86cfbf45d50e6639d4432b049f5aa6c61c089875ab44db4831d0454', CIRCUIT_BASE_V81 || CIRCUIT_BASE_V8), { unpublished: !CIRCUIT_COMMIT_V81 }),
+  disclose_link_v2: Object.assign(circ('disclose_link_v2', '7b84df6e6ae4350ae5b9a48f65d785a5082a03ae9bd3fdbda8fac55ef4f61ffe', '4111694fbc4d39c34117501becba482bd59ba24f4b790cec6858530b40ef501e', CIRCUIT_BASE_V81 || CIRCUIT_BASE_V8), { unpublished: !CIRCUIT_COMMIT_V81 }),
   withdraw_v5: circ('withdraw_v5', '9d8d188ebf8d196cfb3ace1c3c808ff89563bbb6fae9f909da5495ae4b93d667', '5466c0421bbdeafa85e2efcbf6e292cdb0b876e5ae21ab3fe5e14d84bd1397de'),
   withdraw_v4: circ('withdraw_v4', 'ba1cf9034e40a2cffa6ee3039c014b9630886c9153d64816099c460c0fad9701', 'f9514eaa4881a68c5d8be0d6f5088c5ff23beec4085570acba89e0b97ce3deed'),
   withdraw_v3: circ('withdraw_v3', '20aea3d282af1dbdf46206219c25511b9446e88a04e1068cbdd89d76ee7c6623', '6e2fee21fefb1ec06db5ebf0d1fa588b0f8e3a92427894b32bf3521a904dce94'),
@@ -131,6 +143,7 @@ VERIFIER_ABI.v6 = VERIFIER_ABI.v7;
 VERIFIER_ABI.v8 = ['function verifyProof(uint256[2] _pA, uint256[2][2] _pB, uint256[2] _pC, uint256[4] _pubSignals) view returns (bool)'];
 VERIFIER_ABI.disclose_v2 = VERIFIER_ABI.disclose;
 VERIFIER_ABI.disclose_link = ['function verifyProof(uint256[2] _pA, uint256[2][2] _pB, uint256[2] _pC, uint256[5] _pubSignals) view returns (bool)'];
+VERIFIER_ABI.disclose_link_v2 = VERIFIER_ABI.disclose_link;
 
 const ROUTER_COMMON_ABI = [
   'function deposit(uint256 amount, uint256[] commitments) payable',
@@ -157,7 +170,7 @@ ROUTER_ABI.v8 = ROUTER_COMMON_ABI.filter((x) => !/WithdrawnMany/.test(x)).concat
 ]);
 
 module.exports = {
-  FIELD_SIZE, VERSIONS, CURRENT_VERSION, DEPOSIT_VERSIONS, LEVELS, levelsOf, ROOT_HISTORY, feeVersion, CIRCUIT_OF, circuitOf, DISCLOSE_OF, PUBLIC_SIGNALS,
-  CIRCUIT_COMMIT, CIRCUIT_BASE, CIRCUIT_COMMIT_V8, CIRCUIT_BASE_V8, CIRCUITS, POOL_COUNT, MAX_NOTES, MAX_WITHDRAWALS,
+  FIELD_SIZE, VERSIONS, CURRENT_VERSION, DEPOSIT_VERSIONS, LEVELS, levelsOf, ROOT_HISTORY, feeVersion, CIRCUIT_OF, CIRCUIT_OF_V81, circuitOf, DISCLOSE_OF, PUBLIC_SIGNALS,
+  CIRCUIT_COMMIT, CIRCUIT_BASE, CIRCUIT_COMMIT_V8, CIRCUIT_BASE_V8, CIRCUIT_COMMIT_V81, CIRCUITS, POOL_COUNT, MAX_NOTES, MAX_WITHDRAWALS,
   ERC20_ABI, EVENT_ABI, POOL_ABI, VERIFIER_ABI, ROUTER_ABI,
 };

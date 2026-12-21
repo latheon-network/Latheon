@@ -56,7 +56,7 @@ function generateNote(pool, keys = {}) {
   const spendKey = keys.spendKey !== undefined ? BigInt(keys.spendKey) : randomFieldElement();
   const viewKey = keys.viewKey !== undefined ? BigInt(keys.viewKey) : randomFieldElement();
   const version = pool.version || 'v7';
-  return { spendKey, viewKey, commitment: commitmentFor(version, spendKey, viewKey), nullifierHash: version === 'v8' ? nullifierFor(pool, spendKey) : computeNullifierHash(spendKey), note: encodeNote(pool, spendKey, viewKey) };
+  return { spendKey, viewKey, commitment: commitmentFor(version, spendKey, viewKey), nullifierHash: version === 'v8' ? nullifierFor(pool, spendKey, viewKey) : computeNullifierHash(spendKey), note: encodeNote(pool, spendKey, viewKey) };
 }
 
 /** Keys of note number `index` of a master key on chain `chainId` (sdk/distribution.js, with poseidon-lite bound). */

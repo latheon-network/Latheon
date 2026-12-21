@@ -14,6 +14,10 @@ import "./ILatheonV8.sol";
 ///             only burns the copier's own coin. Refusing the second deposit makes it revert instead, so nothing is
 ///             locked. The same commitment in two different pools stays allowed: there the nullifiers differ (ctx),
 ///             and both notes can be withdrawn.
+///         and one change from the review of 20 December 2026 (finding 2):
+///           - ctx is computed once in the constructor and never again. V8 recomputes it from block.chainid on every
+///             call, so after a chain-id change every nullifier would change and notes already withdrawn could be
+///             withdrawn again from the coin of unspent ones. A proof for another chain is still refused (destChainId).
 ///         Everything else is V8 (circuit withdraw_v6, same verifier, same router):
 ///         A fixed-denomination pool for the chain's native coin with the withdraw_v6 circuit (docs/v8-design.md).
 ///         Changes from LatheonShieldedPoolV7Native:
@@ -38,6 +42,12 @@ contract LatheonShieldedPoolV81Native {
     IWithdrawVerifierV6 public immutable verifier;
     uint256 public immutable DENOMINATION;
     address public immutable guardian;
+    /// @notice This pool's context, fixed at deployment (review of 20 December 2026, finding 2): if block.chainid ever
+    ///         changed, a recomputed ctx would change every nullifier and notes already withdrawn could be withdrawn
+    ///         again. A fixed ctx keeps the spent set valid; replay on another chain is still refused by destChainId.
+    uint256 private immutable CTX;
+    /// @notice The chain id at deployment (for reference; ctx is computed from it).
+    uint256 public immutable DEPLOY_CHAIN_ID;
 
     uint256 public constant LEVELS = 20;                  // circuits/withdraw_v6.circom: 2^20 = 1,048,576 deposits
     uint256 public constant INITIAL_PAYOUT_GAS = 100_000; // gas given to each payout call at deployment
@@ -66,6 +76,8 @@ contract LatheonShieldedPoolV81Native {
         verifier = IWithdrawVerifierV6(verifierAddress);
         DENOMINATION = denomination;
         guardian = guardian_;
+        DEPLOY_CHAIN_ID = block.chainid;
+        CTX = uint256(keccak256(abi.encode("latheon.v8.ctx", block.chainid, address(this)))) % P;
 
         uint256 currentZero = 0;
         zeros[0] = currentZero;
@@ -80,10 +92,10 @@ contract LatheonShieldedPoolV81Native {
     /// @notice address(0): this pool holds the native coin.
     function token() external pure returns (address) { return address(0); }
 
-    /// @notice This pool's context: keccak256(abi.encode("latheon.v8.ctx", block.chainid, address(this))) mod p.
-    ///         Computed on every call (not stored), so it follows the chain id the pool actually runs on.
+    /// @notice This pool's context: keccak256(abi.encode("latheon.v8.ctx", DEPLOY_CHAIN_ID, address(this))) mod p,
+    ///         computed once in the constructor and never again (see CTX).
     function ctx() public view returns (uint256) {
-        return uint256(keccak256(abi.encode("latheon.v8.ctx", block.chainid, address(this)))) % P;
+        return CTX;
     }
 
     /// @notice keccak256(abi.encode(recipient, relayer, fee, paymentRef, destChainId)) mod p.

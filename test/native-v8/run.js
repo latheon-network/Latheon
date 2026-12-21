@@ -6,6 +6,9 @@
  *
  *   cd test/native-v8 && npm install && CIRCOM=/path/to/circom-2.2.3 npm test
  *
+ * WITHDRAW=v7 (with DEV_KEYS=1, or with CIRCOM for throwaway keys) runs the same checks with withdraw_v7, the V8.1
+ * nullifier Poseidon(TAG_NULL, spendKey, viewKey, ctx) (review of 20 December 2026, finding 1).
+ *
  * Internal tests, not an audit. Exit code 0 means every check passed.
  */
 const fs = require('fs');
@@ -17,7 +20,7 @@ const solc = require('solc');
 const ganache = require('ganache');
 const { ethers } = require('ethers');
 const snarkjs = require('snarkjs');
-const { poseidon2, poseidon3 } = require('poseidon-lite');
+const { poseidon2, poseidon3, poseidon4 } = require('poseidon-lite');
 const { canonicalSplit } = require('../../sdk/distribution.js');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -80,19 +83,21 @@ async function main() {
   // DEV_KEYS=1: use the committed development keys (circuits/build/withdraw_v6, contracts/WithdrawVerifierV6.sol, made in
   // docs/dev-ceremony-v8.md) instead of throwaway ones; this is the set that gets deployed.
   const DEV = process.env.DEV_KEYS === '1';
+  const V7 = process.env.WITHDRAW === 'v7', CIRC = V7 ? 'withdraw_v7' : 'withdraw_v6';
   let wasm, zkey, verifierSrc, verifierName;
   if (DEV) {
-    console.log('Using the committed development keys of withdraw_v6...');
-    wasm = path.join(ROOT, 'circuits', 'build', 'withdraw_v6', 'withdraw_v6.wasm'); zkey = path.join(ROOT, 'circuits', 'build', 'withdraw_v6', 'withdraw_v6_final.zkey');
-    verifierSrc = read(path.join(ROOT, 'contracts', 'WithdrawVerifierV6.sol')); verifierName = 'WithdrawVerifierV6';
+    console.log('Using the committed development keys of ' + CIRC + '...');
+    wasm = path.join(ROOT, 'circuits', 'build', CIRC, CIRC + '.wasm'); zkey = path.join(ROOT, 'circuits', 'build', CIRC, CIRC + '_final.zkey');
+    verifierName = V7 ? 'WithdrawVerifierV7' : 'WithdrawVerifierV6';
+    verifierSrc = read(path.join(ROOT, 'contracts', verifierName + '.sol'));
   } else {
     if (!process.env.CIRCOM || !fs.existsSync(process.env.CIRCOM)) throw new Error('Set CIRCOM to the circom 2.2.3 binary (or DEV_KEYS=1 for the committed keys).');
-    console.log('Building withdraw_v6 and THROWAWAY keys...');
+    console.log('Building ' + CIRC + ' and THROWAWAY keys...');
     const lib = path.join(OUT, 'lib'); fs.mkdirSync(lib);
     fs.symlinkSync(path.join(__dirname, 'node_modules', 'circomlib', 'circuits'), path.join(lib, 'circomlib'));
-    execFileSync(process.env.CIRCOM, [path.join(ROOT, 'circuits', 'withdraw_v6.circom'), '--r1cs', '--wasm', '-l', lib, '-o', OUT], { encoding: 'utf8' });
-    wasm = path.join(OUT, 'withdraw_v6_js', 'withdraw_v6.wasm'); zkey = path.join(OUT, 'withdraw_v6.zkey');
-    await quiet(() => snarkjs.zKey.newZKey(path.join(OUT, 'withdraw_v6.r1cs'), path.join(ROOT, 'circuits', 'ptau', 'pot14_final.ptau'), zkey));
+    execFileSync(process.env.CIRCOM, [path.join(ROOT, 'circuits', CIRC + '.circom'), '--r1cs', '--wasm', '-l', lib, '-l', path.join(ROOT, 'circuits'), '-o', OUT], { encoding: 'utf8' });
+    wasm = path.join(OUT, CIRC + '_js', CIRC + '.wasm'); zkey = path.join(OUT, CIRC + '.zkey');
+    await quiet(() => snarkjs.zKey.newZKey(path.join(OUT, CIRC + '.r1cs'), path.join(ROOT, 'circuits', 'ptau', 'pot14_final.ptau'), zkey));
     verifierSrc = await snarkjs.zKey.exportSolidityVerifier(zkey, { groth16: read(path.join(__dirname, 'node_modules', 'snarkjs', 'templates', 'verifier_groth16.sol.ejs')) });
     verifierName = 'Groth16Verifier';
   }
@@ -159,6 +164,7 @@ async function main() {
     }
   };
   const zerosJs = [0n]; for (let i = 0; i < LEVELS; i++) zerosJs.push(poseidon2([zerosJs[i], zerosJs[i]]));
+  const nullOf = (note, ctx) => (V7 ? poseidon4([TAG.NULL, note.sk, note.vk, ctx]) : poseidon3([TAG.NULL, note.sk, ctx]));
   const newNote = () => { const sk = rnd(), vk = rnd(); return { sk, vk, commitment: poseidon3([TAG.COMMIT, sk, vk]) }; };
   const extFor = (recipient, o = {}) => ({ recipient, relayer: Z, fee: 0n, reference: ref(), destChainId: chainId, ...o });
   const extTuple = (e) => [e.recipient, e.relayer, e.fee, e.reference, e.destChainId];
@@ -170,7 +176,7 @@ async function main() {
     const el = [], idx = []; let k = leaf;
     for (let l = 0; l < LEVELS; l++) { el.push((levels[l][k ^ 1] ?? zerosJs[l]).toString()); idx.push(k & 1); k >>= 1; }
     const ctx = opt.ctx ?? BigInt(await pool.ctx());
-    const input = { root: levels[LEVELS][0].toString(), nullifierHash: poseidon3([TAG.NULL, note.sk, ctx]).toString(), ctx: ctx.toString(), extDataHash: extHashOf(ext).toString(),
+    const input = { root: levels[LEVELS][0].toString(), nullifierHash: nullOf(note, ctx).toString(), ctx: ctx.toString(), extDataHash: extHashOf(ext).toString(),
       spendKey: note.sk.toString(), viewKey: note.vk.toString(), pathElements: el, pathIndices: idx };
     const { proof, publicSignals } = await snarkjs.groth16.fullProve(input, wasm, zkey);
     const [pA, pB, pC, pub] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
@@ -430,6 +436,60 @@ async function main() {
     const g8 = (await poolDeposit(await makePool(E18), newNote())).gasUsed, g81 = (await poolDeposit(await deploy(C.Pool81, [verAddr, E18, Z], libs), newNote())).gasUsed;
     console.log(`  pool deposit 1 note: V8 ${g8.toLocaleString('en-US')}, V8.1 ${g81.toLocaleString('en-US')} (+${(g81 - g8).toLocaleString('en-US')})`);
     rec('V8.1 gas: one more storage slot per deposit (measured above)', g81 > g8 && g81 - g8 < 30000n, `+${g81 - g8}`);
+  }
+
+  // ================================================================== review of 20 December 2026
+  console.log('\nreview 20.12.2026, finding 1: two notes with one spendKey in one pool (nullifier without viewKey)');
+  {
+    // withdraw_v6 nullifier = Poseidon(TAG_NULL, spendKey, ctx): a second note with the same spendKey and another viewKey
+    // has another commitment (the V8.1 duplicate guard lets it in) but the same nullifier, so only one of the two is ever paid.
+    const p81 = await deploy(C.Pool81, [verAddr, E18, Z], libs);
+    const a = newNote(); const vk2 = rnd(); const b = { sk: a.sk, vk: vk2, commitment: poseidon3([TAG.COMMIT, a.sk, vk2]) };
+    await poolDeposit(p81, a); await poolDeposit(p81, b);
+    const ea = extFor(newAddr()), eb = extFor(newAddr());
+    const pa = await proofFor(p81, a, ea); await (await withdrawTx(p81, pa, ea)).wait();
+    const pb = await proofFor(p81, b, eb);
+    if (!V7) {
+      r = await refuseTx(p81.connect(relayer), 'withdraw', [pb.proof, pb.root, pb.nullifier, extTuple(eb)], null, 'Note already spent');
+      rec('withdraw_v6 (current): same spendKey + another viewKey passes the V8.1 guard, gets the same nullifier, and its coin stays locked (documents finding 1)',
+        pa.nullifier === pb.nullifier && r.ok && (await bal(p81.target)) === E18, r.note);
+    } else {
+      await (await withdrawTx(p81, pb, eb)).wait();
+      rec('withdraw_v7: same spendKey + another viewKey gets another nullifier, and both notes are paid (finding 1 fixed)',
+        pa.nullifier !== pb.nullifier && (await bal(eb.recipient)) === E18 && (await bal(p81.target)) === 0n, '');
+    }
+  }
+
+  console.log('\nreview 20.12.2026, finding 2: the pool\'s ctx after a chain-id change (fork with another chain id)');
+  {
+    const NEWID = chainId + 1n;
+    const v8 = await makePool(E18), v81 = await deploy(C.Pool81, [verAddr, E18, Z], libs);
+    const ctx81Before = await v81.ctx();
+    rec('V8.1: ctx() equals the formula with the deploy chain id; DEPLOY_CHAIN_ID is this chain', ctx81Before === ctxOf(chainId, v81.target) && (await v81.DEPLOY_CHAIN_ID()) === chainId, '');
+    const spentA = newNote(), victimA = newNote(), spentB = newNote(), victimB = newNote();
+    await poolDeposit(v8, spentA); await poolDeposit(v8, victimA); await poolDeposit(v81, spentB); await poolDeposit(v81, victimB);
+    for (const [pool, n] of [[v8, spentA], [v81, spentB]]) { const e = extFor(newAddr()); await (await withdrawTx(pool, await proofFor(pool, n, e), e)).wait(); }
+    const fp = new ethers.BrowserProvider(ganache.provider({ logging: { quiet: true }, fork: { provider: gp }, chain: { hardfork: 'shanghai', chainId: Number(NEWID) }, wallet: { deterministic: true, totalAccounts: 8 }, miner: { blockGasLimit: 60000000 } }));
+    const fRelayer = await fp.getSigner(1);
+    rec('fork: block.chainid is the new id', (await fp.getNetwork()).chainId === NEWID, String(NEWID));
+    const fv8 = new ethers.Contract(v8.target, C.Pool.abi, fRelayer), fv81 = new ethers.Contract(v81.target, C.Pool81.abi, fRelayer);
+    const fBal = (a) => fp.getBalance(a);
+    // the old pool (V8 as deployed, ctx recomputed): a new proof with the fork's ctx gives a fresh nullifier for a spent note
+    const e8 = extFor(newAddr(), { destChainId: NEWID }); const p8 = await proofFor(fv8, spentA, e8);
+    const rr = await reason(async () => { const rc = await (await fv8.withdraw(p8.proof, p8.root, p8.nullifier, extTuple(e8), { gasLimit: 3_000_000 })).wait(); if (rc.status === 0) throw new Error('status 0'); });
+    rec('V8 (deployed): after a chain-id change a note already withdrawn is paid AGAIN, from the coin of an unspent note (documents finding 2)', !rr.reverted && (await fBal(e8.recipient)) === E18 && (await fBal(v8.target)) === 0n, rr.msg.slice(0, 60));
+    // V8.1 with a fixed ctx: same nullifier as before the fork, the note stays spent
+    rec('V8.1: ctx() is unchanged on the fork', (await fv81.ctx()) === ctx81Before, '');
+    const e81 = extFor(newAddr(), { destChainId: NEWID }); const p81 = await proofFor(fv81, spentB, e81);
+    r = await refuseTx(fv81, 'withdraw', [p81.proof, p81.root, p81.nullifier, extTuple(e81)], null, 'Note already spent');
+    rec('V8.1: on the fork a note withdrawn before the fork is refused ("Note already spent")', r.ok && (await fBal(v81.target)) === E18, r.note);
+    // an unspent note can still be withdrawn on the fork (destChainId = the fork's id) ...
+    const ev = extFor(newAddr(), { destChainId: NEWID }); const pv = await proofFor(fv81, victimB, ev);
+    await (await fv81.withdraw(pv.proof, pv.root, pv.nullifier, extTuple(ev), { gasLimit: 3_000_000 })).wait();
+    rec('V8.1: on the fork an unspent note is still paid (destChainId = the fork\'s chain id)', (await fBal(ev.recipient)) === E18, '');
+    // ... and that proof is refused on the original chain (destChainId binds it to the fork)
+    r = await refuseTx(v81.connect(relayer), 'withdraw', [pv.proof, pv.root, pv.nullifier, extTuple(ev)], null, 'Wrong destination chain');
+    rec('V8.1: a proof made for the fork is refused on the original chain ("Wrong destination chain")', r.ok, r.note);
   }
 
   // ================================================================== gas

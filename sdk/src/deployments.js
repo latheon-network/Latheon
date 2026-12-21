@@ -12,10 +12,12 @@
  * for withdrawals only; depositing into one hands the deposit to whoever forges a proof (THREAT-MODEL.md §8.0).
  */
 const { getAddress } = require('ethers');
-const { levelsOf, circuitOf, feeVersion, DEPOSIT_VERSIONS } = require('./constants');
+const { levelsOf, circuitOf, feeVersion, DEPOSIT_VERSIONS, CIRCUIT_OF_V81 } = require('./constants');
+// V8.1 ('v8.1' / 'v8.1-native') is generation 'v8' with the V8.1 nullifier (constants.js, CIRCUIT_OF_V81).
+const isV81 = (v) => v === 'v8.1' || v === 'v8.1-native';
 
 const normaliseVersion = (v) => {
-  if (v === 'v8' || v === 'v8-native') return 'v8';
+  if (v === 'v8' || v === 'v8-native' || isV81(v)) return 'v8';
   if (v === 'v7' || v === 'v7-native') return 'v7';
   if (v === 'v6' || v === 'v6-native') return 'v6';
   if (v === 'v5' || v === 'v5-native') return 'v5';
@@ -61,9 +63,10 @@ function loadDeployments(config) {
     if (!net) throw new Error('deployments.json: pool ' + p.id + ' names unknown network ' + p.network);
     const tok = net.tokens && net.tokens[p.token];
     if (!tok) throw new Error('deployments.json: pool ' + p.id + ' names unknown token ' + p.token);
-    const verifierAddr = version === 'v8' ? net.v8Verifier : version === 'v7' ? net.v7Verifier : version === 'v6' ? net.v6Verifier : net.v5Verifier;
+    const v81 = isV81(p.version);
+    const verifierAddr = v81 ? net.v81Verifier : version === 'v8' ? net.v8Verifier : version === 'v7' ? net.v7Verifier : version === 'v6' ? net.v6Verifier : net.v5Verifier;
     pools.push(Object.assign({}, p, {
-      net, tok, version, native: !!tok.native, decimals: tok.decimals, levels: levelsOf(version), circuit: circuitOf(version),
+      net, tok, version, generation: v81 ? 'v8.1' : version, nullifierV81: v81, native: !!tok.native, decimals: tok.decimals, levels: levelsOf(version), circuit: v81 ? CIRCUIT_OF_V81.withdraw : circuitOf(version),
       denomination: BigInt(p.amount) * 10n ** BigInt(tok.decimals),
       verifierAddr: verifierAddr ? getAddress(verifierAddr) : null,
       startBlock: p.deployBlock !== undefined ? p.deployBlock : (p.startBlock || 0),
@@ -73,29 +76,31 @@ function loadDeployments(config) {
       feeVersion: feeVersion(version),
       discloseCircuit: version === 'v8' ? 'disclose_v2' : 'disclose',
       discloseVerifierAddr: version === 'v8' ? (net.v8DiscloseVerifier ? getAddress(net.v8DiscloseVerifier) : null) : (net.discloseVerifier ? getAddress(net.discloseVerifier) : null),
-      discloseLinkVerifierAddr: version === 'v8' && net.v8DiscloseLinkVerifier ? getAddress(net.v8DiscloseLinkVerifier) : null,
+      discloseLinkCircuit: version === 'v8' ? (v81 ? CIRCUIT_OF_V81.discloseLink : 'disclose_link') : null,
+      discloseLinkVerifierAddr: version !== 'v8' ? null : v81 ? (net.v81DiscloseLinkVerifier ? getAddress(net.v81DiscloseLinkVerifier) : null) : (net.v8DiscloseLinkVerifier ? getAddress(net.v8DiscloseLinkVerifier) : null),
     }));
   }
 
   const routers = [];
   for (const r of cfg.routers || []) {
-    const version = r.version === 'v8' ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
+    const version = r.version === 'v8' || isV81(r.version) ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
+    const generation = isV81(r.version) ? 'v8.1' : version;
     const net = networks[r.network];
     if (!net) throw new Error('deployments.json: router ' + r.id + ' names unknown network ' + r.network);
     const tok = net.tokens && net.tokens[r.token];
     if (!tok) throw new Error('deployments.json: router ' + r.id + ' names unknown token ' + r.token);
-    const rpools = pools.filter((p) => p.network === r.network && p.token === r.token && p.version === version).sort((a, b) => b.amount - a.amount);
+    const rpools = pools.filter((p) => p.network === r.network && p.token === r.token && p.generation === generation).sort((a, b) => b.amount - a.amount);
     if (rpools.length !== 4) continue;   // a router without its four pools is unusable
     routers.push(Object.assign({}, r, {
-      net, tok, version, native: !!tok.native, decimals: tok.decimals, levels: levelsOf(version), circuit: circuitOf(version), feeVersion: feeVersion(version),
+      net, tok, version, generation, nullifierV81: generation === 'v8.1', native: !!tok.native, decimals: tok.decimals, levels: levelsOf(version), circuit: generation === 'v8.1' ? CIRCUIT_OF_V81.withdraw : circuitOf(version), feeVersion: feeVersion(version),
       address: getAddress(r.address), pools: rpools, denominations: rpools.map((p) => p.denomination),
       frozen: !!r.frozen || !DEPOSIT_VERSIONS.includes(version) || !!net.deprecated,
     }));
   }
   // newest generation first, so listRouters(reg, { depositable: true })[0] is the current one
-  const rank = (v) => ['v8', 'v7', 'v6', 'v5'].indexOf(v);
-  pools.sort((a, b) => rank(a.version) - rank(b.version));
-  routers.sort((a, b) => rank(a.version) - rank(b.version));
+  const rank = (x) => ['v8.1', 'v8', 'v7', 'v6', 'v5'].indexOf(x.generation || x.version);
+  pools.sort((a, b) => rank(a) - rank(b));
+  routers.sort((a, b) => rank(a) - rank(b));
   return { config: cfg, networks, pools, routers };
 }
 

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const { getAddress, ZeroAddress } = require('ethers');
 const { CIRCUITS, PUBLIC_SIGNALS, circuitOf, levelsOf, feeVersion, FIELD_SIZE } = require('./constants');
 const { computeNullifierHash, computeCommitment, computeDisclosureTag, isFieldElement,
-  computeCommitmentV8, computeNullifierHashV8, computeDisclosureTagV8, computeExtDataHash, randomPaymentRef } = require('./poseidon');
+  computeCommitmentV8, computeNullifierHashV8, computeNullifierHashV81, computeDisclosureTagV8, computeExtDataHash, randomPaymentRef } = require('./poseidon');
 
 let snarkjsModule = null;
 function snarkjs() {
@@ -51,6 +51,7 @@ async function loadCircuit(kind, opts = {}) {
     const dir = opts.dir || path.join(REPO_BUILD_DIR, name);
     const wasmPath = path.join(dir, spec.wasm), zkeyPath = path.join(dir, spec.zkey);
     if (fs.existsSync(wasmPath) && fs.existsSync(zkeyPath)) { wasm = await fs.promises.readFile(wasmPath); zkey = await fs.promises.readFile(zkeyPath); source = dir; }
+    else if (opts.download && spec.unpublished) throw new Error(`Circuit ${name} is not published yet (constants.js CIRCUIT_COMMIT_V81); pass { dir } or { wasm, zkey }`);
     else if (opts.download) { wasm = await download(spec.wasmUrl); zkey = await download(spec.zkeyUrl); source = spec.wasmUrl; }
     else throw new Error(`Circuit ${name} not found in ${dir}; pass { dir } or { wasm, zkey }, or { download: true } to fetch it from ${spec.wasmUrl}`);
   }
@@ -121,6 +122,7 @@ function buildWithdrawInput(p) {
  *   relayer, fee   address paid `fee` (ZeroAddress and 0 when there is no relayer)
  *   paymentRef     32-byte hex payment reference; random when not given (every withdrawal carries one, §5 of docs/v8-design.md)
  *   destChainId    the pool's chain id (V8 pools accept only their own chain)
+ *   nullifierV81   true for a V8.1 pool (pool.nullifierV81): nullifier Poseidon(TAG_NULL, spendKey, viewKey, ctx), circuit withdraw_v7
  * @returns {object} the snarkjs input, plus a non-input field `ext` (what the pool must be called with)
  */
 function buildWithdrawInputV8(p) {
@@ -130,8 +132,8 @@ function buildWithdrawInputV8(p) {
   if (!p.pathIndices.every((b) => b === 0 || b === 1 || b === 0n || b === 1n || b === '0' || b === '1')) throw new Error('pathIndices must be bits');
   const spendKey = asField(p.spendKey, 'spendKey'), viewKey = asField(p.viewKey, 'viewKey');
   const root = asField(p.root, 'root'), ctx = asField(p.ctx, 'ctx');
-  const nullifierHash = computeNullifierHashV8(spendKey, ctx);
-  if (p.nullifierHash !== undefined && asField(p.nullifierHash, 'nullifierHash') !== nullifierHash) throw new Error('nullifierHash does not match spendKey and ctx');
+  const nullifierHash = p.nullifierV81 ? computeNullifierHashV81(spendKey, viewKey, ctx) : computeNullifierHashV8(spendKey, ctx);
+  if (p.nullifierHash !== undefined && asField(p.nullifierHash, 'nullifierHash') !== nullifierHash) throw new Error('nullifierHash does not match spendKey' + (p.nullifierV81 ? ', viewKey' : '') + ' and ctx');
   if (!p.recipient || getAddress(p.recipient) === ZeroAddress) throw new Error('recipient is required (the pool refuses the zero address)');
   if (p.destChainId === undefined) throw new Error('destChainId (the pool\'s chain id) is required for V8');
   const relayer = p.relayer ? getAddress(p.relayer) : ZeroAddress;
@@ -148,6 +150,7 @@ function buildWithdrawInputV8(p) {
     pathIndices: p.pathIndices.map((b) => Number(b)),
   };
   Object.defineProperty(input, 'ext', { value: ext, enumerable: false });   // not a circuit input; carried to the proof
+  Object.defineProperty(input, 'circuitName', { value: p.nullifierV81 ? 'withdraw_v7' : 'withdraw_v6', enumerable: false });
   return input;
 }
 
@@ -165,10 +168,11 @@ async function toCallData(proof, publicSignals) {
  */
 async function proveWithdraw(input, circuit) {
   if (input.extDataHash !== undefined) {
-    if (circuit.name !== 'withdraw_v6') throw new Error(`Circuit ${circuit.name} does not fit this input (withdraw_v6)`);
+    const want = input.circuitName || 'withdraw_v6';
+    if (circuit.name !== want) throw new Error(`Circuit ${circuit.name} does not fit this input (${want})`);
     const { proof, publicSignals } = await snarkjs().groth16.fullProve(input, circuit.wasm, circuit.zkey);
     const cd = await toCallData(proof, publicSignals);
-    checkWithdrawBinding(cd.pubSignals, input, 'withdraw_v6');
+    checkWithdrawBinding(cd.pubSignals, input, want);
     return Object.assign(cd, { proof, publicSignals, version: 'v8', ext: input.ext });
   }
   const version = input.relayer !== undefined ? (circuit.name === 'withdraw_v4' ? 'v6' : 'v7') : 'v5';
@@ -228,15 +232,16 @@ async function proveDisclose(input, circuit) {
  * context is `ctx`, tagged for one auditor code. For a receipt or for reserves. It reveals the note's nullifier: an
  * auditor who gets it for an unspent note will recognise its withdrawal later (docs/v8-design.md §5).
  */
-function buildDiscloseLinkInput({ spendKey, viewKey, ctx, auditorNonce }) {
+function buildDiscloseLinkInput({ spendKey, viewKey, ctx, auditorNonce, nullifierV81 }) {
   const sk = asField(spendKey, 'spendKey'), vk = asField(viewKey, 'viewKey'), c = asField(ctx, 'ctx'), nonce = asField(auditorNonce, 'auditorNonce');
-  return { commitment: computeCommitmentV8(sk, vk).toString(), nullifierHash: computeNullifierHashV8(sk, c).toString(), ctx: c.toString(), auditorNonce: nonce.toString(),
+  const nh = nullifierV81 ? computeNullifierHashV81(sk, vk, c) : computeNullifierHashV8(sk, c);   // V8.1 pool: disclose_link_v2
+  return { commitment: computeCommitmentV8(sk, vk).toString(), nullifierHash: nh.toString(), ctx: c.toString(), auditorNonce: nonce.toString(),
     disclosureTag: computeDisclosureTagV8(vk, nonce).toString(), spendKey: sk.toString(), viewKey: vk.toString() };
 }
 
 /** Makes a disclose_link proof: { pA, pB, pC, pubSignals: [commitment, nullifierHash, ctx, auditorNonce, disclosureTag], proof, publicSignals }. */
 async function proveDiscloseLink(input, circuit) {
-  if (circuit.name !== 'disclose_link') throw new Error('Circuit ' + circuit.name + ' is not disclose_link');
+  if (circuit.name !== 'disclose_link' && circuit.name !== 'disclose_link_v2') throw new Error('Circuit ' + circuit.name + ' is not disclose_link or disclose_link_v2');
   const { proof, publicSignals } = await snarkjs().groth16.fullProve(input, circuit.wasm, circuit.zkey);
   const cd = await toCallData(proof, publicSignals);
   PUBLIC_SIGNALS.disclose_link.forEach((n, i) => { if (BigInt(cd.pubSignals[i]) !== BigInt(input[n])) throw new Error(`Public signal ${n} is not bound as requested`); });

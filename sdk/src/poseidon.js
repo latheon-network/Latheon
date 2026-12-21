@@ -54,6 +54,8 @@ const abi = AbiCoder.defaultAbiCoder();
 function computeCommitmentV8(spendKey, viewKey) { return poseidon3([TAG_V8.COMMIT, BigInt(spendKey), BigInt(viewKey)]); }
 /** V8 nullifier: Poseidon(TAG_NULL, spendKey, ctx) with ctx the pool's context (poolContext). */
 function computeNullifierHashV8(spendKey, ctx) { return poseidon3([TAG_V8.NULL, BigInt(spendKey), BigInt(ctx)]); }
+/** V8.1 nullifier (withdraw_v7, disclose_link_v2): Poseidon(TAG_NULL, spendKey, viewKey, ctx). Two notes with one spendKey no longer share it. */
+function computeNullifierHashV81(spendKey, viewKey, ctx) { return poseidon4([TAG_V8.NULL, BigInt(spendKey), BigInt(viewKey), BigInt(ctx)]); }
 /** V8 disclosure tag: Poseidon(TAG_DISC, viewKey, auditorNonce). */
 function computeDisclosureTagV8(viewKey, auditorNonce) { return poseidon3([TAG_V8.DISC, BigInt(viewKey), BigInt(auditorNonce)]); }
 /** A V8 pool's context: keccak256(abi.encode("latheon.v8.ctx", chainId, pool)) mod p (what the pool's ctx() returns). */
@@ -66,9 +68,13 @@ function randomPaymentRef() { return hexlify(randomBytes(32)); }
 /** Commitment of a note in a pool of `version`. */
 function commitmentFor(version, spendKey, viewKey) { return version === 'v8' ? computeCommitmentV8(spendKey, viewKey) : computeCommitment(spendKey, viewKey); }
 /** Nullifier hash of a note in `pool` (V8 needs the pool's address and chain, earlier generations do not). */
-function nullifierFor(pool, spendKey) {
+function nullifierFor(pool, spendKey, viewKey) {
   if (pool.version !== 'v8') return computeNullifierHash(spendKey);
   const chainId = pool.net ? pool.net.chainId : pool.chainId;
+  if (pool.nullifierV81) {
+    if (viewKey === undefined || viewKey === null) throw new Error('A V8.1 pool\'s nullifier needs the viewKey too (nullifierFor(pool, spendKey, viewKey))');
+    return computeNullifierHashV81(spendKey, viewKey, poolContext(chainId, pool.address));
+  }
   return computeNullifierHashV8(spendKey, poolContext(chainId, pool.address));
 }
 /** The context of a registry pool (V8). */
@@ -76,5 +82,5 @@ function contextOf(pool) { return poolContext(pool.net ? pool.net.chainId : pool
 
 module.exports = {
   hash2, hash4, computeCommitment, computeNullifierHash, computeDisclosureTag, computeZeroCascade, randomFieldElement, isFieldElement,
-  TAG_V8, computeCommitmentV8, computeNullifierHashV8, computeDisclosureTagV8, poolContext, contextOf, computeExtDataHash, randomPaymentRef, commitmentFor, nullifierFor,
+  TAG_V8, computeCommitmentV8, computeNullifierHashV8, computeNullifierHashV81, computeDisclosureTagV8, poolContext, contextOf, computeExtDataHash, randomPaymentRef, commitmentFor, nullifierFor,
 };
