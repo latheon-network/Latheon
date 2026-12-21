@@ -45,9 +45,10 @@ Draft a is slightly smaller than today because the commitment becomes one 3-inpu
 Today a `withdraw_v5` proof fits any V7 pool that knows the same root. The recipient is bound, so a replay gives an attacker nothing today, but with several chains (and a bridge) a proof should mean "this pool on this chain".
 
 Proposal:
-- Public input `ctx`. The contract computes it, it is never supplied by the caller: `ctx = keccak256(abi.encode("latheon.v8.ctx", block.chainid, address(this))) mod p`, cached in the constructor and recomputed if `block.chainid` changes (a fork). Keccak keeps it cheap on chain; inside the circuit `ctx` is just an input.
+- Public input `ctx`. The contract computes it, it is never supplied by the caller: `ctx = keccak256(abi.encode("latheon.v8.ctx", block.chainid, address(this))) mod p`, computed once in the constructor and never recomputed (V8.1, review of 20 December 2026: V8 recomputes it from `block.chainid` on every call, so a chain-id change would change every nullifier and let spent notes be withdrawn again; a proof for another chain is refused by `destChainId` anyway). Keccak keeps it cheap on chain; inside the circuit `ctx` is just an input.
 - The nullifier includes it: `nullifierHash = Poseidon(TAG_NULL, spendKey, ctx)`. A note's nullifier then differs between pools, so the same commitment deposited by mistake in two pools no longer shares one nullifier (`THREAT-MODEL.md` §8.5, "one spendKey, one nullifier"), and nullifiers of different chains cannot be compared.
 - Alternative kept open: `ctx` only as a public input, nullifier unchanged. Simpler, but keeps the shared-nullifier property.
+- V8.1 (review of 20 December 2026, finding 1; decided 21 December 2026): `nullifierHash = Poseidon(TAG_NULL, spendKey, viewKey, ctx)`, circuits `withdraw_v7` and `disclose_link_v2` (`docs/dev-ceremony-v81.md`). Without `viewKey`, two notes with one `spendKey` and two `viewKey`s had two commitments and one nullifier: one coin locked for good, and a `disclose_link` receipt could name the wrong deposit. V8 pools keep the V8 formula.
 
 ## 4. Domain tags
 

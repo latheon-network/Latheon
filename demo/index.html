@@ -1337,6 +1337,13 @@ const circ8 = (dir, wasmSha, zkeySha) => { const base = 'https://cdn.jsdelivr.ne
 CIRCUITS.v6 = circ8('withdraw_v6', 'c35826903926dd200414616c9d7d60dd8f7340899c5a1ad41c58b234fa6af041', '967c4e8b90b427bd22ab14df138631de1ca680cc6f97548982bec3b6b238b81c');
 CIRCUITS.disclose_v2 = circ8('disclose_v2', '1b09707268e800968d35e92ddbedfe9f82aa38094ce131227471bc96e9b83fa8', '2062e44c6685212eb87e19f3b34cf7943a4adeee1bfec6642ccf2250a1b751e8');
 CIRCUITS.disclose_link = circ8('disclose_link', 'babfe878006e4868fd3daed5040d616972c5709e06b4f54463388c4950cfe387', '3d010b4ce0b0ea7bfb5eeb63a57c4f6fb89083468815f7e817ee21c1e8049e97');
+// V8.1 circuits (nullifier Poseidon(TAG_NULL, spendKey, viewKey, ctx); review of 20 December 2026; development keys,
+// docs/dev-ceremony-v81.md). Set CIRCUIT_COMMIT_V81 to the commit that publishes circuits/build/withdraw_v7 and
+// disclose_link_v2 before any V8.1 pool is listed; same hashes as sdk/src/constants.js.
+const CIRCUIT_COMMIT_V81 = 'UNPUBLISHED';
+const circ81 = (dir, wasmSha, zkeySha) => { const base = 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@' + CIRCUIT_COMMIT_V81 + '/circuits/build/'; return { wasm: base + dir + '/' + dir + '.wasm', zkey: base + dir + '/' + dir + '_final.zkey', wasmSha, zkeySha }; };
+CIRCUITS.v7 = circ81('withdraw_v7', 'e3247dbcff14178ef3f05d96856ad290f31e7c8ab18e2364e76076b33132961f', '365db66ee86cfbf45d50e6639d4432b049f5aa6c61c089875ab44db4831d0454');
+CIRCUITS.disclose_link_v2 = circ81('disclose_link_v2', '7b84df6e6ae4350ae5b9a48f65d785a5082a03ae9bd3fdbda8fac55ef4f61ffe', '4111694fbc4d39c34117501becba482bd59ba24f4b790cec6858530b40ef501e');
 
 const ERC20_ABI = [
   'function balanceOf(address) view returns (uint256)',
@@ -1374,6 +1381,7 @@ POOL_ABI.v8 = ['function deposit(uint256 commitment) payable', 'function token()
 VERIFIER_ABI.v8 = ['function verifyProof(uint256[2] _pA, uint256[2][2] _pB, uint256[2] _pC, uint256[4] _pubSignals) view returns (bool)'];
 VERIFIER_ABI.disclose_v2 = VERIFIER_ABI.disclose;
 VERIFIER_ABI.disclose_link = ['function verifyProof(uint256[2] _pA, uint256[2][2] _pB, uint256[2] _pC, uint256[5] _pubSignals) view returns (bool)'];
+VERIFIER_ABI.disclose_link_v2 = VERIFIER_ABI.disclose_link;
 const FAUCET_ABI = ['function claim()'];
 const DEPOSIT_IFACE = new ethers.Interface(EVENT_ABI);
 const DEPOSIT_TOPIC = DEPOSIT_IFACE.getEvent('Deposit').topicHash;
@@ -1457,7 +1465,9 @@ const poolCtx = (pool) => BigInt(ethers.keccak256(ABI_CODER.encode(['string', 'u
 const extDataHash = (e) => BigInt(ethers.keccak256(ABI_CODER.encode(['address', 'address', 'uint256', 'bytes32', 'uint256'], [e.recipient, e.relayer, e.fee, e.paymentRef, e.destChainId]))) % FIELD_SIZE;
 // Commitment and nullifier of a note in a pool of `version` (V8: tagged; its nullifier also names the pool and chain).
 const commitFor = (version, spendKey, viewKey) => (isV8(version) ? poseidon3([TAG_V8.COMMIT, BigInt(spendKey), BigInt(viewKey)]) : computeCommitment(spendKey, viewKey));
-const nullifierOf = (pool, spendKey) => (isV8(pool.version) ? poseidon3([TAG_V8.NULL, BigInt(spendKey), poolCtx(pool)]) : computeNullifierHash(spendKey));
+// V8.1 pools (pool.nullifierV81) put the viewKey into the nullifier too, so the viewKey is always passed.
+const nullifierOf = (pool, spendKey, viewKey) => (!isV8(pool.version) ? computeNullifierHash(spendKey)
+  : pool.nullifierV81 ? poseidon4([TAG_V8.NULL, BigInt(spendKey), BigInt(viewKey), poolCtx(pool)]) : poseidon3([TAG_V8.NULL, BigInt(spendKey), poolCtx(pool)]));
 const discTagFor = (version, viewKey, nonce) => (isV8(version) ? poseidon3([TAG_V8.DISC, BigInt(viewKey), BigInt(nonce)]) : computeDisclosureTag(viewKey, nonce));
 // Every V8 withdrawal carries a payment reference; when there is none to give, a random one, so all withdrawals look alike.
 const randomRef = () => ethers.hexlify(ethers.randomBytes(32));
@@ -1678,14 +1688,16 @@ async function loadConfig() {
     // 'v6' / 'v6-native': 20-level tree, withdraw_v4 (recipient, relayer and fee in the proof)
     // 'v7' / 'v7-native': same interface as V6, circuit withdraw_v5 (fixes the under-constrained Merkle path); supersedes V6
     // 'v8' / 'v8-native': withdraw_v6, tagged hashes, extDataHash (docs/v8-design.md); supersedes V7
-    const net = CONFIG.networks[p.network], tok = net.tokens[p.token], v5 = p.version === 'v5' || p.version === 'v5-native', v6 = p.version === 'v6' || p.version === 'v6-native', v7 = p.version === 'v7' || p.version === 'v7-native', v8 = p.version === 'v8' || p.version === 'v8-native';
+    // 'v8.1' / 'v8.1-native': generation v8 with the V8.1 nullifier (withdraw_v7, disclose_link_v2)
+    const v81 = p.version === 'v8.1' || p.version === 'v8.1-native';
+    const net = CONFIG.networks[p.network], tok = net.tokens[p.token], v5 = p.version === 'v5' || p.version === 'v5-native', v6 = p.version === 'v6' || p.version === 'v6-native', v7 = p.version === 'v7' || p.version === 'v7-native', v8 = p.version === 'v8' || p.version === 'v8-native' || v81;
     const version = v8 ? 'v8' : v7 ? 'v7' : v6 ? 'v6' : v5 ? 'v5' : p.version;
     return Object.assign({}, p, {
-      net, tok, decimals: tok.decimals, version, native: !!tok.native, levels: levelsOf(version),
+      net, tok, decimals: tok.decimals, version, generation: v81 ? 'v8.1' : version, nullifierV81: v81, native: !!tok.native, levels: levelsOf(version),
       denomination: BigInt(p.amount) * 10n ** BigInt(tok.decimals),
-      verifierAddr: v8 ? net.v8Verifier : v7 ? net.v7Verifier : v6 ? net.v6Verifier : v5 ? net.v5Verifier : p.verifier,
+      verifierAddr: v81 ? net.v81Verifier : v8 ? net.v8Verifier : v7 ? net.v7Verifier : v6 ? net.v6Verifier : v5 ? net.v5Verifier : p.verifier,
       startBlock: (v5 || v6 || v7 || v8) ? p.deployBlock : p.startBlock,
-      circuit: v8 ? 'v6' : v7 ? 'v5' : v6 ? 'v4' : v5 ? 'v3' : 'v2',
+      circuit: v81 ? 'v7' : v8 ? 'v6' : v7 ? 'v5' : v6 ? 'v4' : v5 ? 'v3' : 'v2',
       address: ethers.getAddress(p.address),
       label: (p.legacy ? 'legacy V4 · ' : '') + p.amount + ' ' + p.token,
     });
@@ -2171,7 +2183,7 @@ function pickPool(netId, tok) {
   const wantTok = tok && inNet.some((x) => x.token === tok) ? tok : (inNet.some((x) => x.token === cur.token) ? cur.token : inNet[0].token);
   const rank = (x) => (x.frozen ? 10 : 0) + (x.version === 'v8' ? 0 : x.version === 'v7' ? 1 : 2);   // newest open generation first
   const cand = inNet.filter((x) => x.token === wantTok).sort((a, b) => rank(a) - rank(b) || b.amount - a.amount);
-  return (cand.find((x) => x.amount === cur.amount && x.version === cur.version) || cand.find((x) => x.amount === cur.amount && !x.frozen) || cand[0]).id;
+  return (cand.find((x) => x.amount === cur.amount && x.version === cur.version && x.generation === cur.generation) || cand.find((x) => x.amount === cur.amount && !x.frozen) || cand[0]).id;
 }
 $('poolSelect').addEventListener('change', (e) => onPoolChosen(e.target.value));
 $('netSelect').addEventListener('change', (e) => onPoolChosen(pickPool(e.target.value, null)));
@@ -2312,15 +2324,15 @@ $('checkNoteBtn').addEventListener('click', async () => {
     const { deposits, mine } = await findDeposit(pool, commitment);
     if (!mine) throw new Error(t('err.notFound'));
     st.go(2);
-    const spent = await spentLookup()(pool, nullifierOf(pool, note.spendKey));
+    const spent = await spentLookup()(pool, nullifierOf(pool, note.spendKey, note.viewKey));
     st.done();
     lastScan = { poolId: pool.id, count: deposits.length, myLeaf: mine.leafIndex, myTimestamp: mine.timestamp };
     renderTree(pool, deposits, mine.leafIndex);
     // a V7 note can be moved to V8 through the V7 router of its network (the note is one of the router's four pools)
-    const r7 = routersOf(pool.network, pool.token).find((r) => r.version === pool.version), pi = r7 ? r7.pools.findIndex((p) => p.id === pool.id) : -1;
+    const r7 = routersOf(pool.network, pool.token).find((r) => r.generation === pool.generation), pi = r7 ? r7.pools.findIndex((p) => p.id === pool.id) : -1;
     if (r7 && pi >= 0 && !spent) {
       const deps = await Promise.all(r7.pools.map((p, i) => (i === pi ? deposits : [])));
-      mvShow('one', mvOffer(r7, rp, deps, [{ pi, leafIndex: mine.leafIndex, value: pool.amount, spendKey: note.spendKey, viewKey: note.viewKey, nullifierHash: nullifierOf(pool, note.spendKey), spent: false }]));
+      mvShow('one', mvOffer(r7, rp, deps, [{ pi, leafIndex: mine.leafIndex, value: pool.amount, spendKey: note.spendKey, viewKey: note.viewKey, nullifierHash: nullifierOf(pool, note.spendKey, note.viewKey), spent: false }]));
     }
     setStatus('withdrawStatus', t('ck.ok', { net: pool.net.name, label: pool.label, leaf: mine.leafIndex }) +
       (mine.timestamp ? t('ck.ago', { ago: ago(mine.timestamp) }) : '') + '. ' +
@@ -2368,7 +2380,7 @@ $('withdrawBtn').addEventListener('click', async () => {
       const zeros = computeZeroCascade(pool.levels);
       const leaves = []; for (const d of deposits) leaves[d.leafIndex] = d.commitment;
       const { pathElements, pathIndices, root } = getMerklePath(buildTreeLevels(leaves, zeros), mine.leafIndex, zeros);
-      const nullifierHash = nullifierOf(pool, note.spendKey);
+      const nullifierHash = nullifierOf(pool, note.spendKey, note.viewKey);
 
       const poolRead = new ethers.Contract(pool.address, POOL_ABI[pool.version], readProvider(pool.net));
       if (await spentLookup()(pool, nullifierHash)) throw new Error(t('err.spent'));
@@ -2463,16 +2475,18 @@ const ROUTER_IFACE = new ethers.Interface(['event Distributed(address indexed de
 function loadRouters() {
   ROUTERS = (CONFIG.routers || []).map((r) => {
     const net = CONFIG.networks[r.network], tok = net.tokens[r.token];
-    const version = r.version === 'v8' ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
-    const circuit = version === 'v8' ? 'v6' : version === 'v7' ? 'v5' : version === 'v6' ? 'v4' : 'v3';
-    const pools = POOLS.filter((p) => p.network === r.network && p.token === r.token && p.version === version && !p.legacy).sort((a, b) => b.amount - a.amount);
-    return Object.assign({}, r, { net, tok, decimals: tok.decimals, address: ethers.getAddress(r.address), pools, version, circuit });
+    const v81 = r.version === 'v8.1';
+    const version = r.version === 'v8' || v81 ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
+    const generation = v81 ? 'v8.1' : version;
+    const circuit = v81 ? 'v7' : version === 'v8' ? 'v6' : version === 'v7' ? 'v5' : version === 'v6' ? 'v4' : 'v3';
+    const pools = POOLS.filter((p) => p.network === r.network && p.token === r.token && p.generation === generation && !p.legacy).sort((a, b) => b.amount - a.amount);
+    return Object.assign({}, r, { net, tok, decimals: tok.decimals, address: ethers.getAddress(r.address), pools, version, generation, nullifierV81: v81, circuit });
   }).filter((r) => r.pools.length === 4);
 }
 // The router for a pool: the one of the pool's own generation, else the newest one on its network and token.
-const ROUTER_RANK = { v8: 0, v7: 1, v6: 2, v5: 3 };
-const routersOf = (network, token) => ROUTERS.filter((r) => r.network === network && r.token === token).sort((a, b) => ROUTER_RANK[a.version] - ROUTER_RANK[b.version]);
-const routerFor = (pool) => pool ? (routersOf(pool.network, pool.token).find((r) => r.version === pool.version) || routersOf(pool.network, pool.token)[0] || null) : null;
+const ROUTER_RANK = { 'v8.1': 0, v8: 1, v7: 2, v6: 3, v5: 4 };
+const routersOf = (network, token) => ROUTERS.filter((r) => r.network === network && r.token === token).sort((a, b) => ROUTER_RANK[a.generation] - ROUTER_RANK[b.generation]);
+const routerFor = (pool) => pool ? (routersOf(pool.network, pool.token).find((r) => r.generation === pool.generation) || routersOf(pool.network, pool.token)[0] || null) : null;
 // The V8 router of a network and token, where V7 notes can be moved (null if there is none).
 const v8RouterOf = (network, token) => routersOf(network, token).find((r) => isV8(r.version) && !r.pools.some((p) => p.frozen)) || null;
 const units = (amount, dec) => ethers.parseUnits(String(amount), dec);
@@ -2655,7 +2669,7 @@ async function waScan(st) {
   const found = [];
   for (let i = 0; i < MASTER_SCAN_LIMIT; i++) {
     const k = deriveNoteKeys(poseidon4, mk.master, mk.chainId, i);
-    for (const hit of byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []) found.push({ index: i, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey) });
+    for (const hit of byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []) found.push({ index: i, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey, k.viewKey) });
   }
   const isSpentNow = spentLookup();
   await Promise.all(found.map((n) => isSpentNow(router.pools[n.pi], n.nullifierHash).then((x) => { n.spent = x; })));
@@ -3018,7 +3032,7 @@ $('poPayBtn').addEventListener('click', async () => {
     const byCommit = hitsByCommitment(deps);
     st.go(1);
     const notes = [];
-    mks.forEach((mk, m) => { for (let i = 0; i < MASTER_SCAN_LIMIT; i++) { const k = deriveNoteKeys(poseidon4, mk.master, mk.chainId, i), hits = byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []; for (const hit of hits) notes.push({ mk: m, index: i, poolIndex: hit.pi, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey) }); } });
+    mks.forEach((mk, m) => { for (let i = 0; i < MASTER_SCAN_LIMIT; i++) { const k = deriveNoteKeys(poseidon4, mk.master, mk.chainId, i), hits = byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []; for (const hit of hits) notes.push({ mk: m, index: i, poolIndex: hit.pi, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey, k.viewKey) }); } });
     const isSpentNow = spentLookup();
     await mapLimit(notes, 4, (n) => isSpentNow(router.pools[n.pi], n.nullifierHash).then((x) => { n.spent = !!x; }));
     let assigned; try { assigned = assignNotes(payees.map((p) => p.counts), notes, 4); } catch (e) { throw new Error(t('po.errNotes')); }
@@ -3061,7 +3075,7 @@ $('discloseBtn').addEventListener('click', async () => {
     // V5–V7 notes: disclose. V8 notes: disclose_v2, or disclose_link when the receipt is asked for (it adds the nullifier).
     const v8 = isV8(pool.version), link = v8 && $('dsLink').checked;
     if ($('dsLink').checked && !v8) throw new Error(t('ds.linkV8'));
-    const kind = link ? 'disclose_link' : v8 ? 'disclose_v2' : 'disclose';
+    const kind = link ? linkKindOf(pool) : v8 ? 'disclose_v2' : 'disclose';
     const circ = await loadCircuit(kind);
 
     st.go(1); st.tick(1);
@@ -3069,7 +3083,7 @@ $('discloseBtn').addEventListener('click', async () => {
     const commitment = commitFor(pool.version, note.spendKey, note.viewKey);
     const disclosureTag = discTagFor(pool.version, note.viewKey, auditorNonce);
     const dInput = { commitment: commitment.toString(), disclosureTag: disclosureTag.toString(), auditorNonce: auditorNonce.toString(), spendKey: note.spendKey.toString(), viewKey: note.viewKey.toString() };
-    if (link) { dInput.nullifierHash = nullifierOf(pool, note.spendKey).toString(); dInput.ctx = poolCtx(pool).toString(); }
+    if (link) { dInput.nullifierHash = nullifierOf(pool, note.spendKey, note.viewKey).toString(); dInput.ctx = poolCtx(pool).toString(); }
     const t0 = performance.now();
     const { proof, publicSignals } = await snarkjs.groth16.fullProve(dInput, circ.wasm, circ.zkey);
     st.stopTick(); st.extra(1, ((performance.now() - t0) / 1000).toFixed(1) + ' s');
@@ -3104,11 +3118,14 @@ $('discloseBtn').addEventListener('click', async () => {
 // Design: docs/disclosure-v2-design.md (layers 1 and 1b).
 const REPORT_TYPE = 'latheon-disclosure-report', REPORT_MAX = 500;
 // Disclosure circuits: 'disclose' (V5–V7 notes), 'disclose_v2' (V8) and 'disclose_link' (V8, with the nullifier: a receipt).
-const DISCLOSE_ORDER = { disclose: ['commitment', 'disclosureTag', 'auditorNonce'], disclose_v2: ['commitment', 'disclosureTag', 'auditorNonce'], disclose_link: ['commitment', 'nullifierHash', 'ctx', 'auditorNonce', 'disclosureTag'] };
-const discloseVerifierOf = (net, kind) => (kind === 'disclose_link' ? net.v8DiscloseLinkVerifier : kind === 'disclose_v2' ? net.v8DiscloseVerifier : net.discloseVerifier);
+// 'disclose_link_v2': the same receipt for notes of V8.1 pools (V8.1 nullifier).
+const DISCLOSE_ORDER = { disclose: ['commitment', 'disclosureTag', 'auditorNonce'], disclose_v2: ['commitment', 'disclosureTag', 'auditorNonce'], disclose_link: ['commitment', 'nullifierHash', 'ctx', 'auditorNonce', 'disclosureTag'], disclose_link_v2: ['commitment', 'nullifierHash', 'ctx', 'auditorNonce', 'disclosureTag'] };
+const isLinkKind = (kind) => kind === 'disclose_link' || kind === 'disclose_link_v2';
+const linkKindOf = (pool) => (pool.nullifierV81 ? 'disclose_link_v2' : 'disclose_link');
+const discloseVerifierOf = (net, kind) => (kind === 'disclose_link_v2' ? net.v81DiscloseLinkVerifier : kind === 'disclose_link' ? net.v8DiscloseLinkVerifier : kind === 'disclose_v2' ? net.v8DiscloseVerifier : net.discloseVerifier);
 const discloseKinds = (net) => Object.keys(DISCLOSE_ORDER).filter((k) => discloseVerifierOf(net, k));
 // A proof made with `kind` can only be about a note in a pool of the matching generation.
-const kindFits = (kind, pool) => (kind === 'disclose' ? !isV8(pool.version) : isV8(pool.version));
+const kindFits = (kind, pool) => (kind === 'disclose' ? !isV8(pool.version) : !isV8(pool.version) ? false : isLinkKind(kind) ? kind === linkKindOf(pool) : true);
 const WD_IFACE = {
   v5: new ethers.Interface(['event Withdrawal(address indexed to, uint256 nullifierHash, uint256 timestamp)']),
   v6: new ethers.Interface(['event Withdrawal(address indexed to, uint256 nullifierHash, address indexed relayer, uint256 fee, uint256 timestamp)']),
@@ -3274,14 +3291,23 @@ $('reportBtn').addEventListener('click', async () => {
       n.leafIndex = d.leafIndex; n.timestamp = d.timestamp;
     }
     const isSpentNow = spentLookup();
-    await mapLimit(notes, 4, (n) => isSpentNow(n.pool, nullifierOf(n.pool, n.spendKey)).then((x) => { n.spent = !!x; }));
+    await mapLimit(notes, 4, (n) => isSpentNow(n.pool, nullifierOf(n.pool, n.spendKey, n.viewKey)).then((x) => { n.spent = !!x; }));
     // Keys of a withdrawn note go into the file only when two signals agree: a Withdrawal event with that nullifier
     // (above) and the pool's nullifier flag. A wrong answer here would put the keys of an unspent note, i.e. the money,
     // in the file. The flag is asked only for nullifiers that a Withdrawal event already made public.
     if (withKeys) {
       for (const n of notes.filter((x) => x.spent)) {
-        try { n.wdConfirmed = !!(await withRetry(() => new ethers.Contract(n.pool.address, POOL_ABI[n.pool.version], rp).nullifierHashes(nullifierOf(n.pool, n.spendKey)), 'checking a nullifier')); }
+        try { n.wdConfirmed = !!(await withRetry(() => new ethers.Contract(n.pool.address, POOL_ABI[n.pool.version], rp).nullifierHashes(nullifierOf(n.pool, n.spendKey, n.viewKey)), 'checking a nullifier')); }
         catch (e) { n.wdConfirmed = false; log('Nullifier check failed, keys not added: ' + errText(e)); }
+      }
+      // Review of 20.12.2026, finding 3: the same keys can open an unspent deposit elsewhere (one master key used in V7
+      // and V8; one commitment in two V8.1 pools). Keys go in only if they hold no unspent deposit in any pool of the chain.
+      const chainPools = POOLS.filter((p) => p.net.chainId === net.chainId && wdIfaceFor(p));
+      for (const n of notes.filter((x) => x.wdConfirmed)) {
+        for (const p of chainPools) {
+          const d = (await depositMap(p)).get(commitFor(p.version, n.spendKey, n.viewKey));
+          if (d && !(await isSpentNow(p, nullifierOf(p, n.spendKey, n.viewKey)))) { n.wdConfirmed = false; log('Keys not added: they also open an unspent deposit in ' + (p.id || p.address)); break; }
+        }
       }
     }
     st.go(1);
@@ -3289,11 +3315,11 @@ $('reportBtn').addEventListener('click', async () => {
     for (let i = 0; i < notes.length; i++) {
       setStatus('reportStatus', t('rp.proving', { i: i + 1, n: notes.length }), 'info');
       const n = notes[i], v8 = isV8(n.pool.version);
-      n.kind = v8 ? (withLink ? 'disclose_link' : 'disclose_v2') : 'disclose';
+      n.kind = v8 ? (withLink ? linkKindOf(n.pool) : 'disclose_v2') : 'disclose';
       const circ = await loadCircuit(n.kind);
       const input = { commitment: n.commitment.toString(), disclosureTag: discTagFor(n.pool.version, n.viewKey, auditorNonce).toString(), auditorNonce: auditorNonce.toString(),
         spendKey: n.spendKey.toString(), viewKey: n.viewKey.toString() };
-      if (n.kind === 'disclose_link') { input.nullifierHash = nullifierOf(n.pool, n.spendKey).toString(); input.ctx = poolCtx(n.pool).toString(); }
+      if (isLinkKind(n.kind)) { input.nullifierHash = nullifierOf(n.pool, n.spendKey, n.viewKey).toString(); input.ctx = poolCtx(n.pool).toString(); }
       const { proof, publicSignals } = await snarkjs.groth16.fullProve(input, circ.wasm, circ.zkey);
       const [pA, pB, pC, pub] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
       n.proof = { pA, pB, pC, pubSignals: pub };
@@ -3346,9 +3372,9 @@ async function verifyReport(b) {
     const p = r.x.proof || {}, order = DISCLOSE_ORDER[r.kind], vAddr = order && discloseVerifierOf(net, r.kind);
     if (!vAddr || !Array.isArray(p.pA) || !Array.isArray(p.pB) || !Array.isArray(p.pC) || !Array.isArray(p.pubSignals) || p.pubSignals.length !== order.length) { r.valid = false; return; }
     try { r.commitment = BigInt(p.pubSignals[0]); r.nonce = BigInt(p.pubSignals[order.indexOf('auditorNonce')]); } catch (e) { r.valid = false; return; }
-    if (r.kind === 'disclose_link') { r.linkNh = BigInt(p.pubSignals[1]); r.linkCtx = BigInt(p.pubSignals[2]); }
+    if (isLinkKind(r.kind)) { r.linkNh = BigInt(p.pubSignals[1]); r.linkCtx = BigInt(p.pubSignals[2]); }
     // the proof must be of the pool's generation, and a link proof must name this very pool (its ctx)
-    if (r.pool && (!kindFits(r.kind, r.pool) || (r.kind === 'disclose_link' && r.linkCtx !== poolCtx(r.pool)))) { r.valid = false; return; }
+    if (r.pool && (!kindFits(r.kind, r.pool) || (isLinkKind(r.kind) && r.linkCtx !== poolCtx(r.pool)))) { r.valid = false; return; }
     const verifier = new ethers.Contract(vAddr, VERIFIER_ABI[r.kind], rp);
     try { r.valid = !!(await withRetry(() => verifier.verifyProof(p.pA, p.pB, p.pC, p.pubSignals), 'verifying a disclosure')); }
     catch (e) { if (['CALL_EXCEPTION', 'INVALID_ARGUMENT', 'BAD_DATA'].includes(e && e.code)) r.valid = false; else { r.valid = null; r.netErr = true; } }
@@ -3378,7 +3404,7 @@ async function verifyReport(b) {
     try { sk = BigInt(r.x.keys.spendKey); vk = BigInt(r.x.keys.viewKey); } catch (e) { r.keyBad = true; continue; }
     if (commitFor(r.pool.version, sk, vk) !== r.commitment) { r.keyBad = true; continue; }
     try {
-      const nh = nullifierOf(r.pool, sk);
+      const nh = nullifierOf(r.pool, sk, vk);
       r.spentOnChain = !!(await withRetry(() => new ethers.Contract(r.pool.address, POOL_ABI[r.pool.version], rp).nullifierHashes(nh), 'checking a nullifier'));
       if (!wmaps.has(r.pool.id)) wmaps.set(r.pool.id, await withdrawalMap(r.pool));
       r.wd = wmaps.get(r.pool.id).get(nh) || null;
@@ -3525,14 +3551,14 @@ $('auditVerifyBtn').addEventListener('click', async () => {
     const pools = POOLS.filter((p) => p.net.chainId === net.chainId && kindFits(kind, p)).sort((x, y) => (x.legacy ? 1 : 0) - (y.legacy ? 1 : 0));
     let hit = await findCommitment(net, pools, commitment);
     // a receipt names its pool (ctx): it must be the pool that holds the deposit
-    if (hit && kind === 'disclose_link' && sig('ctx') !== poolCtx(hit.pool)) { add('no', esc(t('au.ctxBad')), ''); hit = null; }
+    if (hit && isLinkKind(kind) && sig('ctx') !== poolCtx(hit.pool)) { add('no', esc(t('au.ctxBad')), ''); hit = null; }
     if (hit) {
       add('ok', esc(t('au.found')), th('au.foundSub', { net: net.name, label: hit.pool.label + (hit.pool.legacy ? ' (legacy)' : ' (' + String(hit.pool.version).toUpperCase() + ')'), leaf: hit.leafIndex }) +
         (hit.timestamp ? ' · ' + esc(new Date(hit.timestamp * 1000).toISOString().slice(0, 16).replace('T', ' ')) + ' UTC' : '') +
         ' · <a href="' + esc(net.explorerUrl + '/tx/' + hit.txHash) + '" target="_blank" rel="noopener">' + esc(t('note.tx')) + '</a>');
     } else add('no', esc(t('au.notFound')), th('au.notFoundSub', { net: net.name }));
     // Receipt (V8 disclose_link): the proof binds the note's nullifier, so its withdrawal, if any, is read from the pool.
-    if (hit && ok && kind === 'disclose_link') {
+    if (hit && ok && isLinkKind(kind)) {
       const wd = (await withdrawalMap(hit.pool)).get(sig('nullifierHash'));
       if (wd) add('ok', esc(t('au.rcWithdrawn')), th('au.rcWithdrawnSub', { to: wd.to, fee: fmtUnits(wd.fee, hit.pool.decimals), token: hit.pool.token, when: utc(wd.timestamp) }) +
         (wd.relayer && wd.relayer !== ethers.ZeroAddress ? ' · ' + th('au.rcRelayer', { addr: wd.relayer }) : '') +
@@ -3544,7 +3570,7 @@ $('auditVerifyBtn').addEventListener('click', async () => {
     // Verified only against a code issued on this page: without one, an old or forwarded disclosure would also pass.
     const pass = ok && hit && issuedNonce != null && nonce === issuedNonce;
     if (!pass && ok && hit && issuedNonce == null) setStatus('auditStatus', t('au.passNoCode', { code: nonce.toString() }), 'info');
-    else setStatus('auditStatus', pass ? t(kind === 'disclose_link' ? 'au.passLink' : 'au.pass') : t('au.fail'), pass ? 'ok' : 'err');
+    else setStatus('auditStatus', pass ? t(isLinkKind(kind) ? 'au.passLink' : 'au.pass') : t('au.fail'), pass ? 'ok' : 'err');
   } catch (e) { st.fail(); setStatus('auditStatus', t('status.failed') + errText(e), 'err'); log('ERROR: ' + errText(e)); }
   finally { btn.disabled = false; }
 });

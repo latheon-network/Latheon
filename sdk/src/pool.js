@@ -82,9 +82,10 @@ async function isSpent(provider, pool, keyOrNote, opts = {}) {
   let nh;
   if (keyOrNote && typeof keyOrNote === 'object') {
     if (keyOrNote.nullifierHash !== undefined) nh = BigInt(keyOrNote.nullifierHash);
-    else if (keyOrNote.spendKey !== undefined) nh = nullifierFor(pool, keyOrNote.spendKey);
+    else if (keyOrNote.spendKey !== undefined) nh = nullifierFor(pool, keyOrNote.spendKey, keyOrNote.viewKey);
     else throw new Error('isSpent: pass a note, a spendKey or { nullifierHash }');
-  } else nh = nullifierFor(pool, keyOrNote);
+  } else if (pool.nullifierV81) throw new Error('isSpent: a V8.1 pool needs the note (spendKey and viewKey), not the spendKey alone');
+  else nh = nullifierFor(pool, keyOrNote);
   if (opts.direct) return poolContract(pool, providerOf(provider)).nullifierHashes(nh);
   const spent = opts.spent || await fetchSpent(providerOf(provider), pool, opts.scanOpts);
   return spent.has(nh);
@@ -157,7 +158,7 @@ async function withdrawNote(signerOrProvider, pool, note, recipient, opts = {}) 
   const log = opts.log || (() => {});
   const to = getAddress(recipient);
   const circuit = opts.circuit || await loadCircuit(pool.circuit, opts.circuitOpts);
-  const nullifierHash = nullifierFor(pool, n.spendKey);
+  const nullifierHash = nullifierFor(pool, n.spendKey, n.viewKey);
   const read = poolContract(pool, provider);
 
   for (let attempt = 1; ; attempt++) {
@@ -169,7 +170,7 @@ async function withdrawNote(signerOrProvider, pool, note, recipient, opts = {}) 
       if ((await fetchSpent(provider, pool, scanOpts)).has(nullifierHash)) throw new Error('This note is already spent');
       if (!(await read.isKnownRoot(root))) throw Object.assign(new Error('Unknown root'), { staleRoot: true });
       const input = buildWithdrawInput({ version: pool.version, spendKey: n.spendKey, viewKey: n.viewKey, pathElements, pathIndices, root, nullifierHash, recipient: to, relayer: opts.relayer, fee: opts.fee,
-        ctx: pool.version === 'v8' ? contextOf(pool) : undefined, paymentRef: opts.paymentRef, destChainId: pool.net.chainId });
+        ctx: pool.version === 'v8' ? contextOf(pool) : undefined, nullifierV81: !!pool.nullifierV81, paymentRef: opts.paymentRef, destChainId: pool.net.chainId });
       const proof = await proveWithdraw(input, circuit);
       if (pool.verifierAddr && opts.verifyOnChain !== false && !(await verifyOnChain(provider, pool, proof))) throw new Error('The verifier contract rejects this proof');
       if (viaRelayer) {

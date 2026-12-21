@@ -5,7 +5,7 @@
  * tabs read and write the same file. On-chain facts (the deposit exists, the note was withdrawn and to whom) are not
  * checked here: see checkReportOnChain().
  */
-const { computeCommitment, computeNullifierHash, computeDisclosureTag, isFieldElement } = require('./poseidon');
+const { computeCommitment, computeNullifierHash, computeDisclosureTag, isFieldElement, commitmentFor, nullifierFor } = require('./poseidon');
 const { buildDiscloseInput, proveDisclose, verificationKeyOf } = require('./prove');
 const { fetchDeposits, fetchSpent } = require('./merkleTree');
 
@@ -29,6 +29,32 @@ function proofFromCallData(p) {
 }
 
 /**
+ * The deposits these keys still control (review of 20 December 2026, finding 3). The keys of a note do not belong to one
+ * deposit: the same keys give a deposit in every generation whose commitment they produce (one master key used through
+ * the V7 and the V8 router gives V7 and V8 notes with the same keys), and V8.1 lets one commitment sit in two pools.
+ * Handing over the keys of a withdrawn note hands over every one of those deposits that is still unspent.
+ * @param {import('ethers').Provider|null} provider   may be null when opts.deposits and opts.spent cover every pool
+ * @param {object[]} pools   EVERY registry pool of the note's chain, every generation (frozen ones too)
+ * @param {object} [opts]    { scanOpts, deposits: Map<address, fetchDeposits()>, spent: Map<address, fetchSpent()> }
+ *                           (the maps are filled as pools are read, so one scan serves several notes)
+ * @returns {Promise<object[]>}  [{ pool, commitment, leafIndex }] of unspent deposits; share the keys only if it is empty
+ */
+async function unspentDepositsOfKeys(provider, pools, spendKey, viewKey, opts = {}) {
+  const sk = BigInt(spendKey), vk = BigInt(viewKey);
+  const deps = opts.deposits || new Map(), spent = opts.spent || new Map(), out = [];
+  for (const pool of pools) {
+    const key = pool.address.toLowerCase();
+    if (!deps.has(key)) deps.set(key, await fetchDeposits(provider, pool, opts.scanOpts));
+    const c = commitmentFor(pool.version, sk, vk);
+    const hit = deps.get(key).find((d) => BigInt(d.commitment) === c);
+    if (!hit) continue;
+    if (!spent.has(key)) spent.set(key, await fetchSpent(provider, pool, opts.scanOpts));
+    if (!spent.get(key).has(nullifierFor(pool, sk, vk))) out.push({ pool, commitment: c, leafIndex: hit.leafIndex });
+  }
+  return out;
+}
+
+/**
  * Builds a report. Offline: the caller supplies the on-chain facts of each note.
  * @param {object} a
  *   net          registry network ({ name, chainId, discloseVerifier })
@@ -36,10 +62,13 @@ function proofFromCallData(p) {
  *   notes        [{ pool (registry pool), spendKey, viewKey, leafIndex, depositTime, withdrawn, label?, withKeys? }]
  *                withKeys puts the note's keys in the file and is refused unless withdrawn is true: the keys of an
  *                unspent note are the money. Confirm the withdrawal on chain before asking for it.
+ *   keyCheck     needed when any note has withKeys: { provider, pools (every pool of the chain), deposits?, spent? }.
+ *                The keys of each such note are refused if they still control an unspent deposit anywhere
+ *                (unspentDepositsOfKeys).
  *   circuit      loadCircuit('disclose') result
  *   created      ISO time (default: now)
  */
-async function buildReport({ net, auditorNonce, notes, circuit, created }) {
+async function buildReport({ net, auditorNonce, notes, circuit, created, keyCheck }) {
   if (!Array.isArray(notes) || !notes.length || notes.length > REPORT_MAX) throw new Error(`A report holds 1 to ${REPORT_MAX} notes`);
   const nonce = BigInt(auditorNonce);
   if (!isFieldElement(nonce)) throw new Error('The auditor code is not a field element');
@@ -50,6 +79,11 @@ async function buildReport({ net, auditorNonce, notes, circuit, created }) {
     if (seen.has(commitment)) throw new Error('The same note is listed twice');
     seen.add(commitment);
     if (n.withKeys && n.withdrawn !== true) throw new Error('Keys can be added only for a withdrawn note');
+    if (n.withKeys) {
+      if (!keyCheck || !Array.isArray(keyCheck.pools) || !keyCheck.pools.length) throw new Error('Keys can be added only with keyCheck: every pool of the chain, to check that the keys hold no other unspent deposit');
+      const live = await unspentDepositsOfKeys(keyCheck.provider || null, keyCheck.pools, sk, vk, keyCheck);
+      if (live.length) throw new Error(`These keys still control ${live.length} unspent deposit(s) (${live.map((x) => x.pool.id || x.pool.address).join(', ')}): sharing them would hand over that money`);
+    }
     const p = await proveDisclose(buildDiscloseInput({ spendKey: sk, viewKey: vk, auditorNonce: nonce }), circuit);
     const it = { pool: n.pool.address, version: n.pool.version, token: n.pool.token, amount: n.pool.amount, commitment: commitment.toString(), leafIndex: n.leafIndex, depositTime: n.depositTime, withdrawn: !!n.withdrawn,
       proof: { pA: p.pA, pB: p.pB, pC: p.pC, pubSignals: p.pubSignals } };
@@ -141,4 +175,4 @@ async function checkReportOnChain(result, report, provider, pools, opts = {}) {
   return result;
 }
 
-module.exports = { REPORT_TYPE, REPORT_VERSION, REPORT_MAX, buildReport, verifyReport, checkReportOnChain, proofFromCallData, cleanLabel, sumsText };
+module.exports = { REPORT_TYPE, REPORT_VERSION, REPORT_MAX, buildReport, unspentDepositsOfKeys, verifyReport, checkReportOnChain, proofFromCallData, cleanLabel, sumsText };

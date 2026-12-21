@@ -18,7 +18,7 @@ const distribution = require('../distribution');
 
 module.exports = Object.assign({},
   // disclosure report file (docs/disclosure-report-format.md)
-  { REPORT_TYPE: report.REPORT_TYPE, REPORT_VERSION: report.REPORT_VERSION, REPORT_MAX: report.REPORT_MAX, buildReport: report.buildReport, verifyReport: report.verifyReport, checkReportOnChain: report.checkReportOnChain, proofFromCallData: report.proofFromCallData },
+  { REPORT_TYPE: report.REPORT_TYPE, REPORT_VERSION: report.REPORT_VERSION, REPORT_MAX: report.REPORT_MAX, buildReport: report.buildReport, unspentDepositsOfKeys: report.unspentDepositsOfKeys, verifyReport: report.verifyReport, checkReportOnChain: report.checkReportOnChain, proofFromCallData: report.proofFromCallData },
   // constants and ABIs
   {
     FIELD_SIZE: constants.FIELD_SIZE, VERSIONS: constants.VERSIONS, CURRENT_VERSION: constants.CURRENT_VERSION, DEPOSIT_VERSIONS: constants.DEPOSIT_VERSIONS, DISCLOSE_OF: constants.DISCLOSE_OF,
@@ -30,7 +30,7 @@ module.exports = Object.assign({},
   {
     hash2: poseidon.hash2, hash4: poseidon.hash4, computeCommitment: poseidon.computeCommitment, computeNullifierHash: poseidon.computeNullifierHash,
     computeDisclosureTag: poseidon.computeDisclosureTag, computeZeroCascade: poseidon.computeZeroCascade, randomFieldElement: poseidon.randomFieldElement, isFieldElement: poseidon.isFieldElement,
-    TAG_V8: poseidon.TAG_V8, computeCommitmentV8: poseidon.computeCommitmentV8, computeNullifierHashV8: poseidon.computeNullifierHashV8, computeDisclosureTagV8: poseidon.computeDisclosureTagV8,
+    TAG_V8: poseidon.TAG_V8, computeCommitmentV8: poseidon.computeCommitmentV8, computeNullifierHashV8: poseidon.computeNullifierHashV8, computeNullifierHashV81: poseidon.computeNullifierHashV81, computeDisclosureTagV8: poseidon.computeDisclosureTagV8,
     poolContext: poseidon.poolContext, contextOf: poseidon.contextOf, computeExtDataHash: poseidon.computeExtDataHash, randomPaymentRef: poseidon.randomPaymentRef, commitmentFor: poseidon.commitmentFor, nullifierFor: poseidon.nullifierFor,
   },
   // notes and master keys

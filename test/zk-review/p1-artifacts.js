@@ -78,7 +78,7 @@ async function main() {
       if (sha256(path.join(BUILD, m[1], m[1] + '.wasm')) !== m[2] || sha256(path.join(BUILD, m[1], m[1] + '_final.zkey')) !== m[3]) ok = false;
     }
     t.rec('demo/index.html: circuit files pinned to commit 129a4c0 and every pinned sha256 = the committed file', ok && n === 5, n + ' circuits');
-    t.rec("demo/index.html: V8 pools prove with withdraw_v6 and V7 pools with withdraw_v5 (circuit: v8 ? 'v6' : v7 ? 'v5' …)", /circuit: v8 \? 'v6' : v7 \? 'v5' : v6 \? 'v4' : v5 \? 'v3' : 'v2'/.test(demo));
+    t.rec("demo/index.html: V8.1 pools prove with withdraw_v7, V8 pools with withdraw_v6 and V7 pools with withdraw_v5 (circuit: v81 ? 'v7' : v8 ? 'v6' : v7 ? 'v5' …)", /circuit: v81 \? 'v7' : v8 \? 'v6' : v7 \? 'v5' : v6 \? 'v4' : v5 \? 'v3' : 'v2'/.test(demo));
   }
 
   // 2. vk: file = zkey export = Solidity
