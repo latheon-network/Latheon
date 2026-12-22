@@ -9,6 +9,10 @@ description = "pq/verifier as a raw Stylus contract, for size and gas measuremen
 [lib]
 crate-type = ["cdylib"]
 
+[features]
+# Build a gas probe instead of the verifier: n chained Poseidon2-16 compressions (docs/pq-aggregation.md §6).
+probe-poseidon2 = []
+
 [dependencies]
 latheon-pq-verifier = { path = "../verifier", default-features = false }
 

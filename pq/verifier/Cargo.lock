@@ -123,6 +123,8 @@ version = "0.0.0"
 dependencies = [
  "latheon-pq",
  "p3-field",
+ "p3-koala-bear",
+ "p3-symmetric",
  "p3-uni-stark",
  "tiny-keccak",
 ]

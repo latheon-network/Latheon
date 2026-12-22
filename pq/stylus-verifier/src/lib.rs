@@ -5,6 +5,7 @@
 //! Keccak-256 is the chain's own (`native_keccak256`), not hashed in WebAssembly.
 #![no_std]
 #![no_main]
+#![cfg_attr(feature = "probe-poseidon2", allow(unused))]
 extern crate alloc;
 
 use alloc::vec;
@@ -70,6 +71,20 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     core::arch::wasm32::unreachable()
 }
 
+#[cfg(feature = "probe-poseidon2")]
+fn run(input: &[u8]) -> bool {
+    use latheon_pq_verifier::field::Fp;
+    use latheon_pq_verifier::poseidon2_16::compress;
+    let Some(n) = input.get(0..4) else { return false };
+    let n = u32::from_le_bytes(n.try_into().unwrap());
+    let mut d = [Fp::ONE; 8];
+    for i in 0..n {
+        d = compress(&d, &[Fp::new(i); 8]);
+    }
+    d[0].canonical() & 1 == 1
+}
+
+#[cfg(not(feature = "probe-poseidon2"))]
 fn run(input: &[u8]) -> bool {
     let (Some(&statement), Some(n)) = (input.first(), input.get(1..3)) else { return false };
     let n = u16::from_le_bytes([n[0], n[1]]) as usize;

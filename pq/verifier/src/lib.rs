@@ -16,6 +16,7 @@ pub mod field;
 #[rustfmt::skip]
 pub mod generated;
 mod pcs;
+pub mod poseidon2_16;
 pub mod proof;
 
 use air::{D, ROWS, Statement};

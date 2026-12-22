@@ -97,21 +97,25 @@ What this means:
 - **The outer proof does not fit a transaction as it comes out.** All three are above the sequencer's 95,000
   bytes; a further compression layer with a large blowup is needed, and its size is not measured.
 - **The chain would verify Poseidon2 trees, not Keccak.** Our Stylus verifier hashes with the chain's native
-  Keccak; a verifier for these proofs would hash Poseidon2 in WebAssembly, at a gas cost not measured yet, or
-  the library needs a final layer with Keccak trees, which it does not have.
+  Keccak; a verifier for these proofs would hash Poseidon2 in WebAssembly, or the library needs a final layer
+  with Keccak trees, which it does not have. Measured on the local chain (`pq/stylus-verifier`, feature
+  `probe-poseidon2`, `results/poseidon2-probe-2026-12-22.jsonl`): one Poseidon2-16 compression costs about
+  4,900 L2 gas in WebAssembly, a plain implementation tested against Plonky3. A proof shaped like ours needs a
+  few thousand hashes, so an estimated 10-30 M L2 gas for the outer verification (not measured). On a rollup
+  that is still small next to the data it saves (§1), so this is not the blocker; the transaction size is.
 - **The inner proof would be degree 4 or the library extended.** Either the wallet proves with the degree-4
   hiding suite (fewer proven bits, to be computed) or a degree-5 hiding suite is added to an unaudited library.
 
 ## 6. Next steps
 
-1. Gas of Poseidon2 in Stylus (one permutation, then a Merkle path), to price a verifier for the outer proof.
+1. Done: one Poseidon2 compression costs about 4,900 L2 gas in Stylus (§5).
 2. A compression layer with a large blowup on the aggregate; its size against the 95,000-byte limit.
 3. Our withdrawal AIR on Plonky3 `0.9.0-rc.2` with the degree-4 hiding suite; its proven bits; then 2, 4 and
    16 real withdrawals aggregated.
 4. Pool interface for a batch (stage 2), with the skip rule above and the fallback single withdrawal.
 
-Until 1 and 2 are answered, aggregation is not shown to be cheaper on chain than single withdrawals on
-AnyTrust.
+Until 2 is answered, aggregation is not shown to fit a transaction, so it is not yet shown to be cheaper on chain
+than single withdrawals on AnyTrust.
 
 Alternatives kept open: AnyTrust also for a mainnet (trust in the data committee instead of aggregation); a
 batch built by the relayer from the users' witnesses in one plain proof (refused: the relayer would learn the
