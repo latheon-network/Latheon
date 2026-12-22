@@ -384,10 +384,10 @@ export class PqPool {
       d.statement === STATEMENT.RECEIPT ? [d.commitment, d.nullifier, d.ctx, d.nonce, d.tag] : null;
     if (!pub) return { ok: false, why: 'unknown statement' };
     if (d.statement === STATEMENT.RECEIPT && !sameDigest(d.ctx, this.ctx)) return { ok: false, why: 'receipt for another pool' };
-    const registry = '0x' + hex((await this.call('registry()')).slice(12)).slice(2);
-    const verifier = '0x' + hex(bytes(await this.rpc.request({
+    const registry = hex((await this.call('registry()')).slice(12));
+    const verifier = hex(bytes(await this.rpc.request({
       method: 'eth_call', params: [{ to: registry, data: hex(selector(this.prover, 'verifier()')) }, 'latest'],
-    })).slice(12)).slice(2);
+    })).slice(12));
     const flat = pub.flat();
     const proof = bytes(d.proof instanceof Uint8Array ? hex(d.proof) : d.proof);
     const data = hex(concat(

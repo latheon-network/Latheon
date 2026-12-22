@@ -61,15 +61,16 @@ check('pool ctx = SDK ctx (checked in connect)', true);
 
 // --- Deposits
 const notes = [];
+const start = (await poolA.sync()).size; // 0 on a fresh deployment
 for (let i = 0; i < 3; i++) {
   const note = poolA.newNote();
   const d = await poolA.deposit(note, dev);
   gas(`deposit A ${i}`, d.receipt, { leafIndex: d.leafIndex });
-  check(`deposit ${i} leaf index`, d.leafIndex === i);
+  check(`deposit ${i} leaf index`, d.leafIndex === start + i);
   notes.push(note);
 }
 const tree = await poolA.sync();
-check('tree from events matches the pool (count and root)', tree.size === 3);
+check('tree from events matches the pool (count and root)', tree.size === start + 3);
 const text = sdk.noteToString(prover, notes[0]);
 check('note text round trip', JSON.stringify(sdk.noteFromString(prover, text).spend) === JSON.stringify(notes[0].spend));
 await refused('SDK refuses depositing the same note twice', () => poolA.deposit(notes[0], dev), 'already in the pool');

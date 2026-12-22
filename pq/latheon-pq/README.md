@@ -16,5 +16,8 @@ RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm
 node wasm/prove.mjs target/wasm32-unknown-unknown/release/latheon_pq.wasm
 ```
 
+Since stage 3 the wasm build also exports `prove_lpq1` (the on-chain format), `hash_digests`, `keccak` and
+`keccak_limbs`, which `pq/sdk` uses.
+
 Plonky3 is pinned to `0d80373`. `sample` uses fixed seeds; real keys and proof seeds come from the operating
 system's generator (`crypto.getRandomValues` in the browser).

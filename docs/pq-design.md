@@ -119,3 +119,31 @@ Code: [`pq/pool`](../pq/pool) (pool and verifier registry as raw Stylus programs
 | L1 part of a withdrawal on the dev chain | about 474-495 M gas: data still dominates |
 
 Not done in stage 2: an outside review; deployment anywhere but a local dev chain; SDK, relayer and demo (stage 3); a batch interface, which waits for aggregation.
+
+## 9. Stage 3 results (22 December 2026)
+
+Code: [`pq/sdk`](../pq/sdk), [`pq/relayer`](../pq/relayer), [`pq/demo`](../pq/demo); new WebAssembly exports in
+`pq/latheon-pq/src/wasm.rs` (proofs in the on-chain LPQ1 format, the Poseidon2 hash, keccak). Run on a local
+Nitro dev chain only; the test chain, its relayer, the V8 SDK, the site and the hackathon's QR demo are not
+touched.
+
+- **SDK:** an ES module with no dependencies for the browser and Node 22. It checks the pool's ctx on connect,
+  rebuilds the tree from `Deposit` events and checks it against the pool's count and root before proving,
+  refuses spent notes and duplicate deposits, and simulates every withdrawal before sending it.
+- **Relayer:** sends withdrawals that name it in the proof, with a minimum fee per pool; simulates before
+  sending; one transaction at a time; logs no IP address or recipient.
+- **Demo:** deposit, withdrawal through the relayer or a wallet, note check, disclosure and receipt checked as
+  an auditor.
+- **Tests:** 52 SDK checks without a chain (against the stage 1 vectors and the pool's constants); 29 checks end
+  to end on the local chain with the relayer, including its refusals and a proof against an older root; the
+  demo's own script run in Node with a stand-in page (deposit, both ways of withdrawing, disclosure).
+
+| Measured on a local Nitro dev chain | Value |
+|---|---|
+| Withdrawal proof in wasm, Node 22, one thread, 4-vCPU cloud machine | 0.73-0.87 s, 57-60 KB |
+| Withdrawal through the SDK, from a wallet or the relayer | 2.23-2.24 M L2 gas, as stage 2 |
+| Deposit through the SDK | 1.24 M L2 gas the first time, 0.49 M after |
+
+Not done in stage 3: a run in a real browser or on a phone (no browser in the build environment); master keys
+and a note scan as in V8; a production signer and key storage for the relayer; proving in a Web Worker; an
+outside review; deployment anywhere but a local dev chain.

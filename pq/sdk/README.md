@@ -1,0 +1,93 @@
+# Stage 3: the post-quantum SDK
+
+**Not for use.** Not reviewed, not audited, not deployed, not for real funds. Run on a local Nitro dev chain
+only; nothing here touches the test chain, its server, the V8 SDK in `sdk/` or the site.
+
+An ES module with no dependencies, for the browser and Node 22. Everything it hashes or proves goes through
+the stage 1 module built for WebAssembly (`pq/latheon-pq`, new exports in `src/wasm.rs`), so the browser
+computes exactly what the circuits and the pool compute.
+
+| File | What it does |
+|---|---|
+| [`src/index.js`](src/index.js) | Notes, the pool's Poseidon2 tree, deposits, withdrawals, the relayer client, disclosures and receipts |
+| [`src/wasm.js`](src/wasm.js) | Loads the prover module: Poseidon2 `H(tag, a, b)`, keccak, `limbs(keccak(...))`, proofs in the on-chain LPQ1 format |
+| [`src/abi.js`](src/abi.js) | The pool's fixed ABI, by hand |
+| [`src/signer.js`](src/signer.js) | `walletSigner(window.ethereum)` for browsers; `devKeySigner` for local dev chains and tests only |
+
+```js
+import * as sdk from './src/index.js';
+const prover = await sdk.loadProver(new URL('latheon_pq.wasm', location.href));
+const rpc = sdk.httpProvider('http://127.0.0.1:8547');
+const pool = await sdk.PqPool.connect({ rpc, prover, address, deployBlock }); // checks the pool's ctx
+const note = pool.newNote();                     // two random digests from crypto.getRandomValues
+const text = sdk.noteToString(prover, note);     // lpq1-<chain>-<pool>-<keys>-<checksum>; save it first
+await pool.deposit(note, await sdk.walletSigner(window.ethereum));
+
+const relayer = new sdk.RelayerClient('http://127.0.0.1:8611');
+const info = await relayer.info();
+const w = await pool.proveWithdrawal(note, { recipient, relayer: info.address, fee: info.pools[0].minFee });
+await relayer.withdraw(w);                       // or pool.withdraw(w, signer)
+
+const d = pool.proveDisclosure(note, auditorCode); // or proveReceipt: deposit and withdrawal are one note
+await pool.checkDisclosure(d, { expectedNonce: auditorCode }); // what the auditor runs: eth_call, no gas
+```
+
+What it checks before a proof is made or a transaction sent:
+
+- `connect`: the pool's `deployChainId()` is the RPC's chain, and the pool's `ctx()` equals the ctx the SDK
+  computes for (chain, address), so every proof made here is bound to that pool.
+- `sync`: the tree rebuilt from `Deposit` events up to one block has the pool's `nextIndex()` and
+  `currentRoot()` at that block. A missing, extra or reordered event fails here. A refused log range is split.
+- `deposit`: the commitment is not already in the pool, and deposits are not paused.
+- `proveWithdrawal`: the note is not spent, it is in the tree, the fee is at most the denomination and has a
+  relayer, the destination is this chain; the proof's public values equal what the SDK expects.
+- `withdraw`: an `eth_call` first, so a withdrawal the pool would refuse costs no gas.
+- Notes carry a 4-byte checksum against typing errors (not a signature). The prover's buffer is wiped after
+  each proof.
+
+## Tests
+
+```sh
+RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm32-unknown-unknown  # in pq/latheon-pq
+node test/unit.mjs                                   # no chain: 52 checks
+(cd ../pool && tools/build.sh)                       # the stage 2 programs
+docker run -d --name nitro-dev --network host mirror.gcr.io/offchainlabs/nitro-node:v3.13.0-b72783f \
+  --dev --http.addr 0.0.0.0 --http.port 8547 --http.api=net,web3,eth,debug,arb --http.vhosts='*' --http.corsdomain='*'
+python3 -I tools/deploy-local.py /tmp/pq-local.json  # verifier, registry, two pools
+node test/e2e.mjs /tmp/pq-local.json results/e2e-2026-12-22.jsonl   # 29 checks, with the relayer
+```
+
+`test/unit.mjs` checks ctx and extDataHash against the stage 1 vectors (made with eth-abi), commitment,
+nullifier and root against the statement vectors, the empty tree against the pool's `ZEROS`, every selector
+against the pool's constants, a real withdrawal proof's public values, notes and their checksum, and the dev
+signer's address.
+
+`test/e2e.mjs` on the local chain: three deposits (leaf indices, tree and root against the pool), a
+withdrawal from a wallet, one through the relayer with no fee (sent from the relayer's address, recipient
+paid in full), one in the second pool with a fee bound into the proof (recipient gets denomination minus fee,
+the relayer exactly the fee minus its gas), a proof against an older root after two more deposits, and the
+refusals: the same note twice, a proof naming another relayer, a changed recipient, a changed proof byte, an
+unknown pool, a disclosure proof sent as a withdrawal, a fee below the relayer's minimum. Disclosures and
+receipts checked through the registry's verifier with `eth_call`, including another auditor's code and a
+changed tag (refused), and a receipt that shows whether the note was withdrawn.
+
+## Results of 22 December 2026 (local Nitro dev chain, `results/e2e-2026-12-22.jsonl`)
+
+| | Value |
+|---|---|
+| Withdrawal proof in wasm, Node 22, one thread on a 4-vCPU cloud machine | 0.73-0.87 s, 57-60 KB |
+| Disclosure proof, same | about 0.77 s |
+| Deposit through the SDK | 1.24 M L2 gas the first time, 0.49 M after (as stage 2) |
+| Withdrawal from a wallet / through the relayer | 2.23 M / 2.23-2.24 M L2 gas (relayer with fee: 2.24 M) |
+| Prover module | 939 KB wasm (not stripped or optimised) |
+
+## Open
+
+- Not run in a real browser or on a phone yet: this environment has no browser. The demo's own script was
+  run in Node with a stand-in for the page (`pq/demo/test/page-smoke.mjs`).
+- No master key: a note is two random digests, and a lost note is a lost deposit. V8's master keys and note
+  scan (`findNotes`) are not carried over yet.
+- `devKeySigner` is plain BigInt secp256k1 for local chains; a relayer on a real network needs a proper signer.
+- Proving runs on the page's main thread (about a second); a Web Worker would keep the page responsive.
+- The tree is rebuilt from all events on each sync; fine for a test, slow for a large pool.
+- Nothing published to npm.
