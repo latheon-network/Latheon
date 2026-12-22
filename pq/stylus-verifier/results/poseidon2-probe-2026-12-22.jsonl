@@ -1,0 +1,7 @@
+{"compressions": 0, "l2": 48513, "status": "0x1"}
+{"compressions": 100, "l2": 535137, "status": "0x1"}
+{"compressions": 1000, "l2": 4914658, "status": "0x1"}
+{"compressions": 3000, "l2": 14646900, "status": "0x1"}
+{"compressions": 100, "gas_per_compression": 4866}
+{"compressions": 1000, "gas_per_compression": 4866}
+{"compressions": 3000, "gas_per_compression": 4866}

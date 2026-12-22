@@ -1,0 +1,28 @@
+[package]
+name = "latheon-pq-verifier"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Stand-alone verifier for the post-quantum Latheon statements (stage 1). No Plonky3 dependency. Not reviewed, not audited."
+
+[features]
+default = ["native-keccak"]
+# A plain Keccak-256 for use outside a Stylus contract (the contract uses the chain's native keccak).
+native-keccak = ["dep:tiny-keccak"]
+
+[dependencies]
+tiny-keccak = { version = "2", features = ["keccak"], optional = true }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[dev-dependencies]
+latheon-pq = { path = "../latheon-pq" }
+p3-uni-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+p3-koala-bear = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+p3-symmetric = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+p3-field = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }

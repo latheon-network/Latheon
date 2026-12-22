@@ -1,0 +1,9 @@
+{"file": "disclose-0.bin", "calldata": 57968, "gasUsed": 466672770, "gasUsedForL1": 464648000, "l2": 2024770, "status": "0x1"}
+{"file": "disclose-1.bin", "calldata": 58992, "gasUsed": 474882040, "gasUsedForL1": 472840000, "l2": 2042040, "status": "0x1"}
+{"file": "disclose-2.bin", "calldata": 59504, "gasUsed": 478987291, "gasUsedForL1": 476936000, "l2": 2051291, "status": "0x1"}
+{"file": "receipt-0.bin", "calldata": 58168, "gasUsed": 468280509, "gasUsedForL1": 466248000, "l2": 2032509, "status": "0x1"}
+{"file": "receipt-1.bin", "calldata": 57400, "gasUsed": 462123476, "gasUsedForL1": 460104000, "l2": 2019476, "status": "0x1"}
+{"file": "receipt-2.bin", "calldata": 58616, "gasUsed": 471872397, "gasUsedForL1": 469832000, "l2": 2040397, "status": "0x1"}
+{"file": "withdraw-0.bin", "calldata": 59796, "gasUsed": 481333993, "gasUsedForL1": 479272000, "l2": 2061993, "status": "0x1"}
+{"file": "withdraw-1.bin", "calldata": 59796, "gasUsed": 481333880, "gasUsedForL1": 479272000, "l2": 2061880, "status": "0x1"}
+{"file": "withdraw-2.bin", "calldata": 59668, "gasUsed": 480307549, "gasUsedForL1": 478248000, "l2": 2059549, "status": "0x1"}

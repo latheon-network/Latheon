@@ -84,3 +84,21 @@ What this adds to §4:
 - **Stylus rejects WebAssembly with bulk-memory instructions** (DataCount section), which current Rust emits; builds must lower them (`pq/stylus-gas-and-stwo/tools/build-stylus.sh`).
 - **Stwo is not a better choice here.** On the hashing load alone its proofs are the same size (54-110 KB), it proves faster (0.03 s in wasm before grinding), and it verifies at 3.1-4.5 M gas with Blake2s. It has no hiding mode, and with Stwo 2.3.0 only degree-2 constraints went through its prover in this probe. Recommendation: stay with Plonky3.
 - **Data dominates the price.** A withdrawal today is 62,151,976 gas in total, of which 306,417 is execution; the rest is data for the parent chain. 65 KB instead of about 0.5 KB makes that part about 130 times larger, so aggregation or AnyTrust (B5) has to be decided before the contracts.
+
+## 7. Stage 1 results (22 December 2026)
+
+Plan: [`pq-stage1-plan.md`](pq-stage1-plan.md). Code: [`pq/latheon-pq`](../pq/latheon-pq), [`pq/verifier`](../pq/verifier), [`pq/stylus-verifier`](../pq/stylus-verifier). Same machine as §3.
+
+- **Three statements, one AIR.** Withdrawal, disclosure and receipt with the V8.1 rules (`withdraw_v7`, `disclose_v2`, `disclose_link_v2`) share one 128-row, 76-column trace; each statement is a program of public selector columns. Tests: constraints, every public value bound, every used cell constrained, the path-bit flaw refused, statements never cross. Encodings of `ctx` and `extDataHash` (nine limbs of a Keccak value, no reduction) match an independent eth-abi computation (`pq/latheon-pq/vectors/`).
+- **Our own verifier.** `pq/verifier` is `no_std` and has no Plonky3 code; transcript seeds and Poseidon2 constants are generated from Plonky3 by a test. It accepts every honest proof and refuses every single-bit change of a whole withdrawal proof, every changed public value, proofs of one statement offered as another, and proofs of false statements (as Plonky3's verifier does). Native: 1.2 ms per proof against 22-28 ms for Plonky3's verifier.
+- **Compact proof format (LPQ1):** 57-60 KB against 65 KB with bincode.
+
+| Measured | Value |
+|---|---|
+| Stylus program | 39,730 bytes wasm, 15,317 bytes brotli: one fragment, default limits, no ArbOS upgrade |
+| Gas per verification, local Nitro chain | 2.02-2.06 M L2 gas, of which 0.92-0.95 M calldata and 1.08-1.09 M execution (stage 0: 4.66 M, limits raised) |
+| Prove, native | 0.36-0.51 s |
+| Prove, wasm in Node | about 1.0-1.1 s |
+| L1 part on the dev chain | about 479 M gas for a withdrawal: data still dominates, so AnyTrust (test chain) and aggregation (mainnet, [`pq-aggregation.md`](pq-aggregation.md)) stay necessary |
+
+Not done in stage 1 yet: the aggregation prototype (design and first measurements in `pq-aggregation.md`), a browser and phone measurement, and a review of the verifier by anyone but its author.
