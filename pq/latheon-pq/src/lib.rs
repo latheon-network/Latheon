@@ -1,5 +1,6 @@
 //! Post-quantum Latheon statements on Plonky3, stage 1. Not reviewed, not audited, not for real funds.
 pub mod air;
+pub mod codec;
 pub mod encode;
 pub mod sample;
 pub mod witness;
