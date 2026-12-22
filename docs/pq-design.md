@@ -66,21 +66,21 @@ If the full cost proves too high, the fallback is Groth16 over BLS12-381, which 
 
 ## 6. Gas of verification on Stylus, and Stwo (second probe, 22 December 2026)
 
-Code: [`pq-spike/`](../pq-spike). Measured on a local Arbitrum Nitro dev chain (`nitro-node v3.13.0`), gas from transaction receipts, L2 part = `gasUsed - gasUsedForL1`. The L2 part includes the calldata charge (about 16 gas a byte, about 1 M at these sizes). Each verifier is the library verifier wrapped in a Stylus contract, not a verifier written for this statement.
+Code: [`pq/stylus-gas-and-stwo/`](../pq/stylus-gas-and-stwo). Measured on a local Arbitrum Nitro dev chain (`nitro-node v3.13.0`), gas from transaction receipts, L2 part = `gasUsed - gasUsedForL1`. The L2 part includes the calldata charge (about 16 gas a byte, about 1 M at these sizes). Each verifier is the library verifier wrapped in a Stylus contract, not a verifier written for this statement.
 
 | Verifier | Proof | Calldata | L2 gas |
 |---|---|---|---|
 | `pq/spike-plonky3`, default parameters (blowup 256, 22 queries, 103 proven bits) | 65,733 B | 67,076 B | **4,662,691** |
 | the same, Plonky3 unpatched | 65,733 B | 67,076 B | 28,819,194 |
-| `pq-spike/p3probe` (wider trace, degree-4 extension, 61 proven bits), blowup 32, 17 queries | 57,360 B | 58,532 B | 2,637,220 |
+| `pq/stylus-gas-and-stwo/p3probe` (wider trace, degree-4 extension, 61 proven bits), blowup 32, 17 queries | 57,360 B | 58,532 B | 2,637,220 |
 | Stwo 2.3.0, hashing load only, not zero-knowledge, blowup 32, 16 queries | 53,999 B | 54,116 B | 3,088,695 |
 | V8 today, Groth16 on BN254 (`docs/testnet.md`) | 256 B | about 0.5 KB | 306,417 execution |
 
 What this adds to §4:
 
-- **Verification costs about 15 times today's execution, and one patch is needed.** Unpatched, Plonky3's verifier re-derives the constraint degree by evaluating the whole AIR symbolically on every call: 84-91% of the work, 28.8 M gas here. The patch (`pq-spike/vendor/*.patch`, feature `trusted-degree-hint`) takes the degree from the build instead and is checked off chain against the symbolic result. A verifier written for this statement could also use Stylus's native Keccak instead of hashing in wasm.
+- **Verification costs about 15 times today's execution, and one patch is needed.** Unpatched, Plonky3's verifier re-derives the constraint degree by evaluating the whole AIR symbolically on every call: 84-91% of the work, 28.8 M gas here. The patch (`pq/stylus-gas-and-stwo/vendor/*.patch`, feature `trusted-degree-hint`) takes the degree from the build instead and is checked off chain against the symbolic result. A verifier written for this statement could also use Stylus's native Keccak instead of hashing in wasm.
 - **The library verifiers do not fit Stylus.** As contracts they are 239 KB (`pq/spike-plonky3`), 194 KB (`p3probe`) and 153 KB (Stwo) of wasm against the 128 KB limit; to measure, the limit was raised on the dev chain with `ArbOwner.setWasmMaxSize`. This dev chain also refuses multi-fragment contracts ("must not begin with 0xef"), so code over 24 KB compressed needs a newer ArbOS or a raised code size. A verifier written for this one statement is needed anyway, and it is the part an auditor reads.
 - **The 95,000-byte transaction limit cannot be raised much.** The dev node refuses a sequencer limit above about 100,000 bytes because of the sequencer inbox's own maximum. Proofs have to stay under about 93 KB, or be aggregated.
-- **Stylus rejects WebAssembly with bulk-memory instructions** (DataCount section), which current Rust emits; builds must lower them (`pq-spike/tools/build-stylus.sh`).
+- **Stylus rejects WebAssembly with bulk-memory instructions** (DataCount section), which current Rust emits; builds must lower them (`pq/stylus-gas-and-stwo/tools/build-stylus.sh`).
 - **Stwo is not a better choice here.** On the hashing load alone its proofs are the same size (54-110 KB), it proves faster (0.03 s in wasm before grinding), and it verifies at 3.1-4.5 M gas with Blake2s. It has no hiding mode, and with Stwo 2.3.0 only degree-2 constraints went through its prover in this probe. Recommendation: stay with Plonky3.
 - **Data dominates the price.** A withdrawal today is 62,151,976 gas in total, of which 306,417 is execution; the rest is data for the parent chain. 65 KB instead of about 0.5 KB makes that part about 130 times larger, so aggregation or AnyTrust (B5) has to be decided before the contracts.

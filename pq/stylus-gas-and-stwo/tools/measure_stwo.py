@@ -1,6 +1,6 @@
 """Call the Stwo verifier for each saved proof; print gas split."""
 import sys, json
-sys.path.insert(0, '/home/claude/pq-spike/tools')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from chain import *
 addr, outdir = sys.argv[1], sys.argv[2]
 for spec in sys.argv[3].split(','):

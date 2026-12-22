@@ -1,6 +1,6 @@
-# pq-spike: stage 0 of the post-quantum version (22 December 2026)
+# Stage 0: gas of verification on Stylus, and Stwo (22 December 2026)
 
-Throwaway measurement code that adds on-chain gas and a Stwo comparison to `pq/spike-plonky3`.
+Throwaway measurement code that adds on-chain gas and a Stwo comparison to [`../spike-plonky3`](../spike-plonky3).
 Not reviewed, not audited, not for real funds. Nothing here touches V8 / V8.1, `main`, the
 test chain or its server. Findings: `docs/pq-design.md` §6.
 
@@ -8,11 +8,11 @@ test chain or its server. Findings: `docs/pq-design.md` §6.
 |---|---|
 | `p3probe/` | Plonky3 0.9.0-rc.2: the full V8.1-shaped withdraw statement (leaf, 20 Merkle levels, nullifier with viewKey and ctx, extDataHash bound), zero-knowledge, 9 tests |
 | `stwoprobe/` | Stwo 2.3.0: the same hashing load (22 Poseidon2-shaped permutations) only, not zero-knowledge |
-| `stylus-p3b/` | `pq/spike-plonky3`'s verifier as a Stylus contract (needs the patched Plonky3 below; build with `P3_TRUSTED_MAX_DEGREE=4`) |
-| `p3b-dump/` | writes one `pq/spike-plonky3` proof and its public values; `--bin degree` prints the AIR's symbolic degree (4) |
+| `stylus-p3b/` | `../spike-plonky3`'s verifier as a Stylus contract (needs the patched Plonky3 below; build with `P3_TRUSTED_MAX_DEGREE=4`) |
+| `p3b-dump/` | writes one `../spike-plonky3` proof and its public values; `--bin degree` prints the AIR's symbolic degree (4) |
 | `stylus-p3/`, `stylus-stwo/` | the other two verifiers as Stylus contracts |
 | `vendor/p3-uni-stark/` | Plonky3 0.9.0-rc.2 uni-stark with one patch (`p3-uni-stark.verifier.patch`): feature `trusted-degree-hint` skips the symbolic AIR analysis in the verifier |
-| `vendor/plonky3-0d80373-trusted-degree-hint.patch` | the same patch for Plonky3 `0d80373` (the revision `pq/spike-plonky3` pins); apply it to a checkout at `vendor/plonky3-0d80373` |
+| `vendor/plonky3-0d80373-trusted-degree-hint.patch` | the same patch for Plonky3 `0d80373` (the revision `../spike-plonky3` pins); apply it to a checkout at `vendor/plonky3-0d80373` |
 | `tools/` | WASI runner for Node, Stylus build script, local-chain deploy and gas scripts |
 | `results/` | raw measurements (JSON lines) |
 

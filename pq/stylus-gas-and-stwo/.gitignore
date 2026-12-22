@@ -1,2 +1,3 @@
 target/
+__pycache__/
 vendor/plonky3-0d80373

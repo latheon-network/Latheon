@@ -9,7 +9,7 @@ crate-type = ["lib", "cdylib"]
 
 [dependencies]
 stylus-sdk = "0.10.10"
-latheon-pq-spike = { path = "../../pq/spike-plonky3", default-features = false }
+latheon-pq-spike = { path = "../../spike-plonky3", default-features = false }
 p3-field = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
 p3-uni-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82", features = ["trusted-degree-hint"] }
 

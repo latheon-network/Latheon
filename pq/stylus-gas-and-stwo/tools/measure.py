@@ -1,6 +1,6 @@
 """Call verify() on a deployed verifier for each saved proof; print gas split (L2 execution vs L1 data)."""
 import sys, json
-sys.path.insert(0, '/home/claude/pq-spike/tools')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from chain import *
 
 stack, addr, outdir, sets = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4].split(',')
