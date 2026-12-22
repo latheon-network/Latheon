@@ -1,0 +1,39 @@
+{"step": "deploy verifier", "gasUsed": 125935428, "gasUsedForL1": 122592000, "l2": 3343428, "status": "0x1"}
+{"step": "activate verifier", "gasUsed": 5019102, "gasUsedForL1": 1224000, "l2": 3795102, "status": "0x1"}
+{"step": "deploy registry", "gasUsed": 40467943, "gasUsedForL1": 39320000, "l2": 1147943, "status": "0x1"}
+{"step": "activate registry", "gasUsed": 4383910, "gasUsedForL1": 1224000, "l2": 3159910, "status": "0x1"}
+{"step": "deploy pool", "gasUsed": 89834532, "gasUsedForL1": 87368000, "l2": 2466532, "status": "0x1"}
+{"step": "activate pool", "gasUsed": 4752626, "gasUsedForL1": 1224000, "l2": 3528626, "status": "0x1"}
+{"step": "deploy pool B (same code, not activated again)", "gasUsed": 89834532, "gasUsedForL1": 87368000, "l2": 2466532, "status": "0x1"}
+{"check": "pool B runs without its own activation", "ok": true}
+{"check": "pool without parameters refuses a deposit", "ok": true}
+{"check": "denomination", "ok": true}
+{"step": "deposit 0", "gasUsed": 3459979, "gasUsedForL1": 2224000, "l2": 1235979, "status": "0x1", "logs": 1}
+{"step": "deposit 1", "gasUsed": 2654889, "gasUsedForL1": 2160000, "l2": 494889, "status": "0x1", "logs": 1}
+{"step": "deposit 2", "gasUsed": 2694889, "gasUsedForL1": 2200000, "l2": 494889, "status": "0x1", "logs": 1}
+{"check": "on-chain root = wallet's root", "ok": true}
+{"check": "pool holds 3 deposits", "ok": true}
+{"check": "duplicate commitment", "ok": true}
+{"check": "wrong amount", "ok": true}
+{"check": "limb not below p", "ok": true}
+{"step": "deposit pool B, first leaf", "gasUsed": 3427979, "gasUsedForL1": 2192000, "l2": 1235979, "status": "0x1"}
+{"check": "other recipient", "ok": true}
+{"check": "changed proof byte", "ok": true}
+{"check": "proof for pool A refused by pool B", "ok": true}
+{"step": "withdraw (no relayer)", "gasUsed": 476106988, "gasUsedForL1": 473880000, "l2": 2226988, "status": "0x1", "calldata": 59716, "proof": 58881, "logs": 1}
+{"check": "recipient paid the denomination", "ok": true}
+{"check": "same note again", "ok": true}
+{"step": "withdraw (old root, relayer fee)", "gasUsed": 497290118, "gasUsedForL1": 495016000, "l2": 2274118, "status": "0x1", "calldata": 61764}
+{"check": "recipient got denomination - fee", "ok": true}
+{"check": "relayer got the fee", "ok": true}
+{"check": "non-guardian cannot pause", "ok": true}
+{"step": "pause deposits", "gasUsed": 1246475, "gasUsedForL1": 1160000, "l2": 86475, "status": "0x1"}
+{"check": "deposit while paused", "ok": true}
+{"step": "withdraw while deposits paused", "gasUsed": 475702361, "gasUsedForL1": 473512000, "l2": 2190361, "status": "0x1", "calldata": 59076}
+{"step": "resume deposits", "gasUsed": 1224563, "gasUsedForL1": 1160000, "l2": 64563, "status": "0x1"}
+{"check": "non-admin cannot propose", "ok": true}
+{"step": "propose verifier", "gasUsed": 1266428, "gasUsedForL1": 1160000, "l2": 106428, "status": "0x1"}
+{"check": "execute before the timelock", "ok": true}
+{"check": "pending verifier and eta", "ok": true}
+{"step": "cancel proposal", "gasUsed": 958276, "gasUsedForL1": 904000, "l2": 54276, "status": "0x1"}
+{"check": "disclosure proof checked by the verifier (eth_call)", "ok": true}
