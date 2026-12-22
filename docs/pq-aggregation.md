@@ -1,7 +1,7 @@
 # Post-quantum version: aggregating withdrawals in the relayer (design draft)
 
 **Status:** design of 22 December 2026, stage 1, branch `wip/pq-stage1`. Nothing here is built beyond the
-measurements in §4. Decided 22 December 2026: the test chain moves to AnyTrust (a server step after
+measurements in §4 and §5. Decided 22 December 2026: the test chain moves to AnyTrust (a server step after
 ETHChiangmai); for a mainnet, withdrawals are aggregated in the relayer, with a single withdrawal as the
 fallback that always works.
 
@@ -71,20 +71,47 @@ bytes and extData about 160 bytes per withdrawal):
 ## 5. The recursion stack
 
 Plonky3's own recursion project, [Plonky3-recursion](https://plonky3.github.io/Plonky3-recursion/), builds a
-fixed recursive verifier from Plonky3's STARK primitives. Per its documentation (read 22 December 2026): it
-supports KoalaBear with the degree-5 extension, Poseidon2 for the transcript and Merkle trees, hiding
-configurations, and 2-to-1 aggregation applied as a binary tree; it is "under active development, unaudited
-and as such not ready for production use". Not checked yet: which Plonky3 revision it needs (ours is `0d80373`),
-whether it verifies our AIR (periodic columns, 76 columns, degree 4), and its prove time for N = 4, 16, 64.
+fixed recursive verifier from Plonky3's STARK primitives. Per its documentation (read 22 December 2026) it
+is "under active development, unaudited and as such not ready for production use". Checked in its code
+(commit `3a69ba6`, 17 October 2026):
+
+- It depends on Plonky3 `0.9.0-rc.2` from crates.io; our pin `0d80373` is a later `main` (26 October 2026).
+- It takes uni-STARK proofs of an arbitrary AIR, periodic columns included, and aggregates N proofs into one
+  as a tree.
+- Its built-in hiding (zero-knowledge) suites for KoalaBear use the degree-4 extension only (about 124-bit
+  challenges); ours use degree 5, because degree 4 does not reach a proven 100 bits (stage 0, `pq/spike-plonky3/src/lib.rs`).
+  The degree-5 KoalaBear suites are non-hiding.
+- Every suite uses Poseidon2 (or Poseidon1) for Merkle trees and the transcript; none uses Keccak.
+
+Its aggregation example, run on the same 2-vCPU machine with KoalaBear, degree-5 extension, Poseidon2, FRI,
+on its own placeholder leaves (not our withdrawal):
+
+| Leaves | Levels | Blowup | Outer proof | Relayer prove time |
+|---|---|---|---|---|
+| 2 | 1 | 8 (default) | 266 KB | 7.0 s |
+| 4 | 2 | 8 | 213 KB | 6.4 + 6.8 + 22.0 s |
+| 2 | 1 | 64 | 127 KB | 64 s |
+
+What this means:
+
+- **The outer proof does not fit a transaction as it comes out.** All three are above the sequencer's 95,000
+  bytes; a further compression layer with a large blowup is needed, and its size is not measured.
+- **The chain would verify Poseidon2 trees, not Keccak.** Our Stylus verifier hashes with the chain's native
+  Keccak; a verifier for these proofs would hash Poseidon2 in WebAssembly, at a gas cost not measured yet, or
+  the library needs a final layer with Keccak trees, which it does not have.
+- **The inner proof would be degree 4 or the library extended.** Either the wallet proves with the degree-4
+  hiding suite (fewer proven bits, to be computed) or a degree-5 hiding suite is added to an unaudited library.
 
 ## 6. Next steps
 
-1. Check Plonky3-recursion against our revision and AIR; if the revisions differ, move `pq/latheon-pq` and
-   `pq/verifier` to the revision it needs and rerun every test.
-2. Prototype: aggregate 2, then 4 and 16 inner withdrawal proofs; measure outer proof size, relayer prove time
-   and memory.
-3. Final layer with Keccak trees and an outer statement our verifier can check; gas on the local chain.
+1. Gas of Poseidon2 in Stylus (one permutation, then a Merkle path), to price a verifier for the outer proof.
+2. A compression layer with a large blowup on the aggregate; its size against the 95,000-byte limit.
+3. Our withdrawal AIR on Plonky3 `0.9.0-rc.2` with the degree-4 hiding suite; its proven bits; then 2, 4 and
+   16 real withdrawals aggregated.
 4. Pool interface for a batch (stage 2), with the skip rule above and the fallback single withdrawal.
+
+Until 1 and 2 are answered, aggregation is not shown to be cheaper on chain than single withdrawals on
+AnyTrust.
 
 Alternatives kept open: AnyTrust also for a mainnet (trust in the data committee instead of aggregation); a
 batch built by the relayer from the users' witnesses in one plain proof (refused: the relayer would learn the
