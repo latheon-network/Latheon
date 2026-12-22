@@ -1,0 +1,37 @@
+[package]
+name = "latheon-pq-pool"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Stage 2: the post-quantum pool (native coin, Poseidon2 tree, Plonky3 withdrawals checked by pq/verifier through a timelocked registry) as raw Stylus programs. Not reviewed, not audited, not for real funds."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Which program the wasm build exports. Exactly one for a wasm build; neither for native tests.
+pool = []
+registry = []
+
+[dependencies]
+latheon-pq-verifier = { path = "../verifier", default-features = false }
+
+[dev-dependencies]
+latheon-pq = { path = "../latheon-pq" }
+latheon-pq-verifier = { path = "../verifier" }
+p3-field = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+tiny-keccak = { version = "2", features = ["keccak"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.test]
+opt-level = 3
+
+[profile.dev.package."*"]
+opt-level = 3
