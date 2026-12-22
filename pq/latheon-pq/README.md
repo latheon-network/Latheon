@@ -1,0 +1,20 @@
+# Stage 1: the post-quantum Latheon statements on Plonky3
+
+**Not for use.** Not reviewed, not audited, not connected to any contract. Plan: [`docs/pq-stage1-plan.md`](../../docs/pq-stage1-plan.md); results: [`docs/pq-design.md`](../../docs/pq-design.md) §7.
+
+One AIR (`src/air.rs`) carries three statements with the V8.1 rules: withdrawal (`withdraw_v7`), disclosure
+(`disclose_v2`) and receipt (`disclose_link_v2`). `src/encode.rs` turns the contract-side Keccak values
+(`ctx`, `extDataHash`) into field elements; `src/codec.rs` writes the compact LPQ1 proof that `pq/verifier`
+reads; `src/inner.rs` is the recursion-friendly configuration for aggregation (`docs/pq-aggregation.md`).
+
+```
+cargo test --release                       # statements, encodings, vectors, generated verifier constants
+cargo run --release --bin bench            # sizes and times, both configurations
+cargo run --release --bin calldata -- DIR  # calldata for pq/stylus-verifier
+python3 tools/encodings.py > vectors/encodings.json   # independent reference (eth-abi, eth-hash)
+RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm32-unknown-unknown
+node wasm/prove.mjs target/wasm32-unknown-unknown/release/latheon_pq.wasm
+```
+
+Plonky3 is pinned to `0d80373`. `sample` uses fixed seeds; real keys and proof seeds come from the operating
+system's generator (`crypto.getRandomValues` in the browser).

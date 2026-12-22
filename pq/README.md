@@ -6,6 +6,9 @@ for real funds. Results and the recommendation: [`docs/pq-design.md`](../docs/pq
 | Folder | What it is |
 |---|---|
 | [`spike-plonky3/`](spike-plonky3) | The withdrawal circuit with the V8.1 rules on Plonky3: 103 proven bits, 65 KB proofs, proving time native and in WebAssembly (§2-§4 of the design document). This is the design to carry into stage 1. |
+| [`latheon-pq/`](latheon-pq) | Stage 1: withdrawal, disclosure and receipt with the V8.1 rules in one AIR; encodings and test vectors for the contracts; WebAssembly API; the recursion-friendly configuration for aggregation. |
+| [`verifier/`](verifier) | Stage 1: our own verifier, `no_std`, no Plonky3 code, tested against Plonky3's verifier. |
+| [`stylus-verifier/`](stylus-verifier) | Stage 1: that verifier as a raw Stylus program; size and gas on a local Nitro chain. |
 | [`stylus-gas-and-stwo/`](stylus-gas-and-stwo) | Gas of verification: `spike-plonky3`'s verifier and two comparison probes (a wider Plonky3 trace, Stwo) as Stylus contracts on a local Nitro chain (§6). |
 
 The two folders answer different questions: the first measures the proof, the second measures
