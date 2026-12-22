@@ -102,3 +102,20 @@ Plan: [`pq-stage1-plan.md`](pq-stage1-plan.md). Code: [`pq/latheon-pq`](../pq/la
 | L1 part on the dev chain | about 479 M gas for a withdrawal: data still dominates, so AnyTrust (test chain) and aggregation (mainnet, [`pq-aggregation.md`](pq-aggregation.md)) stay necessary |
 
 Not done in stage 1 yet: the aggregation prototype (design and first measurements in `pq-aggregation.md`), a browser and phone measurement, and a review of the verifier by anyone but its author.
+
+## 8. Stage 2 results (22 December 2026)
+
+Code: [`pq/pool`](../pq/pool) (pool and verifier registry as raw Stylus programs), [`pq/stylus-verifier`](../pq/stylus-verifier) (now with the ABI `verifyProof(uint8,uint32[],bytes)`). Details and the full table: [`pq/pool/README.md`](../pq/pool/README.md).
+
+- **Pool:** V8.1's rules on a Poseidon2-24 tree (depth 20, digests `uint32[9]`), withdrawals checked by the verifier the registry names (statement 1); re-entry is refused. Parameters are written by the deployment transaction's init code; no constructor, no setter.
+- **Registry:** the decision of 22 December 2026 as code. A new verifier takes effect only 7 to 14 days after the admin (a multisig on a mainnet) proposes it, anyone can then execute it, the admin can cancel; there is no pause and no way to set no verifier.
+- **Tests:** native, with real proofs: hash, `ctx`, `extDataHash` and selectors against `pq/latheon-pq` and keccak256; 13 pool and registry tests. On a local Nitro chain (`pq/pool/tools/e2e.py`, all checks pass): deposits, withdrawals with and without a relayer fee, an old root, the refusals, the guardian, the registry's timelock, a disclosure checked through the verifier.
+
+| Measured on a local Nitro dev chain | Value |
+|---|---|
+| Programs (wasm / brotli) | pool 25,294 / 10,744 bytes; registry 11,790 / 4,749; verifier 37,282 / 15,213; default limits |
+| Deposit | 1.24 M L2 gas the first time, 0.49 M after |
+| Withdrawal | 2.19-2.27 M L2 gas (about 0.95 M of it calldata); the verifier alone 2.04-2.07 M |
+| L1 part of a withdrawal on the dev chain | about 474-495 M gas: data still dominates |
+
+Not done in stage 2: an outside review; deployment anywhere but a local dev chain; SDK, relayer and demo (stage 3); a batch interface, which waits for aggregation.
