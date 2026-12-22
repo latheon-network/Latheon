@@ -1,0 +1,15 @@
+[package]
+name = "p3b-dump"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+latheon-pq-spike = { path = "../../pq/spike-plonky3" }
+p3-air = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82", version = "0.8.0" }
+p3-field = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+p3-uni-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82", version = "0.8.0" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1

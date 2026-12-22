@@ -1,0 +1,50 @@
+[package]
+name = "latheon-pq-verifier-p3b"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+stylus-sdk = "0.10.10"
+latheon-pq-spike = { path = "../../pq/spike-plonky3", default-features = false }
+p3-field = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82" }
+p3-uni-stark = { git = "https://github.com/Plonky3/Plonky3", rev = "0d803737b681774186cd283b1fd2d8e493655c82", features = ["trusted-degree-hint"] }
+
+[features]
+export-abi = ["stylus-sdk/export-abi"]
+contract-client-gen = []
+
+[profile.release]
+codegen-units = 1
+strip = true
+lto = true
+panic = "abort"
+opt-level = "z"
+
+[patch."https://github.com/Plonky3/Plonky3"]
+p3-air = { path = "../vendor/plonky3-0d80373/air" }
+p3-baby-bear = { path = "../vendor/plonky3-0d80373/baby-bear" }
+p3-challenger = { path = "../vendor/plonky3-0d80373/challenger" }
+p3-circle = { path = "../vendor/plonky3-0d80373/circle" }
+p3-commit = { path = "../vendor/plonky3-0d80373/commit" }
+p3-dft = { path = "../vendor/plonky3-0d80373/dft" }
+p3-field = { path = "../vendor/plonky3-0d80373/field" }
+p3-fri = { path = "../vendor/plonky3-0d80373/fri" }
+p3-goldilocks = { path = "../vendor/plonky3-0d80373/goldilocks" }
+p3-keccak = { path = "../vendor/plonky3-0d80373/keccak" }
+p3-koala-bear = { path = "../vendor/plonky3-0d80373/koala-bear" }
+p3-matrix = { path = "../vendor/plonky3-0d80373/matrix" }
+p3-maybe-rayon = { path = "../vendor/plonky3-0d80373/maybe-rayon" }
+p3-mds = { path = "../vendor/plonky3-0d80373/mds" }
+p3-merkle-tree = { path = "../vendor/plonky3-0d80373/merkle-tree" }
+p3-mersenne-31 = { path = "../vendor/plonky3-0d80373/mersenne-31" }
+p3-monty-31 = { path = "../vendor/plonky3-0d80373/monty-31" }
+p3-poseidon1 = { path = "../vendor/plonky3-0d80373/poseidon1" }
+p3-poseidon2 = { path = "../vendor/plonky3-0d80373/poseidon2" }
+p3-security = { path = "../vendor/plonky3-0d80373/security" }
+p3-symmetric = { path = "../vendor/plonky3-0d80373/symmetric" }
+p3-uni-stark = { path = "../vendor/plonky3-0d80373/uni-stark" }
+p3-util = { path = "../vendor/plonky3-0d80373/util" }

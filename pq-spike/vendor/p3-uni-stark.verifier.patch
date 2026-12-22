@@ -1,0 +1,30 @@
+--- /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f//p3-uni-stark-0.9.0-rc.2/src/verifier.rs	2006-07-24 01:21:28.000000000 +0000
++++ src/verifier.rs	2026-12-22 03:01:12.156941318 +0000
+@@ -565,6 +565,17 @@
+     // measures trace columns as degree-`(N - 1)` polynomials and accounts for ZK
+     // separately via `is_zk`.
+     let base_degree = 1usize << base_degree_bits;
++    // LATHEON PQ SPIKE PATCH: an on-chain verifier cannot afford symbolic evaluation of the whole
++    // AIR on every call (91% of verifier work here). With feature `trusted-degree-hint` the AIR's
++    // declared max constraint degree is trusted instead; the probe's tests check it equals the
++    // symbolic result.
++    #[cfg(feature = "trusted-degree-hint")]
++    let log_num_quotient_chunks = {
++        let _ = layout;
++        let d = air.max_constraint_degree().expect("degree hint required");
++        p3_util::log2_ceil_usize((d + config.is_zk()).max(2) - 1)
++    };
++    #[cfg(not(feature = "trusted-degree-hint"))]
+     let log_num_quotient_chunks = get_log_num_quotient_chunks_for_domain::<Val<SC>, A>(
+         air,
+         layout,
+--- /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f//p3-uni-stark-0.9.0-rc.2/Cargo.toml	2006-07-24 01:21:28.000000000 +0000
++++ Cargo.toml	2026-12-22 03:01:12.157141223 +0000
+@@ -35,6 +35,7 @@
+ resolver = "2"
+ 
+ [features]
++trusted-degree-hint = []
+ parallel = ["p3-maybe-rayon/parallel"]
+ 
+ [lib]

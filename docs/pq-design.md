@@ -50,16 +50,37 @@ Proof size varies by a few hundred bytes from run to run. Proving time varies be
 - **Size is the problem.** 65 KB against 256 bytes for Groth16 is about 256 times more. On the test chain more than 90% of the gas charged is for publishing data to the parent chain, so this decides the cost of a withdrawal.
 - **One proof fits one transaction, two do not.** The Nitro sequencer accepts at most 95,000 bytes per transaction by default. `withdrawMany` with several proofs needs aggregation or another design.
 - **The trace must be large enough to hide the witness.** Plonky3 allows at most 54 queries for 128 rows; more would open more values than the masks cover. A smaller trace would save nothing.
-- **Verifier size is tight for Stylus.** The whole Rust verifier compiled to wasm is 263,633 bytes, 93,563 after brotli. This is a generic build, not a Stylus contract. The planned limit is 96 KB and needs a recent ArbOS.
+- **Verifier size is tight for Stylus.** The whole Rust verifier compiled to wasm is 263,633 bytes, 93,563 after brotli. This is a generic build, not a Stylus contract. The planned limit is 96 KB and needs a recent ArbOS. As a Stylus contract it is 239,276 bytes, over the 128 KB limit for uncompressed wasm (§6).
 
 ## 5. Not measured or not decided
 
-- Gas of verification in Stylus, and the full cost of a withdrawal on a local Nitro chain.
+- The full cost of a withdrawal on the test chain itself (gas of verification on a local Nitro chain is in §6).
 - ArbOS version of the test chain.
-- Stwo. It works over Mersenne31, and no hiding mode was found in its code (commit `d5a6afa`). Without one a proof may reveal something about the note, so it can only serve as a speed comparison.
+- Stwo with the full withdrawal. §6 has a comparison of the hashing load only; Stwo 2.3.0 on crates.io has no hiding mode either.
 - Aggregation of withdrawals (it moves trust or work to the relayer), and Rollup or AnyTrust for data.
 - A browser and phones. Node uses the same engine as Chrome, but it is not a browser test.
 - Disclosure and receipt circuits, contracts, SDK.
 - For a reviewer: the hash construction, the Poseidon2 parameters, the zero-knowledge argument with these settings, and whether 100 proven bits are enough. The 128-bit goal is not reached in the measurements above.
 
 If the full cost proves too high, the fallback is Groth16 over BLS12-381, which is not post-quantum.
+
+## 6. Gas of verification on Stylus, and Stwo (second probe, 22 December 2026)
+
+Code: [`pq-spike/`](../pq-spike). Measured on a local Arbitrum Nitro dev chain (`nitro-node v3.13.0`), gas from transaction receipts, L2 part = `gasUsed - gasUsedForL1`. The L2 part includes the calldata charge (about 16 gas a byte, about 1 M at these sizes). Each verifier is the library verifier wrapped in a Stylus contract, not a verifier written for this statement.
+
+| Verifier | Proof | Calldata | L2 gas |
+|---|---|---|---|
+| `pq/spike-plonky3`, default parameters (blowup 256, 22 queries, 103 proven bits) | 65,733 B | 67,076 B | **4,662,691** |
+| the same, Plonky3 unpatched | 65,733 B | 67,076 B | 28,819,194 |
+| `pq-spike/p3probe` (wider trace, degree-4 extension, 61 proven bits), blowup 32, 17 queries | 57,360 B | 58,532 B | 2,637,220 |
+| Stwo 2.3.0, hashing load only, not zero-knowledge, blowup 32, 16 queries | 53,999 B | 54,116 B | 3,088,695 |
+| V8 today, Groth16 on BN254 (`docs/testnet.md`) | 256 B | about 0.5 KB | 306,417 execution |
+
+What this adds to §4:
+
+- **Verification costs about 15 times today's execution, and one patch is needed.** Unpatched, Plonky3's verifier re-derives the constraint degree by evaluating the whole AIR symbolically on every call: 84-91% of the work, 28.8 M gas here. The patch (`pq-spike/vendor/*.patch`, feature `trusted-degree-hint`) takes the degree from the build instead and is checked off chain against the symbolic result. A verifier written for this statement could also use Stylus's native Keccak instead of hashing in wasm.
+- **The library verifiers do not fit Stylus.** As contracts they are 239 KB (`pq/spike-plonky3`), 194 KB (`p3probe`) and 153 KB (Stwo) of wasm against the 128 KB limit; to measure, the limit was raised on the dev chain with `ArbOwner.setWasmMaxSize`. This dev chain also refuses multi-fragment contracts ("must not begin with 0xef"), so code over 24 KB compressed needs a newer ArbOS or a raised code size. A verifier written for this one statement is needed anyway, and it is the part an auditor reads.
+- **The 95,000-byte transaction limit cannot be raised much.** The dev node refuses a sequencer limit above about 100,000 bytes because of the sequencer inbox's own maximum. Proofs have to stay under about 93 KB, or be aggregated.
+- **Stylus rejects WebAssembly with bulk-memory instructions** (DataCount section), which current Rust emits; builds must lower them (`pq-spike/tools/build-stylus.sh`).
+- **Stwo is not a better choice here.** On the hashing load alone its proofs are the same size (54-110 KB), it proves faster (0.03 s in wasm before grinding), and it verifies at 3.1-4.5 M gas with Blake2s. It has no hiding mode, and with Stwo 2.3.0 only degree-2 constraints went through its prover in this probe. Recommendation: stay with Plonky3.
+- **Data dominates the price.** A withdrawal today is 62,151,976 gas in total, of which 306,417 is execution; the rest is data for the parent chain. 65 KB instead of about 0.5 KB makes that part about 130 times larger, so aggregation or AnyTrust (B5) has to be decided before the contracts.
