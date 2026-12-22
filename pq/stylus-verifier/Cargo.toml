@@ -1,0 +1,20 @@
+[package]
+name = "latheon-pq-stylus-verifier"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "pq/verifier as a raw Stylus contract, for size and gas measurement (stage 1). No SDK. Not for use with funds."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+latheon-pq-verifier = { path = "../verifier", default-features = false }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
