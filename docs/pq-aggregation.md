@@ -91,11 +91,16 @@ on its own placeholder leaves (not our withdrawal):
 | 2 | 1 | 8 (default) | 266 KB | 7.0 s |
 | 4 | 2 | 8 | 213 KB | 6.4 + 6.8 + 22.0 s |
 | 2 | 1 | 64 | 127 KB | 64 s |
+| 4 | 2 | 64 | 133 KB | 62 + 58 + 86 s |
 
 What this means:
 
-- **The outer proof does not fit a transaction as it comes out.** All three are above the sequencer's 95,000
-  bytes; a further compression layer with a large blowup is needed, and its size is not measured.
+- **The outer proof does not fit a transaction.** Every run is above the sequencer's 95,000 bytes, and another
+  layer of recursion does not shrink it: at blowup 64 one layer gives 127 KB and two layers 133 KB. The size
+  comes from the recursion circuit itself (several tables, among them a 165-column Poseidon2 table), not from
+  the number of withdrawals. With this library as it is, an aggregate would have to be sent in parts over
+  several transactions, which the pool would have to store, or the chain's limit raised, which the sequencer
+  inbox does not allow much (`pq-design.md` §6).
 - **The chain would verify Poseidon2 trees, not Keccak.** Our Stylus verifier hashes with the chain's native
   Keccak; a verifier for these proofs would hash Poseidon2 in WebAssembly, or the library needs a final layer
   with Keccak trees, which it does not have. Measured on the local chain (`pq/stylus-verifier`, feature
@@ -109,13 +114,15 @@ What this means:
 ## 6. Next steps
 
 1. Done: one Poseidon2 compression costs about 4,900 L2 gas in Stylus (§5).
-2. A compression layer with a large blowup on the aggregate; its size against the 95,000-byte limit.
+2. Done for the library as it is: a second layer does not bring the proof under 95,000 bytes (§5). Open: a
+   final layer written for a smaller circuit, or an aggregate sent in parts.
 3. Our withdrawal AIR on Plonky3 `0.9.0-rc.2` with the degree-4 hiding suite; its proven bits; then 2, 4 and
    16 real withdrawals aggregated.
 4. Pool interface for a batch (stage 2), with the skip rule above and the fallback single withdrawal.
 
-Until 2 is answered, aggregation is not shown to fit a transaction, so it is not yet shown to be cheaper on chain
-than single withdrawals on AnyTrust.
+Conclusion of 22 December 2026: with Plonky3-recursion as it is, an aggregate of withdrawals does not fit one
+transaction, so for now single withdrawals on AnyTrust are the working path, also as the base case for a
+mainnet. Aggregation stays a design until a final layer under 95,000 bytes exists.
 
 Alternatives kept open: AnyTrust also for a mainnet (trust in the data committee instead of aggregation); a
 batch built by the relayer from the users' witnesses in one plain proof (refused: the relayer would learn the
