@@ -8,6 +8,8 @@ Status values: **not started** · **partial** (what exists is named) · **done**
 
 ## A. Code and cryptography
 
+> **Update, 22 December 2026.** No mainnet on Groth16 over BN254 (`THREAT-MODEL.md` §9.1). A1 to A3 now apply to the post-quantum generation (`docs/pq-design.md`), not to V7 or V8.1. A4 is needed only if a Groth16 system is used after all. New required condition: the verifier is replaceable only through a multisig with a 7 to 14 day timelock, and withdrawals are never paused.
+
 | # | Condition | Required | Status now | Done when |
 |---|---|---|---|---|
 | A1 | **External security audit of the contracts** (V7 pools native and ERC-20, router, verifiers, any pause/owner logic added later) | required | **not started.** Internal reviews only (27 and 29 October 2026); local integration tests with real proofs (`test/native-v7`, `test/distribution`, `test/demo-e2e`). | A report from an independent firm on a fixed commit, published, covering every contract that will hold value. |

@@ -1,0 +1,15 @@
+{"stack":"stwo","params":"b1-q80","cols":442,"rows":32,"proof_bytes":110113,"size_estimate":89980,"prove_ms":31.9,"verify_ms":9.30,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b2-q40","cols":442,"rows":32,"proof_bytes":87659,"size_estimate":72092,"prove_ms":37.4,"verify_ms":6.36,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20","cols":442,"rows":32,"proof_bytes":62204,"size_estimate":52044,"prove_ms":35.6,"verify_ms":0.77,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20-f3","cols":442,"rows":32,"proof_bytes":62175,"size_estimate":51380,"prove_ms":27.2,"verify_ms":0.75,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b5-q16-f3","cols":442,"rows":32,"proof_bytes":53999,"size_estimate":44852,"prove_ms":878.4,"verify_ms":0.87,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b1-q80","cols":442,"rows":32,"proof_bytes":110113,"size_estimate":89980,"prove_ms":31.9,"verify_ms":8.52,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b2-q40","cols":442,"rows":32,"proof_bytes":87659,"size_estimate":72092,"prove_ms":40.5,"verify_ms":3.71,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20","cols":442,"rows":32,"proof_bytes":62204,"size_estimate":52044,"prove_ms":30.9,"verify_ms":0.79,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20-f3","cols":442,"rows":32,"proof_bytes":62175,"size_estimate":51380,"prove_ms":29.1,"verify_ms":0.74,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b5-q16-f3","cols":442,"rows":32,"proof_bytes":53999,"size_estimate":44852,"prove_ms":784.8,"verify_ms":0.70,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b1-q80","cols":442,"rows":32,"proof_bytes":110113,"size_estimate":89980,"prove_ms":30.5,"verify_ms":4.73,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b2-q40","cols":442,"rows":32,"proof_bytes":87659,"size_estimate":72092,"prove_ms":30.3,"verify_ms":2.20,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20","cols":442,"rows":32,"proof_bytes":62204,"size_estimate":52044,"prove_ms":34.8,"verify_ms":0.77,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20-f3","cols":442,"rows":32,"proof_bytes":62175,"size_estimate":51380,"prove_ms":26.7,"verify_ms":0.77,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b5-q16-f3","cols":442,"rows":32,"proof_bytes":53999,"size_estimate":44852,"prove_ms":336.2,"verify_ms":0.71,"ok":true,"conjectured_bits":100}

@@ -1,0 +1,2 @@
+{"stack": "plonky3-pq-spike-plonky3", "params": "p3b-default", "calldata_bytes": 67076, "verify_true": true, "tampered_root_rejected": true, "tx_status": 1, "gas_used_total": 524819194, "gas_used_for_l1": 496000000, "gas_l2_execution": 28819194}
+{"stack": "plonky3-pq-spike-plonky3-patched", "params": "p3b-default", "calldata_bytes": 67076, "verify_true": true, "tampered_root_rejected": true, "tx_status": 1, "gas_used_total": 500670691, "gas_used_for_l1": 496008000, "gas_l2_execution": 4662691}

@@ -1,0 +1,23 @@
+[package]
+name = "stwoprobe"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[dependencies]
+stwo = { version = "=2.3.0", default-features = false }
+stwo-constraint-framework = { version = "=2.3.0", default-features = false }
+num-traits = { version = "0.2", default-features = false }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+
+[features]
+default = ["prover"]
+prover = ["stwo/prover", "stwo/std", "stwo-constraint-framework/prover"]
+
+[[bin]]
+name = "bench"
+required-features = ["prover"]
+
+[profile.release]
+lto = true
+codegen-units = 1

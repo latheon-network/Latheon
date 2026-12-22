@@ -1,0 +1,5 @@
+{"stack":"stwo","params":"b1-q80","cols":442,"rows":32,"proof_bytes":110113,"size_estimate":89992,"prove_ms":11.3,"verify_ms":0.76,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b2-q40","cols":442,"rows":32,"proof_bytes":87659,"size_estimate":72104,"prove_ms":42.4,"verify_ms":0.71,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20","cols":442,"rows":32,"proof_bytes":62204,"size_estimate":52056,"prove_ms":45.8,"verify_ms":0.57,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b4-q20-f3","cols":442,"rows":32,"proof_bytes":62175,"size_estimate":51392,"prove_ms":56.1,"verify_ms":1.01,"ok":true,"conjectured_bits":100}
+{"stack":"stwo","params":"b5-q16-f3","cols":442,"rows":32,"proof_bytes":53999,"size_estimate":44864,"prove_ms":777.2,"verify_ms":0.63,"ok":true,"conjectured_bits":100}

@@ -1,0 +1,4 @@
+{"stack": "stwo", "params": "b2-q40", "calldata_bytes": 87780, "verify_true": true, "tampered_proof_rejected": true, "tx_status": 1, "gas_used_total": 643575970, "gas_used_for_l1": 639048000, "gas_l2_execution": 4527970}
+{"stack": "stwo", "params": "b4-q20", "calldata_bytes": 62308, "verify_true": true, "tampered_proof_rejected": true, "tx_status": 1, "gas_used_total": 468390620, "gas_used_for_l1": 464784000, "gas_l2_execution": 3606620}
+{"stack": "stwo", "params": "b4-q20-f3", "calldata_bytes": 62276, "verify_true": true, "tampered_proof_rejected": true, "tx_status": 1, "gas_used_total": 459631712, "gas_used_for_l1": 456232000, "gas_l2_execution": 3399712}
+{"stack": "stwo", "params": "b5-q16-f3", "calldata_bytes": 54116, "verify_true": true, "tampered_proof_rejected": true, "tx_status": 1, "gas_used_total": 404296695, "gas_used_for_l1": 401208000, "gas_l2_execution": 3088695}

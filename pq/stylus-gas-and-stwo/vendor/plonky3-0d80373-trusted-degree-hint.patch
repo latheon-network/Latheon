@@ -1,0 +1,61 @@
+diff --git a/uni-stark/Cargo.toml b/uni-stark/Cargo.toml
+index 55e54421..c22edcae 100644
+--- a/uni-stark/Cargo.toml
++++ b/uni-stark/Cargo.toml
+@@ -10,6 +10,7 @@ keywords.workspace = true
+ categories.workspace = true
+ 
+ [features]
++trusted-degree-hint = []
+ parallel = ["p3-maybe-rayon/parallel"]
+ 
+ [dependencies]
+diff --git a/uni-stark/src/verifier.rs b/uni-stark/src/verifier.rs
+index 074775a7..898a6ef5 100644
+--- a/uni-stark/src/verifier.rs
++++ b/uni-stark/src/verifier.rs
+@@ -645,18 +645,32 @@ where
+     // Why: with an empty declaration the next row is never opened, and the constraints fold zeros for it.
+     // An AIR reading such a row would otherwise fail as an opaque evaluation mismatch.
+     let base_degree = 1usize << base_degree_bits;
+-    let constraints = AirConstraints::<Val<SC>>::evaluate(air, layout);
+-    constraints
+-        .check_next_row_reads()
+-        .map_err(|UndeclaredNextRowRead { trace, column }| {
+-            VerificationError::UndeclaredNextRowRead {
+-                air: None,
+-                trace,
+-                column,
+-            }
+-        })?;
+-    let log_num_quotient_chunks = constraints
+-        .log_num_quotient_chunks(pcs.natural_domain_for_degree(base_degree), config.is_zk());
++    // LATHEON PQ SPIKE PATCH (feature `trusted-degree-hint`): an on-chain verifier cannot afford the
++    // symbolic evaluation of the whole AIR on every call. The constraint degree is fixed at build time
++    // through P3_TRUSTED_MAX_DEGREE (checked off chain against AirConstraints::max_constraint_degree).
++    #[cfg(feature = "trusted-degree-hint")]
++    let log_num_quotient_chunks = {
++        let _ = (layout, base_degree);
++        let d: usize = match option_env!("P3_TRUSTED_MAX_DEGREE") {
++            Some(s) => { let mut v = 0usize; for b in s.bytes() { v = v * 10 + (b - b'0') as usize; } v }
++            None => panic!("P3_TRUSTED_MAX_DEGREE not set"),
++        };
++        p3_util::log2_ceil_usize((d + config.is_zk()).max(2) - 1)
++    };
++    #[cfg(not(feature = "trusted-degree-hint"))]
++    let log_num_quotient_chunks = {
++        let constraints = AirConstraints::<Val<SC>>::evaluate(air, layout);
++        constraints
++            .check_next_row_reads()
++            .map_err(|UndeclaredNextRowRead { trace, column }| {
++                VerificationError::UndeclaredNextRowRead {
++                    air: None,
++                    trace,
++                    column,
++                }
++            })?;
++        constraints.log_num_quotient_chunks(pcs.natural_domain_for_degree(base_degree), config.is_zk())
++    };
+     let (_, num_quotient_chunks) = checked_log_size_sum(log_num_quotient_chunks, config.is_zk())
+         .ok_or_else(|| InvalidProofShapeError::QuotientDomainTooLarge {
+             air: None,
