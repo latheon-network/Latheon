@@ -8,12 +8,11 @@ Returns one word, 1 or 0. Keccak-256 runs as the chain's `native_keccak256`.
 
 ```sh
 RUSTFLAGS="-C target-cpu=mvp" cargo build --release --target wasm32-unknown-unknown   # no bulk-memory ops
-node tools/wasm-info.mjs target/wasm32-unknown-unknown/release/latheon_pq_stylus_verifier.wasm
+node tools/wasm-info.mjs target/wasm32-unknown-unknown/release/latheon_pq_stylus_verifier.wasm program.wasm.br
 
 # Local Nitro dev chain, default limits (nothing raised)
 docker run -d --name nitro-dev --network host mirror.gcr.io/offchainlabs/nitro-node:v3.13.0-b72783f \
   --dev --http.addr 0.0.0.0 --http.port 8547 --http.api=net,web3,eth,debug,arb --http.vhosts='*'
-node -e "..."   # brotli quality 11, window 22, see tools/wasm-info.mjs
 python3 -I tools/chain.py deploy program.wasm.br        # needs only eth-hash
 (cd ../latheon-pq && cargo run --release --bin calldata -- /tmp/calldata 3)
 python3 -I tools/measure.py ADDRESS /tmp/calldata/*.bin
