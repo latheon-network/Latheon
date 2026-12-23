@@ -52,3 +52,72 @@ pub extern "C" fn verify(statement: u8, proof_len: usize) -> u32 {
         verify_bytes(s, DEFAULT, &b[4 * n..4 * n + proof_len], &public) as u32
     })
 }
+
+// ---- Stage 3: what the SDK (`pq/sdk`) needs, so the browser computes nothing on its own. ----
+
+/// Like `prove`, but the proof is in the compact on-chain format (LPQ1, `codec`) that the pool and the
+/// verifier read. Leaves the public values (u32 LE) followed by the proof in the buffer; returns the proof
+/// length, or 0 if the witness is malformed.
+#[cfg(feature = "prover")]
+#[unsafe(no_mangle)]
+pub extern "C" fn prove_lpq1(statement: u8, witness_words: usize) -> usize {
+    let Some(s) = Statement::from_id(statement) else { return 0 };
+    let (seed, w) = BUF.with_borrow(|b| (b[..32].try_into().unwrap(), words(&b[32..32 + 4 * witness_words])));
+    let Some(w) = Witness::from_u32s(s, &w) else { return 0 };
+    let public = w.public();
+    let Some(proof) = codec::encode(s, &prove_proof(DEFAULT, &w, seed)) else { return 0 };
+    BUF.with_borrow_mut(|b| {
+        let mut at = 0;
+        for v in &public {
+            b[at..at + 4].copy_from_slice(&p3_field::PrimeField32::as_canonical_u32(v).to_le_bytes());
+            at += 4;
+        }
+        b[at..at + proof.len()].copy_from_slice(&proof);
+    });
+    proof.len()
+}
+
+/// H(tag, a, b) with the statements' Poseidon2 hash. In: a then b, nine u32 LE each. Out: the digest, nine
+/// u32 LE, at the start of the buffer. Returns 0 (and writes nothing) for an unknown tag or a value not below p.
+#[unsafe(no_mangle)]
+pub extern "C" fn hash_digests(tag: u32) -> u32 {
+    if !(TAG_NK..=TAG_DISC).contains(&tag) {
+        return 0;
+    }
+    let ok = BUF.with_borrow(|b| {
+        let v = words(&b[..8 * D]);
+        let a = encode::digest_from_u32(&v[..D].try_into().unwrap())?;
+        let c = encode::digest_from_u32(&v[D..].try_into().unwrap())?;
+        Some(encode::digest_u32(&hash(tag, &a, &c)))
+    });
+    let Some(out) = ok else { return 0 };
+    BUF.with_borrow_mut(|b| {
+        for (i, x) in out.iter().enumerate() {
+            b[4 * i..4 * i + 4].copy_from_slice(&x.to_le_bytes());
+        }
+    });
+    1
+}
+
+/// limbs(keccak256(first `len` bytes of the buffer)): how the pool turns `abi.encode(...)` into a digest
+/// (ctx, extDataHash). Out: nine u32 LE at the start of the buffer. Returns 0 if `len` exceeds the buffer.
+#[unsafe(no_mangle)]
+pub extern "C" fn keccak_limbs(len: usize) -> u32 {
+    let Some(k) = BUF.with_borrow(|b| b.get(..len).map(encode::keccak256)) else { return 0 };
+    let out = encode::digest_u32(&encode::limbs(&k));
+    BUF.with_borrow_mut(|b| {
+        for (i, x) in out.iter().enumerate() {
+            b[4 * i..4 * i + 4].copy_from_slice(&x.to_le_bytes());
+        }
+    });
+    1
+}
+
+/// keccak256 of the first `len` bytes of the buffer; the 32 bytes at the start of the buffer. Returns 0 if
+/// `len` exceeds the buffer. (Function selectors, event topics and transaction hashes in the SDK.)
+#[unsafe(no_mangle)]
+pub extern "C" fn keccak(len: usize) -> u32 {
+    let Some(k) = BUF.with_borrow(|b| b.get(..len).map(encode::keccak256)) else { return 0 };
+    BUF.with_borrow_mut(|b| b[..32].copy_from_slice(&k));
+    1
+}

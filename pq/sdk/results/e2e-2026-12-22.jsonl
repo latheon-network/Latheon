@@ -1,0 +1,38 @@
+{"check":"relayer info","ok":true}
+{"check":"pool ctx = SDK ctx (checked in connect)","ok":true}
+{"step":"deposit A 0","gasUsed":3379983,"gasUsedForL1":2144000,"l2":1235983,"leafIndex":0}
+{"check":"deposit 0 leaf index","ok":true}
+{"step":"deposit A 1","gasUsed":2702893,"gasUsedForL1":2208000,"l2":494893,"leafIndex":1}
+{"check":"deposit 1 leaf index","ok":true}
+{"step":"deposit A 2","gasUsed":2654893,"gasUsedForL1":2160000,"l2":494893,"leafIndex":2}
+{"check":"deposit 2 leaf index","ok":true}
+{"check":"tree from events matches the pool (count and root)","ok":true}
+{"check":"note text round trip","ok":true}
+{"check":"SDK refuses depositing the same note twice","ok":true}
+{"step":"prove withdraw (wasm, Node)","ms":874,"proofBytes":58881}
+{"step":"withdraw A from wallet","gasUsed":475914306,"gasUsedForL1":473688000,"l2":2226306,"calldataBytes":59716}
+{"check":"recipient got the denomination","ok":true}
+{"check":"status: spent","ok":true}
+{"check":"SDK refuses proving a spent note","ok":true}
+{"step":"withdraw A through relayer, no fee","gasUsed":478175064,"gasUsedForL1":475944000,"l2":2231064}
+{"check":"relayed: recipient got the denomination","ok":true}
+{"check":"relayed: sent from the relayer, not the user","ok":true}
+{"check":"relayed: relayer paid the gas","ok":true}
+{"check":"relayer refuses the same withdrawal again","ok":true}
+{"check":"relayer refuses a proof naming another relayer","ok":true}
+{"check":"relayer refuses a changed recipient (proof no longer matches)","ok":true}
+{"check":"relayer refuses a changed proof byte","ok":true}
+{"check":"relayer refuses an unknown pool","ok":true}
+{"check":"relayer refuses a disclosure proof as a withdrawal","ok":true}
+{"check":"a proof against an older root still withdraws","ok":true}
+{"step":"deposit B 0","gasUsed":3475983,"gasUsedForL1":2240000,"l2":1235983}
+{"check":"relayer refuses a fee below its minimum","ok":true}
+{"step":"withdraw B through relayer, with fee","gasUsed":480500788,"gasUsedForL1":478256000,"l2":2244788}
+{"check":"fee: recipient got denomination minus fee","ok":true}
+{"check":"fee: relayer got the fee (minus its gas)","ok":true}
+{"step":"prove disclosure (wasm, Node)","ms":772,"proofBytes":59393}
+{"check":"disclosure verifies","ok":true}
+{"check":"disclosure for another auditor code is refused","ok":true}
+{"check":"disclosure with a changed tag is refused","ok":true}
+{"check":"receipt of a withdrawn note verifies and shows it withdrawn","ok":true}
+{"check":"receipt of an unspent note shows it not withdrawn","ok":true}

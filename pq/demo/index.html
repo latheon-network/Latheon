@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latheon post-quantum demo (local dev chain)</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --bad:#f85149; --good:#3fb950; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 8px; }
+  .warn { border:1px solid #9e6a03; background:#2d2205; padding:8px 12px; border-radius:6px; font-size:14px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px; margin:14px 0; }
+  label { display:block; color:var(--muted); font-size:13px; margin:8px 0 2px; }
+  input, select, textarea { width:100%; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font:13px ui-monospace, monospace; }
+  textarea { min-height: 64px; }
+  button { background:var(--accent); color:#04111f; border:0; border-radius:6px; padding:8px 14px; font-weight:600; margin-top:10px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row > * { flex:1; min-width: 200px; }
+  .log { font:12px ui-monospace, monospace; white-space:pre-wrap; color:var(--muted); margin-top:8px; }
+  .ok { color:var(--good); } .bad { color:var(--bad); }
+  .note { word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Latheon post-quantum demo</h1>
+  <p class="warn">Local Nitro dev chain only. Stage 3 of the post-quantum version: not reviewed, not audited, not deployed anywhere, not for real funds. Proofs are Plonky3 (STARK) proofs made in this browser.</p>
+
+  <section id="setup">
+    <h2>1. Chain and signer</h2>
+    <div id="chainInfo" class="log">Loading…</div>
+    <div class="row">
+      <div><button id="connectWallet">Connect wallet</button></div>
+      <div id="devKeyBox" hidden>
+        <label for="devKey">Or a local dev key (dev chain only; never a key with real funds)</label>
+        <input id="devKey" autocomplete="off" spellcheck="false">
+        <button id="useDevKey">Use dev key</button>
+      </div>
+    </div>
+    <div id="signerInfo" class="log"></div>
+  </section>
+
+  <section id="deposit">
+    <h2>2. Deposit</h2>
+    <label for="depositPool">Pool</label>
+    <select id="depositPool"></select>
+    <button id="newNote">Create a note</button>
+    <div id="noteBox" hidden>
+      <label>Your note. Whoever has it can withdraw this deposit. Save it before you deposit.</label>
+      <textarea id="noteText" class="note" readonly></textarea>
+      <label><input type="checkbox" id="saved" style="width:auto"> I saved the note</label>
+      <button id="sendDeposit" disabled>Deposit</button>
+    </div>
+    <div id="depositLog" class="log"></div>
+  </section>
+
+  <section id="withdraw">
+    <h2>3. Withdraw</h2>
+    <label for="wNote">Note</label>
+    <textarea id="wNote" class="note" spellcheck="false"></textarea>
+    <label for="wRecipient">Recipient address (a fresh one is best)</label>
+    <input id="wRecipient" spellcheck="false">
+    <label for="wVia">Sent by</label>
+    <select id="wVia"><option value="relayer">The relayer (pays the gas; your wallet does not appear)</option><option value="wallet">My wallet</option></select>
+    <div class="row">
+      <button id="checkNote">Check note</button>
+      <button id="sendWithdraw">Prove and withdraw</button>
+    </div>
+    <div id="withdrawLog" class="log"></div>
+  </section>
+
+  <section id="disclose">
+    <h2>4. Disclosure</h2>
+    <label for="dNote">Note</label>
+    <textarea id="dNote" class="note" spellcheck="false"></textarea>
+    <label for="dCode">Auditor's code (nine numbers below 2130706433, from the auditor)</label>
+    <input id="dCode" spellcheck="false">
+    <label for="dKind">What to prove</label>
+    <select id="dKind"><option value="disclose">This deposit is mine</option><option value="receipt">This deposit and its withdrawal are one note</option></select>
+    <div class="row"><button id="newCode">New auditor code</button><button id="makeDisclosure">Make disclosure</button></div>
+    <label for="dJson">Disclosure (for the auditor)</label>
+    <textarea id="dJson" spellcheck="false"></textarea>
+    <button id="checkDisclosure">Check as auditor</button>
+    <div id="discloseLog" class="log"></div>
+  </section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
