@@ -1,0 +1,7 @@
+{
+  "name": "latheon-pay-router-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tests for LatheonPayRouter with real withdraw_v6 proofs (development keys) on a local EVM. Uses the packages of test/native-v8.",
+  "scripts": { "test": "node run.js" }
+}

@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Deploy LatheonPayRouter (testnet)</title>
+<style>body{font:18px/1.5 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;background:#14121C;color:#F2EFE9}button{font:inherit;padding:12px 24px;background:#7F77DD;color:#14121C;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.5}pre{white-space:pre-wrap;word-break:break-all;background:#252133;padding:16px;border-radius:8px}</style>
+<h1>LatheonPayRouter</h1><p>Latheon test chain only. Not audited. The wallet signs; no key is typed here.</p>
+<button id="go">Deploy with the wallet</button><pre id="log"></pre>
+<script type="module">
+import { ethers } from '../../demo/vendor/ethers-6.17.0.mjs';
+const CHAIN = 60531373273n, $ = (i) => document.getElementById(i), log = (t) => { $('log').textContent += t + '\n'; };
+$('go').onclick = async () => {
+  $('go').disabled = true; let sent = false;
+  try {
+    if (!window.ethereum) throw new Error('No wallet found. Open this page in the browser with MetaMask.');
+    const [art, reg] = await Promise.all([fetch('LatheonPayRouter.json'), fetch('../../demo/deployments.json')].map(async (p) => (await p).json()));
+    const dist = reg.routers.find((r) => r.id === 'latheon-testnet:LTH:v8').address;
+    const want = ['100', '50', '10', '1'].map((n) => reg.pools.find((p) => p.id === `latheon-testnet:LTH-${n}:v8`).address);
+    await window.ethereum.request({ method: 'eth_requestAccounts' });
+    const net = (await new ethers.BrowserProvider(window.ethereum).getNetwork()).chainId;
+    if (net !== CHAIN) throw new Error('Wrong network: ' + net + '. Choose the Latheon test chain in the wallet and press the button again.');
+    const signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
+    log('Wallet: ' + signer.address); log('V8 distribution router: ' + dist);
+    const c = await new ethers.ContractFactory(art.abi, art.bytecode, signer).deploy(dist);
+    sent = true; log('Transaction: ' + c.deploymentTransaction().hash + '\nWaiting...');
+    await c.waitForDeployment(); const rc = await c.deploymentTransaction().wait();
+    const got = await Promise.all([0, 1, 2, 3].map((i) => c.pools(i)));
+    const ok = got.every((a, i) => a.toLowerCase() === want[i].toLowerCase()) && (await c.distribution()).toLowerCase() === dist.toLowerCase();
+    log('\nADDRESS: ' + c.target + '\nBlock: ' + rc.blockNumber + '\nGas: ' + rc.gasUsed + '\nPools and router check: ' + (ok ? 'OK' : 'MISMATCH, do not use'));
+  } catch (e) { log('ERROR: ' + (e.shortMessage || e.message)); if (!sent) $('go').disabled = false; }
+};
+</script></html>
