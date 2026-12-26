@@ -12,7 +12,7 @@ What stays visible: the price, the time, the size of the notes used and the chan
 ```
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract, 29 checks
-NODE_PATH=node_modules node test/e2e.js        # whole payment, 12 checks (PowerShell: $env:NODE_PATH="node_modules")
+NODE_PATH=node_modules node test/e2e.js        # whole payment, 14 checks (PowerShell: $env:NODE_PATH="node_modules")
 npm run build                                  # makes public/ and netlify/functions/
 ```
 

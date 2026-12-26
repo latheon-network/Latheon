@@ -1,7 +1,7 @@
 'use strict';
 const { Contract } = require('ethers');
 const snarkjs = require('snarkjs');
-const { parseMasterKey, isMasterKey } = require('../../sdk/src/notes');
+const { parseMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { CIRCUITS } = require('../../sdk/src/constants');
 const O = require('./order'), W = require('./wallet'), { $, show, short, store, setup } = require('./page');
 
@@ -27,7 +27,9 @@ async function refresh(minBlock) {
 }
 function save() {
   const list = $('key').value.split(/\s+/).filter(Boolean); $('key-err').textContent = '';
-  if (!list.length || !list.every((k) => isMasterKey(k) && parseMasterKey(k).chainId === env.router.net.chainId)) { $('key-err').textContent = 'This is not a Latheon key. It starts with latheon-master:'; return; }
+  const known = (k) => (isMasterKey(k) ? parseMasterKey(k).chainId === env.router.net.chainId : isNote(k) && env.router.pools.some((p) => p.address === decodeNote(k).address));
+  if (!list.length || !list.every(known)) { $('key-err').textContent = 'This is not a key of the current pools. A master key starts with latheon-master: and a note with latheon-v5:'; return; }
+  if (![...keys(), ...list].some(isMasterKey)) { $('key-err').textContent = 'Add a master key too (latheon-master:…). Your change is kept under it.'; return; }
   if (!store.set('keys', [...new Set([...keys(), ...list])])) { $('key-err').textContent = 'This browser does not allow the page to keep the key.'; return; }
   $('key').value = ''; state = null; if (order) openOrder(); else home();
 }
@@ -48,7 +50,7 @@ async function pay() {
   if (busy) return; busy = true; const o = order, t0 = performance.now(); let sent = null;
   $('g-title').textContent = 'Making the proof'; $('g-bar').removeAttribute('value'); show('paying');
   try {
-    const key = keys()[0], reserved = store.get('change', {}), art = await loadArtifacts();
+    const key = keys().find(isMasterKey), reserved = store.get('change', {}), art = await loadArtifacts();
     const make = async () => {
       const index = Math.max(state.nextChange[key], reserved[key] || 0);   // never use the same change notes for two payments
       const p = await W.buildPayment({ provider: env.provider, router: env.router, payRouter: env.payRouter, order: o, state, key, changeIndex: index, snarkjs, artifacts: art, onProof: (i, n) => { $('g-bar').max = n + 1; $('g-bar').value = i; } });

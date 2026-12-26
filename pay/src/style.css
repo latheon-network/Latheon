@@ -1,3 +1,4 @@
+html{color-scheme:dark}
 :root{--bg:#14121C;--card:#211D2E;--line:#373150;--text:#F2EFE9;--soft:#BDB8CC;--violet:#7F77DD;--teal:#5DCAA5;--gold:#F6C55A;--red:#F08A8A}
 *{box-sizing:border-box}
 html{background:var(--bg);color:var(--text);font:18px/1.45 'IBM Plex Sans',system-ui,-apple-system,Arial,sans-serif;-webkit-text-size-adjust:100%}

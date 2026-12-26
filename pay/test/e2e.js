@@ -5,10 +5,10 @@
  * Internal test, not an audit.
  */
 const fs = require('fs'), path = require('path'), snarkjs = require('snarkjs');
-const { Wallet, parseEther } = require('ethers');
+const { Wallet, Contract, parseEther } = require('ethers');
 const { startChain, ROOT } = require('./chain');
 const { depositAny, findNotes } = require('../../sdk/src/router');
-const { formatMasterKey, parseMasterKey } = require('../../sdk/src/notes');
+const { formatMasterKey, parseMasterKey, generateNote } = require('../../sdk/src/notes');
 const O = require('../src/order'), W = require('../src/wallet'), { makeSender } = require('../src/sender');
 const B = path.join(ROOT, 'circuits', 'build', 'withdraw_v6', 'withdraw_v6');
 const artifacts = { wasm: new Uint8Array(fs.readFileSync(B + '.wasm')), zkey: new Uint8Array(fs.readFileSync(B + '_final.zkey')) };
@@ -48,5 +48,10 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   let msg = ''; try { await payOnce([key], 10); } catch (e) { msg = e.message; } rec('too little money: refused on the phone', msg.includes('Not enough'), msg);
   const bads = ['#m=0x12&p=5&s=0x00', O.orderToHash(a.order).replace('p=76', 'p=0'), O.orderToHash(a.order).replace('p=76', 'p=7.5'), O.orderToHash(a.order).slice(0, -2)];
   rec('broken QR links are refused', bads.every((l) => { try { O.orderFromLink(l); return false; } catch { return true; } }) && O.orderFromLink('https://x/') === null);
+  // a single note of a fixed pool next to a master key
+  const single = generateNote(router.pools[0]); await (await new Contract(router.pools[0].address, ['function deposit(uint256) payable'], c.signer).deposit(single.commitment, { value: parseEther('100') })).wait();
+  s = await W.scan(provider, router, [single.note, key]); rec('a single 100 note is found next to a master key', s.balance === 109 && s.nextChange[key] === 2, String(s.balance));
+  const order = O.newOrder(Wallet.createRandom().address, 60), p = await W.buildPayment({ provider, router, payRouter, order, state: s, key, changeIndex: 2, snarkjs, artifacts }), [cd, rs] = await sender.handle({ data: p.data }); if (cd === 200) await provider.waitForTransaction(rs.txHash);
+  s = await W.scan(provider, router, [single.note, key]); rec('paying 60 with it: the change 40 is under the master key', (await balance(order.merchant)) === parseEther('60') && s.balance === 49 && (await W.scan(provider, router, [key])).balance === 49, rs.error);
   console.log(`\n${all - bad} of ${all} checks passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -2,10 +2,10 @@
 // The buyer's side: find private notes, choose them for a price, make the change notes and the proofs.
 const { Contract, Interface, keccak256, AbiCoder, toBeHex } = require('ethers');
 const { findNotes, planDeposit } = require('../../sdk/src/router');
-const { deriveNotes, parseMasterKey, formatMasterKey } = require('../../sdk/src/notes');
+const { deriveNotes, parseMasterKey, formatMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { fetchDeposits, fetchSpent, buildTreeLevels, getMerklePath } = require('../../sdk/src/merkleTree');
 const { buildWithdrawInput, checkWithdrawBinding } = require('../../sdk/src/prove');
-const { computeZeroCascade, contextOf, FIELD } = Object.assign({ FIELD: require('../../sdk/src/constants').FIELD_SIZE }, require('../../sdk/src/poseidon'));
+const { computeZeroCascade, contextOf, commitmentFor, nullifierFor, FIELD } = Object.assign({ FIELD: require('../../sdk/src/constants').FIELD_SIZE }, require('../../sdk/src/poseidon'));
 const { POOL_ABI } = require('../../sdk/src/constants');
 const { PAY_ABI, instructionsHash } = require('./order');
 
@@ -16,7 +16,7 @@ const payInterface = new Interface(PAY_ABI);
 /** Master key number k for change, made from the wallet's own key, so the original key alone recovers all change. */
 const changeMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD;
 
-/** All notes of the wallet's keys, with their change. keys: master-key texts. */
+/** All notes of the wallet's keys, with their change. keys: texts of master keys and of single notes. */
 async function scan(provider, router, keys, opts = {}) {
   const so = opts.minBlock ? { minBlock: opts.minBlock } : {};
   // Deposits last: a change note must not be missing while its payment is already counted as spent.
@@ -29,6 +29,13 @@ async function scan(provider, router, keys, opts = {}) {
     for (const n of r.notes) { const id = n.poolIndex + ':' + n.nullifierHash; if (!seen.has(id)) { seen.add(id); notes.push(n); } }
   };
   for (const text of keys) {
+    if (isNote(text)) {   // one note of a fixed pool; it has no change of its own (change goes to the first master key)
+      const d = decodeNote(text), pi = router.pools.findIndex((p) => p.address === d.address);
+      if (d.chainId !== router.net.chainId || pi < 0) throw new Error('One of the notes is not from the current V8 pools');
+      const pool = router.pools[pi], commitment = commitmentFor(router.version, d.spendKey, d.viewKey), hit = deposits[pi].find((x) => x.commitment === commitment); if (!hit) continue;
+      const nullifierHash = nullifierFor(pool, d.spendKey, d.viewKey), id = pi + ':' + nullifierHash; if (seen.has(id)) continue; seen.add(id);
+      notes.push({ poolIndex: pi, pool, leafIndex: hit.leafIndex, spendKey: d.spendKey, viewKey: d.viewKey, commitment, nullifierHash, note: text, spent: spent[pi].has(nullifierHash) }); continue;
+    }
     const mk = parseMasterKey(text); if (mk.chainId !== router.net.chainId) throw new Error('This key belongs to another network');
     await add(text);
     let last = -1;
