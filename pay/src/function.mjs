@@ -1,8 +1,8 @@
 // The sender as a Netlify function: POST /api/pay sends a payment, GET /api/pay shows the sender's address and balance.
 // SENDER_KEY is a throwaway testnet key set in the site's environment variables; it is never in the repository.
-import senderModule from '../../src/sender.js';
-import config_ from '../../config.json' with { type: 'json' };
-import deployments from '../../../sdk/deployments.json' with { type: 'json' };
+import senderModule from './sender.js';
+import config_ from '../config.json' with { type: 'json' };
+import deployments from '../../sdk/deployments.json' with { type: 'json' };
 let sender;
 export default async (req) => {
   const json = ([status, body]) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
