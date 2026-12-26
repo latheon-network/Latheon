@@ -5,7 +5,8 @@ html{background:var(--bg);color:var(--text);font:18px/1.45 'IBM Plex Sans',syste
 body{margin:0 auto;max-width:520px;min-height:100vh;padding:20px 20px 32px;display:flex;flex-direction:column}
 body.shop{max-width:760px}
 header{display:flex;align-items:center;gap:10px;margin-bottom:20px}
-header svg{width:52px;height:28px}header b{font:600 22px Cinzel,Georgia,serif;letter-spacing:.08em}header span{margin-left:auto;font-size:14px;color:var(--soft)}
+header svg{width:58px;height:39px;flex:none}header b{font:600 23px Cinzel,Georgia,serif;letter-spacing:.035em;color:#fff}header span{font-size:14px;color:var(--soft)}
+.langs{margin-left:auto;display:flex;gap:2px}.langs button{width:auto;min-height:40px;min-width:38px;padding:4px 6px;font-size:14px;font-weight:600;background:transparent;color:var(--soft);border-radius:8px}.langs button[aria-pressed=true]{background:var(--card);color:var(--text)}
 main{flex:1;display:flex;flex-direction:column;gap:16px}
 section{display:none;flex-direction:column;gap:16px}section.on{display:flex}
 h1{font:600 30px/1.2 Cinzel,Georgia,serif;margin:0}
@@ -32,3 +33,8 @@ footer{margin-top:28px;font-size:14px;color:var(--soft);text-align:center}
 .plan:not([hidden]){display:contents}[hidden]{display:none!important}
 .list{display:flex;flex-direction:column;gap:14px}.btn{display:block}video{aspect-ratio:1}
 @media (min-width:700px){video{aspect-ratio:16/9;object-fit:contain}}
+html:lang(ru) h1,html:lang(zh) h1{font-family:'IBM Plex Sans','PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif}
+.cam{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--soft)}.cam span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cam button{width:auto;min-height:44px;padding:8px 14px;font-size:15px}
+video.mirror{transform:scaleX(-1)}
+header b,header span,.langs button{white-space:nowrap}
+@media (max-width:480px){header{gap:8px}header span{display:none}}
