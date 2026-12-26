@@ -1,20 +1,26 @@
 'use strict';
 // Shared by the pages: the camera, and the "prove this payment" steps (read the checker's code, make the proof, show it).
-const qrcode = require('qrcode-generator');
+const qrcode = require('qrcode-generator'), jsQR = require('jsqr');
 const { codeFrom } = require('./proof'), { $, show } = require('./page');
 
 let stream = null;
-const canScan = () => 'BarcodeDetector' in window && !!navigator.mediaDevices;
+const canScan = () => !!navigator.mediaDevices;
+/** Reads a QR code from the video: the browser's own reader where there is one, else jsQR (Chrome on Windows has none). */
+async function reader() {
+  if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats().catch(() => [])).includes('qr_code')) { const d = new BarcodeDetector({ formats: ['qr_code'] }); return async (v) => { const [c] = await d.detect(v); return c ? c.rawValue : null; }; }
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+  return async (v) => { const w = v.videoWidth, h = v.videoHeight; if (!w) return null; const k = Math.min(1, 1280 / w); cv.width = Math.round(w * k); cv.height = Math.round(h * k); g.drawImage(v, 0, 0, cv.width, cv.height); const r = jsQR(g.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, { inversionAttempts: 'dontInvert' }); return r ? r.data : null; };
+}
 function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; }
 /** Opens the camera in `video` until onText returns true. */
 async function camera(video, onText, onError) {
   stopCamera();
   try {
-    const det = new BarcodeDetector({ formats: ['qr_code'] }), mine = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    const read = await reader(), mine = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
     stream = mine; video.srcObject = mine; await video.play();
     while (stream === mine) {
-      const [c] = await det.detect(video).catch(() => []);
-      if (c && stream === mine && onText(c.rawValue)) return stopCamera();
+      const text = await read(video).catch(() => null);
+      if (text && stream === mine && onText(text)) return stopCamera();
       await new Promise((r) => setTimeout(r, 150));
     }
   } catch { stopCamera(); onError('The camera did not open. Paste the text instead.'); }
@@ -30,7 +36,7 @@ function startProof({ what, make, back, knownCode }) {
     stopCamera(); $('v-err').textContent = ''; $('v-make').disabled = true; $('v-make').textContent = 'Making the proof…';
     try {
       const proof = await make(code, (i, n) => { $('v-make').textContent = `Making the proof… ${i} of ${n}`; }), link = page('check.html') + '#proof=' + proof;
-      const fits = link.length <= 1100; $('x-qr').hidden = !fits; $('x-long').hidden = fits; if (fits) drawQr($('x-qr'), link, 'L');
+      const fits = link.length <= 700; $('x-qr').hidden = !fits; $('x-long').hidden = fits; if (fits) drawQr($('x-qr'), link, 'L');
       $('x-what').textContent = what; $('x-share').hidden = !navigator.share; $('x-share').onclick = () => navigator.share({ title: 'Proof of one payment', url: link }).catch(() => {});
       $('x-copy').textContent = 'Copy the link'; $('x-copy').onclick = () => navigator.clipboard.writeText(link).then(() => { $('x-copy').textContent = 'Copied'; }, () => { $('x-copy').textContent = 'Could not copy'; });
       show('proof');
