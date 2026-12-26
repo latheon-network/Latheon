@@ -38,3 +38,4 @@ html:lang(ru) h1,html:lang(zh) h1{font-family:'IBM Plex Sans','PingFang SC','Mic
 video.mirror{transform:scaleX(-1)}
 header b,header span,.langs button{white-space:nowrap}
 @media (max-width:480px){header{gap:8px}header span{display:none}}
+input.price::placeholder{font-size:28px;font-weight:400;color:var(--soft);opacity:1;transform:translateY(-10px)}input.price:focus::placeholder{color:transparent}

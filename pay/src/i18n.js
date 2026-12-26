@@ -98,6 +98,7 @@ const D = {
   // shop
   'Shop': ['Магазин', '商家'],
   'New payment': ['Новая оплата', '新收款'],
+  'Enter the amount': ['Введите сумму', '输入金额'],
   'Price in LTH': ['Цена в LTH', '价格（LTH）'],
   'The price must be a whole number from 1 to 1000': ['Цена должна быть целым числом от 1 до 1000', '价格必须是 1 到 1000 的整数'],
   'Show QR code': ['Показать QR-код', '显示二维码'],
@@ -170,7 +171,7 @@ function apply() {
 function initLanguage() {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) { const key = n.data.trim(); if (!D[key] || n.parentElement.closest('.langs,script')) continue; const node = n, [a, b] = n.data.split(key); fixed.push([(s) => { node.data = a + s + b; }, key]); }
-  document.querySelectorAll('[aria-label]').forEach((el) => { const key = el.getAttribute('aria-label'); if (D[key]) fixed.push([(s) => el.setAttribute('aria-label', s), key]); });
+  for (const a of ['aria-label', 'placeholder']) document.querySelectorAll(`[${a}]`).forEach((el) => { const key = el.getAttribute(a); if (D[key]) fixed.push([(s) => el.setAttribute(a, s), key]); });
   document.querySelectorAll('.langs button').forEach((b) => { b.onclick = () => { lang = b.dataset.lang; store.set('lang', lang); apply(); }; });
   const saved = store.get('lang'); if (LANGS.includes(saved)) lang = saved; apply();
 }
