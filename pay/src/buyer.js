@@ -3,7 +3,7 @@ const { Contract } = require('ethers');
 const snarkjs = require('snarkjs');
 const { parseMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { CIRCUITS } = require('../../sdk/src/constants');
-const { proveBuyer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList } = require('./prove-ui');
+const { proveBuyer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList, drawQr, page } = require('./prove-ui');
 const { say, initLanguage } = require('./i18n');
 const O = require('./order'), W = require('./wallet'), { $, show, short, store, setup } = require('./page');
 
@@ -27,6 +27,19 @@ async function refresh(minBlock) {
     const s = await scan(minBlock); $('b-total').textContent = s.balance; say($('b-note'), '');
     say($('b-notes'), SIZES.map((v) => [v, s.unspent.filter((n) => n.pool.amount === v).length]).filter((x) => x[1]).map(([v, n]) => `${n} × ${v}`).join(' · ') || 'No notes');
   } catch (e) { say($('b-note'), 'Could not read the network: {0}', e.shortMessage || e.message); }
+}
+// ---- a wallet for a guest: a QR code that carries one key with test coins. It is made and read in the browser; the part after '#' is not sent to the server.
+const okKey = (k) => { try { return isMasterKey(k) && parseMasterKey(k).chainId === env.router.net.chainId; } catch { return false; } };
+const keyFrom = (text) => { const m = /#key=([^&\s]+)$/.exec(text); return m ? decodeURIComponent(m[1]) : null; };
+function giftQr() {
+  const k = $('t-key').value.trim(); say($('t-err'), ''); $('t-out').hidden = true;
+  if (!okKey(k)) return say($('t-err'), 'Paste one master key. It starts with latheon-master:');
+  if (keys().includes(k)) return say($('t-err'), 'This key is in your own wallet. Use a separate key with a small amount.');
+  drawQr($('t-qr'), page('index.html').replace(/index\.html$/, '') + '#key=' + k); $('t-out').hidden = false; $('t-key').value = '';
+}
+function openGift(k) {
+  $('u-open').onclick = () => { if (!store.set('keys', [...new Set([...keys(), k])])) return say($('u-err'), 'This browser does not allow the page to keep the key.'); state = null; home(); };
+  say($('u-err'), ''); show('gift');
 }
 function save() {
   const list = $('key').value.split(/\s+/).filter(Boolean); say($('key-err'), '');
@@ -85,11 +98,11 @@ function payments() {
     onProve: () => { loadLink().catch(() => {}); startProof({ what: ['You paid {0} LTH, {1}', x.price, new Date(x.time)], knownCode: code, back: payments, make: async (c, onProof) => proveBuyer({ receipt: x, code: c, router: env.router, snarkjs, artifacts: await loadLink(), onProof: (i, n) => onProof(i - 1, n) }) }); code = null; } })), 'No payments in this browser yet.');
   $('r-hint').hidden = !code; show('receipt-list');
 }
-function route() { if (busy) return; stopCamera(); const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return payments(); } try { order = O.orderFromLink(location.hash); } catch (e) { say($('fatal'), e.message); return show('error'); } if (order) openOrder(); else home(); }
+function route() { if (busy) return; stopCamera(); const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return payments(); } const k = keyFrom(location.hash); if (k) { history.replaceState(null, '', location.pathname); if (okKey(k)) return openGift(k); say($('fatal'), 'This QR code has a wrong key'); return show('error'); } try { order = O.orderFromLink(location.hash); } catch (e) { say($('fatal'), e.message); return show('error'); } if (order) openOrder(); else home(); }
 
 initLanguage();
 setup().then((e) => {
-  env = e; $('save').onclick = save; $('pay').onclick = pay; $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = () => { stopCamera(); home(); };
+  env = e; $('save').onclick = save; $('guest').onclick = () => { $('t-key').value = ''; say($('t-err'), ''); $('t-out').hidden = true; show('give'); }; $('t-make').onclick = giftQr; $('pay').onclick = pay; $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = () => { stopCamera(); home(); };
   document.querySelectorAll('.home').forEach((b) => { b.onclick = home; }); $('retry').onclick = () => (order ? openOrder() : home()); $('add').onclick = () => show('setup'); $('refresh').onclick = () => refresh();
   $('receipts').onclick = payments;
   window.addEventListener('hashchange', route); route();
