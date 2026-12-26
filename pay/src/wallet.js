@@ -1,0 +1,86 @@
+'use strict';
+// The buyer's side: find private notes, choose them for a price, make the change notes and the proofs.
+const { Contract, Interface, keccak256, AbiCoder, toBeHex } = require('ethers');
+const { findNotes, planDeposit } = require('../../sdk/src/router');
+const { deriveNotes, parseMasterKey, formatMasterKey } = require('../../sdk/src/notes');
+const { fetchDeposits, fetchSpent, buildTreeLevels, getMerklePath } = require('../../sdk/src/merkleTree');
+const { buildWithdrawInput, checkWithdrawBinding } = require('../../sdk/src/prove');
+const { computeZeroCascade, contextOf, FIELD } = Object.assign({ FIELD: require('../../sdk/src/constants').FIELD_SIZE }, require('../../sdk/src/poseidon'));
+const { POOL_ABI } = require('../../sdk/src/constants');
+const { PAY_ABI, instructionsHash } = require('./order');
+
+const abi = AbiCoder.defaultAbiCoder(), LTH = 10n ** 18n;
+const MAX_IN = 16, CHANGE_GAP = 20;
+const payInterface = new Interface(PAY_ABI);
+
+/** Master key number k for change, made from the wallet's own key, so the original key alone recovers all change. */
+const changeMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD;
+
+/** All notes of the wallet's keys, with their change. keys: master-key texts. */
+async function scan(provider, router, keys, opts = {}) {
+  const so = opts.minBlock ? { minBlock: opts.minBlock } : {};
+  // Deposits last: a change note must not be missing while its payment is already counted as spent.
+  const spent = await Promise.all(router.pools.map((p) => fetchSpent(provider, p, so)));
+  const deposits = await Promise.all(router.pools.map((p) => fetchDeposits(provider, p, so)));
+  const known = new Set(deposits.flatMap((l) => l.map((d) => d.commitment)));
+  const notes = [], nextChange = {}, seen = new Set();
+  const add = async (text) => {
+    const r = await findNotes(provider, router, text, { deposits, spent, anyRouter: true });
+    for (const n of r.notes) { const id = n.poolIndex + ':' + n.nullifierHash; if (!seen.has(id)) { seen.add(id); notes.push(n); } }
+  };
+  for (const text of keys) {
+    const mk = parseMasterKey(text); if (mk.chainId !== router.net.chainId) throw new Error('This key belongs to another network');
+    await add(text);
+    let last = -1;
+    for (let k = 0; k <= last + CHANGE_GAP; k++) {
+      const m = changeMaster(mk.master, k);
+      if (!known.has(deriveNotes(m, mk.chainId, 1, router.version)[0].commitment)) continue;
+      last = k; await add(formatMasterKey(mk.chainId, router.address, m));
+    }
+    nextChange[text] = last + 1;
+  }
+  const unspent = notes.filter((n) => !n.spent);
+  return { notes, unspent, deposits, nextChange, balance: unspent.reduce((s, n) => s + n.pool.amount, 0) };
+}
+
+/** The fewest notes that reach the price; among those, the smallest sum. Null when the wallet has too little. */
+function chooseNotes(unspent, price) {
+  const byValue = [100, 50, 10, 1].map((v) => unspent.filter((n) => n.pool.amount === v));
+  let best = null;
+  const try_ = (c, sum, count) => { if (sum >= price && (!best || count < best.count || (count === best.count && sum < best.sum))) best = { c, sum, count }; };
+  const [h, f, t, o] = byValue.map((l) => Math.min(l.length, MAX_IN));
+  for (let a = 0; a <= h; a++) for (let b = 0; a + b <= MAX_IN && b <= f; b++) for (let c = 0; a + b + c <= MAX_IN && c <= t; c++) {
+    const s = a * 100 + b * 50 + c * 10, d = Math.max(0, price - s);
+    if (d <= o && a + b + c + d <= MAX_IN) try_([a, b, c, d], s + d, a + b + c + d);
+  }
+  if (!best) return null;
+  return { notes: best.c.flatMap((n, i) => byValue[i].slice(0, n)), sum: best.sum, change: best.sum - price };
+}
+
+/** Everything pay() needs, with proofs. artifacts: { wasm, zkey } bytes of withdraw_v6. */
+async function buildPayment({ provider, router, payRouter, order, state, key, changeIndex, snarkjs, artifacts, onProof }) {
+  const price = Number(order.price / LTH), pick = chooseNotes(state.unspent, price);
+  if (!pick) throw new Error('Not enough private money for this price');
+  const total = BigInt(pick.sum) * LTH, zeros = computeZeroCascade(router.levels);
+  let commitments = [];
+  if (pick.change) {
+    const master = changeMaster(parseMasterKey(key).master, changeIndex), plan = planDeposit(router, BigInt(pick.change) * LTH);
+    commitments = deriveNotes(master, router.net.chainId, plan.total, router.version).map((n) => n.commitment);
+  }
+  const paymentRef = instructionsHash(order, total, commitments), trees = {}, items = [];
+  for (const n of pick.notes) {
+    const pi = n.poolIndex;
+    if (!trees[pi]) { const leaves = []; for (const d of state.deposits[pi]) leaves[d.leafIndex] = d.commitment; trees[pi] = buildTreeLevels(leaves, zeros); }
+    const { pathElements, pathIndices, root } = getMerklePath(trees[pi], n.leafIndex, zeros);
+    if (!(await new Contract(n.pool.address, POOL_ABI.v8, provider).isKnownRoot(root))) throw new Error('The list of deposits is out of date. Please try again.');
+    const input = buildWithdrawInput({ version: 'v8', spendKey: n.spendKey, viewKey: n.viewKey, pathElements, pathIndices, root, nullifierHash: n.nullifierHash, recipient: payRouter, ctx: contextOf(n.pool), destChainId: router.net.chainId, paymentRef });
+    const { proof, publicSignals } = await snarkjs.groth16.fullProve(input, artifacts.wasm, artifacts.zkey);
+    const [pA, pB, pC, pub] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
+    checkWithdrawBinding(pub, input, 'withdraw_v6');
+    items.push([pi, [pA, pB, pC], pub[0], pub[1]]);
+    if (onProof) onProof(items.length, pick.notes.length);
+  }
+  const data = payInterface.encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments]);
+  return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments };
+}
+module.exports = { scan, chooseNotes, buildPayment, changeMaster, payInterface };

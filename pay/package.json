@@ -1,0 +1,18 @@
+{
+  "name": "latheon-pay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private QR payment on Latheon's V8 pools: a shop page, a buyer wallet page and a small sender. Built at ETHChiangmai, 26-27 December 2026. Testnet only, not audited.",
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server-local.js",
+    "test": "node test/e2e.js"
+  },
+  "dependencies": { "ethers": "6.17.0" },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "poseidon-lite": "0.3.0",
+    "qrcode-generator": "2.0.4",
+    "snarkjs": "0.7.6"
+  }
+}

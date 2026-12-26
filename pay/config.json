@@ -1,0 +1,6 @@
+{
+  "networkId": "latheon-testnet",
+  "routerId": "latheon-testnet:LTH:v8",
+  "payRouter": "0xAdc11F8363F222F900F88a833AD0FB6035687EB8",
+  "payRouterBlock": 27527
+}
