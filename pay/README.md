@@ -4,6 +4,7 @@ Private QR payment on Latheon's V8 pools. Testnet only: LTH has no value, the ke
 
 - **Shop** (`shop.html`): enter a price, show a QR code. Every order has its own receiving address.
 - **Buyer** (`index.html`): scan the code, see the fixed price, pay from private notes. The phone makes the zero-knowledge proofs.
+- **Check** (`check.html`): an accountant shows a one-time code; the buyer (zero-knowledge proof, `disclose_link`) or the shop (signature of the order's own address) proves that one payment. The price, shop and time are read from the chain.
 - **Contract** (`../contracts/LatheonPayRouter.sol`): pays the shop exactly the price and returns the change as new private notes, in one transaction.
 - **Sender** (`src/sender.js`, a Netlify function, built from `src/function.mjs`): puts the payment on chain, so the buyer needs no coins and no visible address. It cannot change the shop, the price or the change.
 
@@ -12,7 +13,7 @@ What stays visible: the price, the time, the size of the notes used and the chan
 ```
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract, 29 checks
-NODE_PATH=node_modules node test/e2e.js        # whole payment, 14 checks (PowerShell: $env:NODE_PATH="node_modules")
+NODE_PATH=node_modules node test/e2e.js        # whole payment, 21 checks (PowerShell: $env:NODE_PATH="node_modules")
 npm run build                                  # makes public/ and netlify/functions/
 ```
 

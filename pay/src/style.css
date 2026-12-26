@@ -30,3 +30,4 @@ video{width:100%;border-radius:16px;background:#000;aspect-ratio:1;object-fit:co
 footer{margin-top:28px;font-size:14px;color:var(--soft);text-align:center}
 @media (prefers-reduced-motion:reduce){.dot{animation:none}}
 .plan:not([hidden]){display:contents}[hidden]{display:none!important}
+.list{display:flex;flex-direction:column;gap:14px}.btn{display:block}video{aspect-ratio:1}

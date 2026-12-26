@@ -3,9 +3,10 @@ const { Contract } = require('ethers');
 const snarkjs = require('snarkjs');
 const { parseMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { CIRCUITS } = require('../../sdk/src/constants');
+const { proveBuyer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList } = require('./prove-ui');
 const O = require('./order'), W = require('./wallet'), { $, show, short, store, setup } = require('./page');
 
-let env, order = null, state = null, scanning = null, artifacts = null, busy = false, stream = null;
+let env, order = null, state = null, scanning = null, artifacts = null, linkFiles = null, busy = false, code = null;
 const keys = () => store.get('keys', []);
 const SIZES = [100, 50, 10, 1];
 
@@ -15,6 +16,7 @@ async function file(name, sha) {
   const b = await r.arrayBuffer(); if (hex(await crypto.subtle.digest('SHA-256', b)) !== sha) throw new Error(name + ' is damaged'); return new Uint8Array(b);
 }
 const loadArtifacts = () => (artifacts = artifacts || Promise.all([file('withdraw_v6.wasm', CIRCUITS.withdraw_v6.wasmSha256), file('withdraw_v6_final.zkey', CIRCUITS.withdraw_v6.zkeySha256)]).then(([wasm, zkey]) => ({ wasm, zkey })).catch((e) => { artifacts = null; throw e; }));
+const loadLink = () => (linkFiles = linkFiles || Promise.all([file('disclose_link.wasm', CIRCUITS.disclose_link.wasmSha256), file('disclose_link_final.zkey', CIRCUITS.disclose_link.zkeySha256)]).then(([wasm, zkey]) => ({ wasm, zkey })).catch((e) => { linkFiles = null; throw e; }));
 const scan = (minBlock) => (scanning = W.scan(env.provider, env.router, keys(), { minBlock }).then((s) => { state = s; return s; }));
 
 function home() { busy = false; order = null; history.replaceState(null, '', location.pathname); if (!keys().length) return show('setup'); show('wallet'); refresh(); }
@@ -72,25 +74,21 @@ async function pay() {
     $('f-why').textContent = e.shortMessage || e.message; $('f-tx').hidden = !sent; if (sent) $('f-tx').href = env.explorer + '/tx/' + sent; show('failed');
   } finally { busy = false; }
 }
-// ---- camera: opens the shop's QR code inside this page
-function stopCamera() { if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; }
-async function camera() {
+function scanOrder() {
   show('scan'); $('s-err').textContent = '';
-  try {
-    const det = new BarcodeDetector({ formats: ['qr_code'] }); stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    $('video').srcObject = stream; await $('video').play();
-    while (stream) {
-      const [code] = await det.detect($('video')).catch(() => []);
-      if (code) { try { const o = O.orderFromLink(code.rawValue); if (o) { stopCamera(); order = o; return openOrder(); } $('s-err').textContent = 'This is not a Latheon order.'; } catch (e) { $('s-err').textContent = e.message; } }
-      await new Promise((r) => setTimeout(r, 150));
-    }
-  } catch (e) { stopCamera(); $('s-err').textContent = 'The camera did not open. Use the camera app of the phone instead.'; }
+  camera($('video'), (t) => { try { const o = O.orderFromLink(t); if (o) { order = o; openOrder(); return true; } $('s-err').textContent = 'This is not a Latheon order.'; } catch (e) { $('s-err').textContent = e.message; } return false; }, (m) => { $('s-err').textContent = m; });
 }
-function route() { if (busy) return; try { order = O.orderFromLink(location.hash); } catch (e) { $('fatal').textContent = e.message; return show('error'); } if (order) openOrder(); else home(); }
+// ---- payments of this browser, and proving one of them
+function payments() {
+  drawList($('r-items'), store.get('receipts', []).map((x) => ({ title: x.price + ' LTH', detail: new Date(x.time).toLocaleString(), href: env.explorer + '/tx/' + x.tx,
+    onProve: () => { loadLink().catch(() => {}); startProof({ what: `You paid ${x.price} LTH, ${new Date(x.time).toLocaleString()}`, knownCode: code, back: payments, make: async (c, onProof) => proveBuyer({ receipt: x, code: c, router: env.router, snarkjs, artifacts: await loadLink(), onProof: (i, n) => onProof(i - 1, n) }) }); code = null; } })), 'No payments in this browser yet.');
+  $('r-hint').hidden = !code; show('receipt-list');
+}
+function route() { if (busy) return; stopCamera(); const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return payments(); } try { order = O.orderFromLink(location.hash); } catch (e) { $('fatal').textContent = e.message; return show('error'); } if (order) openOrder(); else home(); }
 
 setup().then((e) => {
-  env = e; $('save').onclick = save; $('pay').onclick = pay; $('scan-btn').hidden = !('BarcodeDetector' in window); $('scan-btn').onclick = camera; $('s-back').onclick = () => { stopCamera(); home(); };
+  env = e; $('save').onclick = save; $('pay').onclick = pay; $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = () => { stopCamera(); home(); };
   document.querySelectorAll('.home').forEach((b) => { b.onclick = home; }); $('retry').onclick = () => (order ? openOrder() : home()); $('add').onclick = () => show('setup'); $('refresh').onclick = () => refresh();
-  $('receipts').onclick = () => { const l = store.get('receipts', []); $('r-list').value = l.map((x) => `${new Date(x.time).toLocaleString()}\nPaid ${x.price} LTH to ${x.shop}\nTransaction ${x.tx}\nNotes, for a proof to an accountant (already spent):\n${x.notes.join('\n')}`).join('\n\n') || 'No payments yet'; show('receipt-list'); };
+  $('receipts').onclick = payments;
   window.addEventListener('hashchange', route); route();
 }).catch((e) => { $('fatal').textContent = e.message; show('error'); });
