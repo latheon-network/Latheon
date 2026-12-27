@@ -309,7 +309,7 @@ html[lang="en"] .head h2 { font-family: 'Cinzel', Georgia, serif; } /* Cinzel ha
 
 /* ===== v25: test chain strip, latest updates, page links ===== */
 .x-strip { position: relative; z-index: 2; background: linear-gradient(90deg, rgba(127,119,221,.22), rgba(93,202,165,.18)); border-bottom: 1px solid rgba(93,202,165,.35); }
-.x-strip .wrap { display: flex; align-items: center; justify-content: center; gap: 10px 18px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; font-size: 14px; text-align: center; }
+.x-strip .wrap { display: flex; align-items: center; justify-content: center; gap: 10px 10px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; font-size: 14px; text-align: center; }
 .x-strip b { font-weight: 600; }
 .x-strip .x-live { display: inline-flex; align-items: center; gap: 8px; font: 12px 'IBM Plex Mono', monospace; letter-spacing: 1.5px; color: var(--teal); }
 .x-strip .x-live i { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px rgba(93,202,165,.18); }
@@ -466,6 +466,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     <span class="x-live"><i></i><span data-xi18n="tc.live">LIVE</span></span>
     <span><b data-xi18n="tc.title">Latheon test chain is open.</b> <span class="x-long" data-xi18n="tc.sub">Withdrawals without a wallet, through the relayer.</span></span>
     <a href="/demo/" target="_blank" rel="noopener" data-xi18n="tc.demo">Try it in the demo</a><span class="x-sep">·</span>
+    <a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tc.pay">Pay by QR</a><span class="x-sep">·</span>
     <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tc.faucet">Faucet</a><span class="x-sep">·</span>
     <a href="/bridge/" data-xi18n="tc.bridge">Bridge</a><span class="x-sep">·</span>
     <a href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="tc.explorer">Explorer</a><span class="x-sep">·</span>
@@ -509,6 +510,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     <div class="ctas">
       <a class="btn btn-gold" href="#how" data-i18n="hero.ctaHow">See how it works</a>
       <a class="btn btn-ghost" href="/demo/" target="_blank" rel="noopener" data-i18n="hero.ctaDemo"><span class="dot"></span>Try the live demo</a>
+      <a class="btn btn-ghost" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-i18n="hero.ctaPay">Pay by QR</a>
     </div>
     <div class="fine" data-i18n="hero.fine"><b>●</b> Public prototype · testnets only · no independent audit yet</div>
   </header>
@@ -524,12 +526,12 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       <p data-xi18n="nw.p">Dated milestones, each confirmed by transactions. Full history on the roadmap.</p>
     </div>
     <ol class="x-news reveal">
-      <li class="x-new"><time datetime="2026-11-26">26 Nov 2026</time><b data-xi18n="nw.14t">The SDK runs V8 on the test chain; V8 tests in CI</b><p data-xi18n="nw.14d">The JavaScript SDK made V8 router deposits and withdrawals on the test chain, through the relayer and from a wallet, with a payment reference, a disclosure and a withdrawal receipt accepted by the on-chain verifiers. V8 circuit, contract and SDK tests now run in CI on every change. Not on npm; no audit.</p></li>
+      <li class="x-new"><time datetime="2026-12-26">26 Dec 2026</time><b data-xi18n="nw.15t">Private QR payments</b><p data-xi18n="nw.15d">Built at the ETHChiangmai hackathon. The shop shows a QR code with the price, the phone pays from the private pools, and the change comes back to the customer as new private notes. The shop gets the exact price and does not see the customer’s address; the amount is public. The customer can prove one payment to an accountant. Checked with real payments on the test chain; not reviewed.</p></li>
+      <li><time datetime="2026-11-26">26 Nov 2026</time><b data-xi18n="nw.14t">The SDK runs V8 on the test chain; V8 tests in CI</b><p data-xi18n="nw.14d">The JavaScript SDK made V8 router deposits and withdrawals on the test chain, through the relayer and from a wallet, with a payment reference, a disclosure and a withdrawal receipt accepted by the on-chain verifiers. V8 circuit, contract and SDK tests now run in CI on every change. Not on npm; no audit.</p></li>
       <li><time datetime="2026-11-25">25 Nov 2026</time><b data-xi18n="nw.13t">Internal review of V8; V7 deposits closed</b><p data-xi18n="nw.13d">An internal review of V8 (not an audit) found no critical or high issues in the circuits and contracts. It found three medium ones off-chain, all fixed: a recipient contract could make the relayer pay for a withdrawal that fails only on chain, again and again; the demo could lose a fresh note if the wallet replaced the deposit transaction; a copy of someone’s commitment in another pool could hide a note in the wallet view. New deposits now go to V8 only.</p></li>
       <li><time datetime="2026-11-24">24 Nov 2026</time><b data-xi18n="nw.12t">V8 pools on the test chain</b><p data-xi18n="nw.12d">A new contract generation: hashes with domain tags, a nullifier tied to its pool and chain, and the recipient, relayer, fee, a payment reference and the destination chain bound into every proof. The pools keep every root, and withdrawals cannot be paused. Deployed and checked with real proofs; development keys, not reviewed.</p></li>
       <li><time datetime="2026-11-14">14 Nov 2026</time><b data-xi18n="nw.11t">Arbitrum&rsquo;s own bridge works with the test chain</b><p data-xi18n="nw.11d">Added in the settings of bridge.arbitrum.io (config on the developers page), it moved 1 LTH from Arbitrum Sepolia to the test chain in seconds and 1 LTH back, claimed about four hours later. The faucet now gives 300 LTH per address a day.</p></li>
       <li><time datetime="2026-11-12">12 Nov 2026</time><b data-xi18n="nw.10t">A withdrawal without our RPC or relayer</b><p data-xi18n="nw.10d">A pool withdrawal was sent through the test chain inbox on Arbitrum Sepolia and executed on the test chain, so a refusal by our RPC or relayer cannot stop one. Forcing a transaction in with the sequencer stopped takes 96 hours and is not tested; leaving the chain still depends on our validator.</p></li>
-      <li><time datetime="2026-11-11">11 Nov 2026</time><b data-xi18n="nw.9t">Delayed withdrawals, and reads that name no note</b><p data-xi18n="nw.9d">The relayer can send a withdrawal at a random moment within up to 24 hours, so the time of your visit and the time of the withdrawal differ; it still sees when you asked. The demo and the SDK no longer ask the node about single notes. Both checked with live transactions.</p></li>
     </ol>
     <div class="x-more"><a class="btn btn-ghost" href="/roadmap/" data-xi18n="nw.all">Full roadmap →</a><a class="btn btn-ghost" href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="nw.exp">Open the explorer ↗</a></div>
   </div>
@@ -745,7 +747,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'hero.eyebrow': 'Private by default · Verifiable on demand',
       'hero.h1': 'Prove what\'s <span class="t">true</span>.<br>Reveal only what\'s <span class="v">needed</span>.',
       'hero.lede': 'A privacy protocol on its own test chain, built on zero-knowledge proofs.',
-      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': '<span class="dot"></span>Try the live demo',
+      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': '<span class="dot"></span>Try the live demo', 'hero.ctaPay': 'Pay by QR',
       'hero.fine': '<b>●</b> Public prototype · testnets only · no independent audit yet', 'hero.scroll': 'SCROLL ↓',
       'how.eyebrow': 'How it works', 'how.h2': 'Three steps. Try them.', 'how.p': 'A small simulation of one pool. Nothing touches a chain.',
       'how.note': 'simulation · illustrative hashes, not Poseidon · real V8 pools hold up to 1,048,576 deposits',
@@ -769,7 +771,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.disc.t': 'Selective disclosure', 'st.disc.d': 'Proves control of one specific deposit to one auditor, tied to that auditor\'s one-time code.',
       'st.swap.t': 'Recipient swap in V3/V4', 'st.swap.d': 'The recipient was not in the proof, so a pending withdrawal could be redirected. Reproduced locally with test tokens. Fixed in V5; old pools are marked legacy.',
       'st.audit.t': 'No independent audit', 'st.audit.d': 'No third party has reviewed the code.',
-      'st.keys.t': 'Dev keys in trusted setup', 'st.keys.d': 'Generated by one party. Needs a public ceremony before real value.',
+      'st.keys.t': 'Dev keys in trusted setup', 'st.keys.d': 'Generated by one party, for tests only. The next generation is planned on hash-based proofs (STARK), which need no trusted setup. If a Groth16 system is kept instead, a public ceremony comes before real value.',
       'st.anon.t': 'Small anonymity set', 'st.anon.d': 'Pools hold mostly our own test deposits.',
       'st.bridge.t': 'Bridge privacy', 'st.bridge.d': 'Moving funds between L1 and L2 is not private yet.',
       'st.meta.t': 'Public metadata', 'st.meta.d': 'Timing and gas of each transaction are visible.',
@@ -792,7 +794,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'hero.eyebrow': 'Приватность по умолчанию · Проверка по запросу',
       'hero.h1': 'Докажи то, что <span class="t">правда</span>.<br>Раскрой только то, что <span class="v">нужно</span>.',
       'hero.lede': 'Протокол приватности в собственной тестовой сети, на доказательствах с нулевым разглашением.',
-      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': '<span class="dot"></span>Попробовать живое демо',
+      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': '<span class="dot"></span>Попробовать живое демо', 'hero.ctaPay': 'Оплата по QR',
       'hero.fine': '<b>●</b> Публичный прототип · только тестовые сети · независимого аудита пока нет', 'hero.scroll': 'ЛИСТАЙТЕ ↓',
       'how.eyebrow': 'Как это работает', 'how.h2': 'Три шага. Попробуйте.', 'how.p': 'Небольшая симуляция одного пула. В блокчейн ничего не уходит.',
       'how.note': 'симуляция · условные хеши, не Poseidon · настоящий пул V8 вмещает до 1 048 576 депозитов',
@@ -816,7 +818,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.disc.t': 'Избирательное раскрытие', 'st.disc.d': 'Доказывает одному аудитору контроль над одним конкретным депозитом; доказательство привязано к одноразовому коду этого аудитора.',
       'st.swap.t': 'Подмена получателя в V3/V4', 'st.swap.d': 'Получатель не входил в доказательство, поэтому ожидающий вывод можно было перенаправить. Воспроизведено локально на тестовых токенах. Исправлено в V5; старые пулы помечены как устаревшие.',
       'st.audit.t': 'Нет независимого аудита', 'st.audit.d': 'Код не проверяла третья сторона.',
-      'st.keys.t': 'Dev-ключи trusted setup', 'st.keys.d': 'Сгенерированы одной стороной. Перед реальными деньгами нужна публичная церемония.',
+      'st.keys.t': 'Dev-ключи trusted setup', 'st.keys.d': 'Созданы одной стороной, только для тестов. Следующее поколение планируется на хеш-доказательствах (STARK), которым доверенная настройка не нужна. Если останется Groth16, до реальных средств нужна публичная церемония.',
       'st.anon.t': 'Маленькое анонимное множество', 'st.anon.d': 'В пулах в основном наши собственные тестовые депозиты.',
       'st.bridge.t': 'Приватность моста', 'st.bridge.d': 'Перевод средств между L1 и L2 пока не приватен.',
       'st.meta.t': 'Публичные метаданные', 'st.meta.d': 'Время и газ каждой транзакции видны всем.',
@@ -839,7 +841,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'hero.eyebrow': '默认隐私 · 按需验证',
       'hero.h1': '证明<span class="t">真实</span>之事。<br>只披露<span class="v">必要</span>之事。',
       'hero.lede': '运行在自有测试链上、基于零知识证明的隐私协议。',
-      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': '<span class="dot"></span>体验实时演示',
+      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': '<span class="dot"></span>体验实时演示', 'hero.ctaPay': '扫码支付',
       'hero.fine': '<b>●</b> 公开原型 · 仅限测试网 · 尚无独立审计', 'hero.scroll': '向下滚动 ↓',
       'how.eyebrow': '工作原理', 'how.h2': '三个步骤，亲自试试。', 'how.p': '一个资金池的小型模拟，不涉及任何链上操作。',
       'how.note': '模拟 · 示意哈希，非 Poseidon · 真实 V8 资金池最多可容纳 1,048,576 笔存款',
@@ -863,7 +865,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.disc.t': '选择性披露', 'st.disc.d': '向一位审计方证明对某一笔特定存款的控制权，并与该审计方的一次性代码绑定。',
       'st.swap.t': 'V3/V4 中接收地址可被替换', 'st.swap.d': '接收地址不在证明中，因此待处理的取款可能被转向。已在本地用测试代币复现。V5 中已修复；旧资金池标记为旧版。',
       'st.audit.t': '尚无独立审计', 'st.audit.d': '代码尚未经过第三方审查。',
-      'st.keys.t': '可信设置使用开发密钥', 'st.keys.d': '由单方生成。在涉及真实价值之前需要公开仪式。',
+      'st.keys.t': '可信设置使用开发密钥', 'st.keys.d': '由单方生成，仅用于测试。下一代计划采用基于哈希的证明（STARK），无需可信设置。如果仍保留 Groth16，则在涉及真实价值之前必须进行公开仪式。',
       'st.anon.t': '匿名集很小', 'st.anon.d': '资金池中主要是我们自己的测试存款。',
       'st.bridge.t': '跨链桥隐私', 'st.bridge.d': '在 L1 和 L2 之间转移资金目前还不具备隐私。',
       'st.meta.t': '元数据公开', 'st.meta.d': '每笔交易的时间和 Gas 对所有人可见。',
@@ -1185,8 +1187,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'vf.old': '(deprecated)', 'vf.deps': 'deposits in the pools', 'vf.na': 'network not responding — open the explorer', 'vf.code': 'Source code ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': 'Threat model ↗',
       'cm.eyebrow': 'Follow the build', 'cm.h2': 'Updates, as they happen', 'cm.p': 'Progress, measurements and fixes are posted on X and in Telegram.',
       'cm.xT': 'Latheon on X', 'cm.xD': 'Project updates and measured numbers.', 'cm.tT': 'Latheon on Telegram', 'cm.tD': 'Announcements and questions.',
-      'tc.live': 'LIVE', 'tc.title': 'Latheon test chain is open.', 'tc.sub': 'Withdrawals without a wallet, through the relayer.', 'tc.demo': 'Try it in the demo', 'tc.faucet': 'Faucet', 'tc.bridge': 'Bridge', 'tc.explorer': 'Explorer', 'tc.connect': 'Connect',
+      'tc.live': 'LIVE', 'tc.title': 'Latheon test chain is open.', 'tc.sub': 'Withdrawals without a wallet, through the relayer.', 'tc.demo': 'Try it in the demo', 'tc.pay': 'Pay by QR', 'tc.faucet': 'Faucet', 'tc.bridge': 'Bridge', 'tc.explorer': 'Explorer', 'tc.connect': 'Connect',
       'nw.eyebrow': 'Latest updates', 'nw.h2': 'What changed recently', 'nw.p': 'Dated milestones, each confirmed by transactions. Full history on the roadmap.',
+      'nw.15t': "Private QR payments", 'nw.15d': "Built at the ETHChiangmai hackathon. The shop shows a QR code with the price, the phone pays from the private pools, and the change comes back to the customer as new private notes. The shop gets the exact price and does not see the customer’s address; the amount is public. The customer can prove one payment to an accountant. Checked with real payments on the test chain; not reviewed.",
       'nw.14t': "The SDK runs V8 on the test chain; V8 tests in CI", 'nw.14d': "The JavaScript SDK made V8 router deposits and withdrawals on the test chain, through the relayer and from a wallet, with a payment reference, a disclosure and a withdrawal receipt accepted by the on-chain verifiers. V8 circuit, contract and SDK tests now run in CI on every change. Not on npm; no audit.",
       'nw.13t': "Internal review of V8; V7 deposits closed", 'nw.13d': "An internal review of V8 (not an audit) found no critical or high issues in the circuits and contracts. It found three medium ones off-chain, all fixed: a recipient contract could make the relayer pay for a withdrawal that fails only on chain, again and again; the demo could lose a fresh note if the wallet replaced the deposit transaction; a copy of someone’s commitment in another pool could hide a note in the wallet view. New deposits now go to V8 only.",
       'nw.12t': "V8 pools on the test chain", 'nw.12d': "A new contract generation: hashes with domain tags, a nullifier tied to its pool and chain, and the recipient, relayer, fee, a payment reference and the destination chain bound into every proof. The pools keep every root, and withdrawals cannot be paused. Deployed and checked with real proofs; development keys, not reviewed.",
@@ -1225,8 +1228,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'vf.old': '(выведена из работы)', 'vf.deps': 'депозитов в пулах', 'vf.na': 'сеть не отвечает — откройте обозреватель', 'vf.code': 'Исходный код ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': 'Модель угроз ↗',
       'cm.eyebrow': 'Следите за проектом', 'cm.h2': 'Новости по мере появления', 'cm.p': 'Прогресс, замеры и исправления публикуются в X и в Telegram.',
       'cm.xT': 'Latheon в X', 'cm.xD': 'Новости проекта и измеренные цифры.', 'cm.tT': 'Latheon в Telegram', 'cm.tD': 'Объявления и вопросы.',
-      'tc.live': 'РАБОТАЕТ', 'tc.title': 'Тестовая сеть Latheon открыта.', 'tc.sub': 'Вывод без кошелька, через релейер.', 'tc.demo': 'Попробовать в демо', 'tc.faucet': 'Кран', 'tc.bridge': 'Мост', 'tc.explorer': 'Обозреватель', 'tc.connect': 'Подключение',
+      'tc.live': 'РАБОТАЕТ', 'tc.title': 'Тестовая сеть Latheon открыта.', 'tc.sub': 'Вывод без кошелька, через релейер.', 'tc.demo': 'Попробовать в демо', 'tc.pay': 'Оплата по QR', 'tc.faucet': 'Кран', 'tc.bridge': 'Мост', 'tc.explorer': 'Обозреватель', 'tc.connect': 'Подключение',
       'nw.eyebrow': 'Последние новости', 'nw.h2': 'Что изменилось недавно', 'nw.p': 'Этапы с датами, каждый подтверждён транзакциями. Полная история — в роадмапе.',
+      'nw.15t': "Приватная оплата по QR", 'nw.15d': "Сделано на хакатоне ETHChiangmai. Магазин показывает QR-код с ценой, телефон платит из приватных пулов, а сдача возвращается покупателю новыми приватными нотами. Магазин получает точную цену и не видит адрес покупателя; сумма публична. Покупатель может доказать один платёж бухгалтеру. Проверено настоящими платежами в тестовой сети; независимой проверки не было.",
       'nw.14t': "SDK работает с V8 в тестовой сети; тесты V8 в CI", 'nw.14d': "JavaScript SDK внёс депозиты через роутер V8 и вывел их в тестовой сети — через релейер и с кошелька, с номером платежа, раскрытием и квитанцией о выводе, которые приняли верификаторы в сети. Тесты схем, контрактов и SDK для V8 теперь запускаются в CI при каждом изменении. Не в npm; аудита нет.",
       'nw.13t': "Внутренняя проверка V8; депозиты в V7 закрыты", 'nw.13d': "Внутренняя проверка V8 (не аудит) не нашла критических и высоких проблем в схемах и контрактах. Нашла три средние вне сети, все исправлены: контракт-получатель мог раз за разом заставлять релейер платить за вывод, который падает только в сети; демо могло потерять новую ноту, если кошелёк заменял транзакцию депозита; копия чужого коммитмента в другом пуле могла скрыть ноту в кошельке. Новые депозиты теперь только в V8.",
       'nw.12t': "Пулы V8 в тестовой сети", 'nw.12d': "Новое поколение контрактов: хеши с метками домена, нуллификатор, привязанный к своему пулу и сети, а получатель, релейер, комиссия, ссылка на платёж и сеть назначения входят в каждое доказательство. Пулы помнят все корни, а выводы нельзя приостановить. Развёрнуты и проверены с настоящими доказательствами; ключи разработческие, внешней проверки не было.",
@@ -1265,8 +1269,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'vf.old': '（已弃用）', 'vf.deps': '资金池中的存款', 'vf.na': '网络暂无响应——请打开区块浏览器', 'vf.code': '源代码 ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': '威胁模型 ↗',
       'cm.eyebrow': '关注项目进展', 'cm.h2': '项目动态，随时更新', 'cm.p': '进展、实测数据和修复会发布在 X 和 Telegram 上。',
       'cm.xT': 'Latheon 的 X 账号', 'cm.xD': '项目动态和实测数据。', 'cm.tT': 'Latheon 的 Telegram', 'cm.tD': '公告与问答。',
-      'tc.live': '运行中', 'tc.title': 'Latheon 测试链已开放。', 'tc.sub': '通过中继器取款，无需钱包。', 'tc.demo': '在演示中试用', 'tc.faucet': '水龙头', 'tc.bridge': '跨链桥', 'tc.explorer': '区块浏览器', 'tc.connect': '连接方式',
+      'tc.live': '运行中', 'tc.title': 'Latheon 测试链已开放。', 'tc.sub': '通过中继器取款，无需钱包。', 'tc.demo': '在演示中试用', 'tc.pay': '扫码支付', 'tc.faucet': '水龙头', 'tc.bridge': '跨链桥', 'tc.explorer': '区块浏览器', 'tc.connect': '连接方式',
       'nw.eyebrow': '最新动态', 'nw.h2': '近期更新', 'nw.p': '带日期的里程碑，均有链上交易确认。完整历史见路线图。',
+      'nw.15t': "隐私扫码支付", 'nw.15d': "在 ETHChiangmai 黑客松上完成。商家显示带价格的二维码，手机从隐私资金池付款，找零以新的隐私凭证退回给顾客。商家收到准确金额，但看不到顾客的地址；金额是公开的。顾客可以向会计证明某一笔付款。已在测试链上用真实付款验证；尚未经过独立审查。",
       'nw.14t': "SDK 在测试链上运行 V8；V8 测试进入 CI", 'nw.14d': "JavaScript SDK 在测试链上完成了 V8 路由合约存款和取款——经中继者及从钱包发起，带付款参考号，披露证明和取款回执均被链上验证合约接受。V8 的电路、合约和 SDK 测试现在每次变更都在 CI 中运行。未发布到 npm；无审计。",
       'nw.13t': "V8 内部审查；V7 停止存款", 'nw.13d': "对 V8 的一次内部审查（非审计）未在电路和合约中发现严重或高危问题。审查发现了三个链下的中危问题，均已修复：接收方合约可以反复让中继器为仅在链上失败的取款付费；如果钱包替换了存款交易，演示可能丢失新凭证；在另一个资金池中复制他人的承诺可能在钱包视图中隐藏凭证。新的存款现在只进入 V8。",
       'nw.12t': "测试链上的 V8 资金池", 'nw.12d': "新一代合约：哈希带有域标签，nullifier 与其资金池和所在链绑定，接收地址、中继、手续费、付款参考和目标链都绑定在每个证明中。资金池保留所有根，取款不能被暂停。已部署并用真实证明检查；开发密钥，未经审查。",

@@ -10,6 +10,7 @@ Tagline: "Private by default. Verifiable on demand."
 - Current contracts: V8 shielded pools and a distribution router (deposit any whole amount as several notes, withdraw several notes in one transaction), live on the test chain since 24 November 2026 and confirmed with real proofs. Not independently reviewed.
 - Withdrawals can go through a relayer, so an empty address can receive coins; the relayer's fee and the recipient are bound into the proof. The relayer sees the caller's IP address and the recipient.
 - Selective disclosure: a proof of one deposit for one auditor, bound to the auditor's one-time code; the auditor learns which deposit it is, not the keys or the user's other deposits.
+- QR payments (built at the ETHChiangmai hackathon, 26 December 2026): a shop shows a QR code with the price, the customer pays from the V8 pools on a phone, the change comes back as new notes, and one payment can be proved to an accountant. The amount is public; the customer's address is not shown to the shop. Test chain only, not reviewed.
 - Not protected: transaction timing and gas payer are public; bridging between the test chain and Arbitrum Sepolia is public; anonymity sets are small because the pools hold mostly test deposits.
 - Long-term goal: Latheon's own production chain on Arbitrum Orbit. No production chain is running and there is no launch date.
 
@@ -17,6 +18,7 @@ Tagline: "Private by default. Verifiable on demand."
 
 - [Website](https://latheon.xyz/): overview, live deposit counters, latest updates
 - [Demo](https://latheon.xyz/demo/): deposit, withdraw and disclose on the test chain in the browser
+- [QR payments](https://latheon-pay.netlify.app/): wallet, [shop](https://latheon-pay.netlify.app/shop.html) and [payment check](https://latheon-pay.netlify.app/check.html)
 - [Bridge](https://latheon.xyz/bridge/): move test coins between Arbitrum Sepolia and the test chain
 - [Developers](https://latheon.xyz/developers/): contract addresses on every network, RPC and explorer (generated from deployments.json)
 - [Roadmap](https://latheon.xyz/roadmap/): dated timeline and open items
