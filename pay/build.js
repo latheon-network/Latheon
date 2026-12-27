@@ -14,4 +14,4 @@ esbuild.build({ entryPoints: ['src/buyer.js', 'src/shop.js', 'src/check.js'].map
   // The sender in one file with everything inside, so Netlify has nothing to look up. ws (web sockets) is not used.
   .then(() => esbuild.build({ entryPoints: [path.join(__dirname, 'src', 'function.mjs')], bundle: true, format: 'esm', platform: 'node', target: 'node20', mainFields: ['module', 'main'], conditions: ['import'], outfile: path.join(__dirname, 'netlify', 'functions', 'pay.mjs'), nodePaths: [path.join(__dirname, 'node_modules')], logLevel: 'warning',
     plugins: [{ name: 'no-ws', setup(b) { b.onResolve({ filter: /^ws$/ }, () => ({ path: 'ws', namespace: 'no-ws' })); b.onLoad({ filter: /.*/, namespace: 'no-ws' }, () => ({ contents: 'export const WebSocket = null; export default null;' })); } }] }))
-  .then(() => console.log('Built pay/public. Payment contract: ' + (c.payRouter || 'NOT SET in config.json'))).catch(() => process.exit(1));
+  .then(() => console.log('Built pay/public. Payment contract: ' + (c.payRouterV2 || c.payRouter || 'NOT SET in config.json'))).catch(() => process.exit(1));
