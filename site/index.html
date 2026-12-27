@@ -397,13 +397,35 @@ html.x-gl .x-aurora { display: none; }
 /* film grain */
 body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-events: none; opacity: .04;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 180px 180px; }
+/* ===== v52: product first, three ways in ===== */
+.hero-shell { min-height: 0; }
+.hero { max-width: 1180px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.02fr); gap: 44px; align-items: center; text-align: left; padding-top: 64px; padding-bottom: 84px; }
+.hero h1 { font-size: clamp(34px, 4.6vw, 58px); }
+.hero p { margin: 0 0 30px; max-width: 44ch; color: #CFCBDA; }
+.hero .ctas { justify-content: flex-start; }
+.nav-links a.btn-gold, .nav-links a.btn-gold:hover { color: var(--ink); }
+section.block { padding: 84px 0; }
+.h-pic img { display: block; width: 100%; height: auto; }
+@media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 40px; padding-bottom: 70px; } .h-pic { max-width: 460px; margin: 0 auto; } }
+html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'IBM Plex Sans', Arial, sans-serif; }
+.n-alt { background: var(--ink-elevated); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+#start.block, #try.block { padding-top: 72px; }
+#today.block { padding: 72px 0; }
+.x-card.n-door { display: flex; flex-direction: column; text-decoration: none; color: var(--text-primary); border-top: 4px solid var(--c); }
+.n-door h3, .n-role h3 { font-size: 20px; } .x-card.n-door p, .x-card.n-role p, .x-card.n-fact p { font-size: 15.5px; color: #CFCBDA; }
+.n-door span { margin-top: auto; padding-top: 18px; color: var(--c); font-weight: 600; }
+.n-role { display: flex; flex-direction: column; } .n-role img { width: 100%; height: 250px; object-fit: cover; object-position: top; border-radius: 10px; margin-bottom: 18px; background: #14121C; }
+.n-role a { margin-top: auto; padding-top: 16px; font-weight: 600; text-decoration: none; }
+.n-fact b { display: block; font-size: 46px; font-weight: 600; line-height: 1.15; margin-bottom: 6px; }
+.n-tip { max-width: 820px; margin: 28px auto 0; text-align: center; color: #CFCBDA; font-size: 15.5px; } .n-tip b { color: var(--gold); }
+.x-cards.n-one { grid-template-columns: minmax(0, 360px); justify-content: center; text-align: center; } .n-one .x-net { align-items: center; }
 </style>
 <!-- x-begin -->
-<meta name="description" content="Latheon: an open-source zero-knowledge privacy protocol with selective disclosure, on its own Arbitrum Orbit test chain. Private by default, verifiable on demand. Testnet only, no audit yet.">
+<meta name="description" content="Latheon: private payments you can prove. Pay a shop by QR code; the shop does not see your address, and you can prove one payment. Open source, test network only, no audit yet.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://latheon.xyz/">
 <meta property="og:title" content="Latheon — Private by default. Verifiable on demand.">
-<meta property="og:description" content="Zero-knowledge privacy pools with selective disclosure to one chosen auditor. Public prototype on testnets.">
+<meta property="og:description" content="Private payments you can prove. Public prototype on a test network, no audit yet.">
 <meta property="og:image" content="https://latheon.xyz/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@Latheon_xyz">
@@ -447,15 +469,15 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     </a>
     <div class="nav-links">
       <a href="#how" class="hide-m" data-i18n="nav.how">How it works</a>
-      <a href="#status" class="hide-m" data-i18n="nav.status">Status</a>
-      <a href="#pools" class="hide-m" data-i18n="nav.pools">Pools</a>
-      <!-- x-begin --><a class="x-soc x-sx" href="https://x.com/Latheon_xyz" target="_blank" rel="noopener" aria-label="Latheon on X"><i>X</i> @Latheon_xyz</a><a class="x-soc" href="https://t.me/Latheon" target="_blank" rel="noopener" aria-label="Latheon on Telegram"><i>TG</i> Telegram</a><!-- x-end -->
+      <a href="/security/" class="hide-m" data-xi18n="pg.n.sec">SSecurity</a>
+      <a href="/developers/" class="hide-m" data-xi18n="pg.n.dev">DDevelopers</a>
+      <a href="/partners/" class="hide-m" data-xi18n="pg.n.par">PPartners and investors</a>
       <select id="langSelect" class="lang-select" aria-label="Language">
         <option value="en">EN</option>
         <option value="ru">RU</option>
         <option value="zh">中文</option>
       </select>
-      <a class="btn btn-ghost btn-small" href="/demo/" target="_blank" rel="noopener" data-i18n="nav.demo">Live demo</a>
+      <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tc.pay">PPay by QR</a>
     </div>
   </div>
 </nav>
@@ -463,14 +485,12 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 <!-- x-begin -->
 <div class="x-strip" role="region" aria-label="Latheon test chain">
   <div class="wrap">
-    <span class="x-live"><i></i><span data-xi18n="tc.live">LIVE</span></span>
-    <span><b data-xi18n="tc.title">Latheon test chain is open.</b> <span class="x-long" data-xi18n="tc.sub">Withdrawals without a wallet, through the relayer.</span></span>
-    <a href="/demo/" target="_blank" rel="noopener" data-xi18n="tc.demo">Try it in the demo</a><span class="x-sep">·</span>
-    <a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tc.pay">Pay by QR</a><span class="x-sep">·</span>
-    <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tc.faucet">Faucet</a><span class="x-sep">·</span>
-    <a href="/bridge/" data-xi18n="tc.bridge">Bridge</a><span class="x-sep">·</span>
-    <a href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="tc.explorer">Explorer</a><span class="x-sep">·</span>
-    <a href="/developers/" data-xi18n="tc.connect">Connect</a>
+    <span class="x-live"><i></i><span data-xi18n="tc.live">LLIVE</span></span>
+    <span><b data-xi18n="tc.title">LLatheon test chain is open.</b> <span class="x-long" data-xi18n="tc.sub">WWithdrawals without a wallet, through the relayer.</span></span>
+    <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tc.faucet">FFaucet</a><span class="x-sep">·</span>
+    <a href="/bridge/" data-xi18n="tc.bridge">BBridge</a><span class="x-sep">·</span>
+    <a href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="tc.explorer">EExplorer</a><span class="x-sep">·</span>
+    <a href="/developers/" data-xi18n="tc.connect">CConnect</a>
   </div>
 </div>
 <!-- x-end -->
@@ -480,93 +500,52 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   <canvas id="hexField" aria-hidden="true"></canvas>
   <!-- x-begin --><div class="x-aurora" aria-hidden="true"></div><!-- x-end -->
   <header class="wrap hero">
-    <!-- x-begin --><div class="x-mark-w"><svg class="x-mark" width="280" height="150" viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <defs>
-          <mask id="xMarkMask" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="150">
-            <rect width="280" height="150" fill="#fff"/>
-            <polygon points="141,91 105,112 69,91 105,70" fill="#000"/>
-            <polygon points="211,91 175,112 139,91 175,70" fill="#000"/>
-            <polygon points="166,85 140,100 114,85 140,70" fill="#000"/>
-          </mask>
-        </defs>
-        <g mask="url(#xMarkMask)">
-          <polygon points="105,28 141,49 141,91 105,70" fill="#7F77DD"/>
-          <polygon points="69,91 69,49 105,28 105,70" fill="#AFA9EC"/>
-          <polygon points="105,28 141,49 141,91 105,112 69,91 69,49" fill="none" stroke="#3C3489" stroke-width="4"/>
-          <polygon points="175,28 211,49 211,91 175,70" fill="#0F6E56"/>
-          <polygon points="139,91 139,49 175,28 175,70" fill="#5DCAA5"/>
-          <polygon points="175,28 211,49 211,91 175,112 139,91 139,49" fill="none" stroke="#0B5443" stroke-width="4"/>
-          <polygon points="140,40 166,55 166,85 140,70" fill="#F6C55A"/>
-          <polygon points="114,85 114,55 140,40 140,70" fill="#DB9A2C"/>
-          <polygon points="140,40 166,55 166,85 140,100 114,85 114,55" fill="none" stroke="#9C6414" stroke-width="4"/>
-        </g>
-        <polygon class="x-piece x-p1" points="141,99 105,120 69,99 105,78" fill="#3C3489"/>
-        <polygon class="x-piece x-p2" points="211,99 175,120 139,99 175,78" fill="#0B5443"/>
-        <polygon class="x-piece x-p3" points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
-      </svg></div><!-- x-end -->
+    <div class="h-text">
     <div class="eyebrow" data-i18n="hero.eyebrow">Private by default · Verifiable on demand</div>
     <h1 class="display" data-i18n="hero.h1">Prove what's <span class="t">true</span>.<br>Reveal only what's <span class="v">needed</span>.</h1>
     <p data-i18n="hero.lede">A privacy protocol on its own test chain, built on zero-knowledge proofs.</p>
     <div class="ctas">
-      <a class="btn btn-gold" href="#how" data-i18n="hero.ctaHow">See how it works</a>
-      <a class="btn btn-ghost" href="/demo/" target="_blank" rel="noopener" data-i18n="hero.ctaDemo"><span class="dot"></span>Try the live demo</a>
-      <a class="btn btn-ghost" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-i18n="hero.ctaPay">Pay by QR</a>
+      <a class="btn btn-gold" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-i18n="hero.ctaPay">Try a QR payment</a>
+      <a class="btn btn-ghost" href="/demo/" target="_blank" rel="noopener" data-i18n="hero.ctaDemo"><span class="dot"></span>Open the full demo</a>
     </div>
     <div class="fine" data-i18n="hero.fine"><b>●</b> Public prototype · testnets only · no independent audit yet</div>
+    </div>
+    <div class="h-pic"><img src="/img/hero.webp" width="1100" height="1056" alt="A shop screen with a QR code for 76 LTH and a phone that says Paid" fetchpriority="high"></div>
   </header>
-  <a class="scroll-cue" href="#how" aria-label="Scroll to how it works" data-i18n="hero.scroll">SCROLL ↓</a>
+  <a class="scroll-cue" href="#start" aria-label="Scroll down" data-i18n="hero.scroll">SCROLL ↓</a>
 </div>
 
 <!-- x-begin -->
-<section class="block" id="news" style="padding-bottom:40px">
-  <div class="wrap">
-    <div class="head reveal">
-      <div class="eyebrow" data-xi18n="nw.eyebrow">Latest updates</div>
-      <h2 data-xi18n="nw.h2">What changed recently</h2>
-      <p data-xi18n="nw.p">Dated milestones, each confirmed by transactions. Full history on the roadmap.</p>
-    </div>
-    <ol class="x-news reveal">
-      <li class="x-new"><time datetime="2026-12-26">26 Dec 2026</time><b data-xi18n="nw.15t">Private QR payments</b><p data-xi18n="nw.15d">Built at the ETHChiangmai hackathon. The shop shows a QR code with the price, the phone pays from the private pools, and the change comes back to the customer as new private notes. The shop gets the exact price and does not see the customer’s address; the amount is public. The customer can prove one payment to an accountant. Checked with real payments on the test chain; not reviewed.</p></li>
-      <li><time datetime="2026-11-26">26 Nov 2026</time><b data-xi18n="nw.14t">The SDK runs V8 on the test chain; V8 tests in CI</b><p data-xi18n="nw.14d">The JavaScript SDK made V8 router deposits and withdrawals on the test chain, through the relayer and from a wallet, with a payment reference, a disclosure and a withdrawal receipt accepted by the on-chain verifiers. V8 circuit, contract and SDK tests now run in CI on every change. Not on npm; no audit.</p></li>
-      <li><time datetime="2026-11-25">25 Nov 2026</time><b data-xi18n="nw.13t">Internal review of V8; V7 deposits closed</b><p data-xi18n="nw.13d">An internal review of V8 (not an audit) found no critical or high issues in the circuits and contracts. It found three medium ones off-chain, all fixed: a recipient contract could make the relayer pay for a withdrawal that fails only on chain, again and again; the demo could lose a fresh note if the wallet replaced the deposit transaction; a copy of someone’s commitment in another pool could hide a note in the wallet view. New deposits now go to V8 only.</p></li>
-      <li><time datetime="2026-11-24">24 Nov 2026</time><b data-xi18n="nw.12t">V8 pools on the test chain</b><p data-xi18n="nw.12d">A new contract generation: hashes with domain tags, a nullifier tied to its pool and chain, and the recipient, relayer, fee, a payment reference and the destination chain bound into every proof. The pools keep every root, and withdrawals cannot be paused. Deployed and checked with real proofs; development keys, not reviewed.</p></li>
-      <li><time datetime="2026-11-14">14 Nov 2026</time><b data-xi18n="nw.11t">Arbitrum&rsquo;s own bridge works with the test chain</b><p data-xi18n="nw.11d">Added in the settings of bridge.arbitrum.io (config on the developers page), it moved 1 LTH from Arbitrum Sepolia to the test chain in seconds and 1 LTH back, claimed about four hours later. The faucet now gives 300 LTH per address a day.</p></li>
-      <li><time datetime="2026-11-12">12 Nov 2026</time><b data-xi18n="nw.10t">A withdrawal without our RPC or relayer</b><p data-xi18n="nw.10d">A pool withdrawal was sent through the test chain inbox on Arbitrum Sepolia and executed on the test chain, so a refusal by our RPC or relayer cannot stop one. Forcing a transaction in with the sequencer stopped takes 96 hours and is not tested; leaving the chain still depends on our validator.</p></li>
-    </ol>
-    <div class="x-more"><a class="btn btn-ghost" href="/roadmap/" data-xi18n="nw.all">Full roadmap →</a><a class="btn btn-ghost" href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="nw.exp">Open the explorer ↗</a></div>
-  </div>
-</section>
+<section class="block" id="start" style="padding-bottom:56px"><div class="wrap">
+  <div class="head reveal"><div class="eyebrow" data-xi18n="dr.eyebrow">Start here</div><h2 data-xi18n="dr.h2">What brings you here?</h2></div>
+  <div class="x-cards"><a class="x-card n-door reveal" style="--c:var(--gold)" href="#try"><h3 data-xi18n="dr.1t">I want to try it</h3><p data-xi18n="dr.1d">Pay a shop by QR code or check a payment. Test money, nothing to install.</p><span data-xi18n="dr.1g">See how to try →</span></a><a class="x-card n-door reveal" style="--c:var(--teal)" href="/developers/"><h3 data-xi18n="dr.2t">I am a developer</h3><p data-xi18n="dr.2d">Addresses of the current pools, the SDK and how to connect to the test network.</p><span data-xi18n="dr.2g">For developers →</span></a><a class="x-card n-door reveal" style="--c:var(--violet)" href="/partners/"><h3 data-xi18n="dr.3t">Partner or investor</h3><p data-xi18n="dr.3d">What works, what is missing, the plan and a contact, on one page.</p><span data-xi18n="dr.3g">Open the overview →</span></a></div>
+</div></section>
+<section class="block" id="try" style="padding-top:56px"><div class="wrap">
+  <div class="head reveal"><div class="eyebrow" data-xi18n="rl.eyebrow">QR payment</div><h2 data-xi18n="rl.h2">Three roles, one payment</h2><p data-xi18n="rl.p">Open each role in its own tab or on another phone.</p></div>
+  <div class="x-cards"><div class="x-card n-role reveal"><img src="/img/shop.webp" alt="The shop page shows a QR code for 76 LTH" loading="lazy" decoding="async"><h3 data-xi18n="rl.1t">1. The shop</h3><p data-xi18n="rl.1d">Enters the price and shows a QR code. The price cannot be changed.</p><a href="https://latheon-pay.netlify.app/shop.html" target="_blank" rel="noopener" data-xi18n="rl.1g">Open the shop →</a></div><div class="x-card n-role reveal"><img src="/img/phone.webp" alt="The phone shows Paid, 76 LTH" loading="lazy" decoding="async"><h3 data-xi18n="rl.2t">2. The customer</h3><p data-xi18n="rl.2d">Scans and pays from the phone. The shop does not see the address. The change comes back.</p><a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="rl.2g">Open the wallet →</a></div><div class="x-card n-role reveal"><img src="/img/check.webp" alt="The page that checks a payment shows Proved" loading="lazy" decoding="async"><h3 data-xi18n="rl.3t">3. The accountant</h3><p data-xi18n="rl.3d">Checks one payment, if the customer agrees. Cannot spend the money.</p><a href="https://latheon-pay.netlify.app/check.html" target="_blank" rel="noopener" data-xi18n="rl.3g">Check a payment →</a></div></div>
+  <p class="n-tip reveal"><b data-xi18n="rl.tipT">A new wallet is empty.</b> <span data-xi18n="rl.tip1">Get test coins from the</span> <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="rl.tipF">faucet</a><span data-xi18n="rl.tip2">, deposit them in the</span> <a href="/demo/" target="_blank" rel="noopener" data-xi18n="rl.tipM">demo</a><span data-xi18n="rl.tip3"> and add the key from the demo to the wallet.</span></p>
+</div></section>
+<section class="block n-alt" id="today"><div class="wrap">
+  <div class="head reveal"><div class="eyebrow" data-xi18n="fc.eyebrow">Today</div><h2 data-xi18n="fc.h2">What there is right now</h2></div>
+  <div class="x-cards"><div class="x-card n-fact reveal"><b style="color:var(--teal)" data-xi18n="fc.1n">≈≈ 4 s</b><p data-xi18n="fc.1d">from Pay to Paid: one note, one phone, measured on 26 December 2026</p></div><div class="x-card n-fact reveal"><b style="color:var(--violet)" data-xi18n="fc.2n">44</b><p data-xi18n="fc.2d">current pools on our own test network: 100, 50, 10 and 1 LTH</p></div><div class="x-card n-fact reveal"><b style="color:var(--gold)" data-xi18n="fc.3n">00</b><p data-xi18n="fc.3d">independent audits. Do not use it with real money</p></div></div>
+</div></section>
 <!-- x-end -->
 <!-- x-begin -->
 <div class="x-divider" aria-hidden="true"></div>
 <section class="block" id="why">
   <div class="wrap">
     <div class="head reveal">
-      <div class="eyebrow" data-xi18n="why.eyebrow">Why it matters</div>
-      <h2 data-xi18n="why.h2">Privacy and proof, at the same time</h2>
-      <p data-xi18n="why.p">Public chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.</p>
+      <div class="eyebrow" data-xi18n="why.eyebrow">WWhy it matters</div>
+      <h2 data-xi18n="why.h2">PPrivacy and proof, at the same time</h2>
+      <p data-xi18n="why.p">PPublic chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.</p>
     </div>
     <div class="x-cmp reveal" role="table" aria-label="Comparison">
-      <div class="x-row x-hdr" role="row"><div role="columnheader"></div><div role="columnheader" data-xi18n="why.c1">Public ledger</div><div role="columnheader" data-xi18n="why.c2">Privacy-only pool</div><div class="x-us" role="columnheader">Latheon</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r1">Link between deposit and withdrawal</div><div class="x-no" data-xi18n="why.r1a">Visible to everyone</div><div class="x-yes" data-xi18n="why.r1b">Hidden</div><div class="x-us x-yes" data-xi18n="why.r1c">Hidden</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r2">Prove one deposit to one chosen auditor</div><div class="x-mid" data-xi18n="why.r2a">Only because it is public to all</div><div class="x-no" data-xi18n="why.r2b">Only by sharing the secret</div><div class="x-us x-yes" data-xi18n="why.r2c">With a zero-knowledge proof</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r3">What the auditor can do with it</div><div data-xi18n="why.r3a">—</div><div class="x-no" data-xi18n="why.r3b">The secret also lets them spend</div><div class="x-us x-yes" data-xi18n="why.r3c">Verify, nothing more</div></div>
+      <div class="x-row x-hdr" role="row"><div role="columnheader"></div><div role="columnheader" data-xi18n="why.c1">PPublic ledger</div><div role="columnheader" data-xi18n="why.c2">PPrivacy-only pool</div><div class="x-us" role="columnheader">Latheon</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r1">LLink between deposit and withdrawal</div><div class="x-no" data-xi18n="why.r1a">VVisible to everyone</div><div class="x-yes" data-xi18n="why.r1b">HHidden</div><div class="x-us x-yes" data-xi18n="why.r1c">HHidden</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r2">PProve one deposit to one chosen auditor</div><div class="x-mid" data-xi18n="why.r2a">OOnly because it is public to all</div><div class="x-no" data-xi18n="why.r2b">OOnly by sharing the secret</div><div class="x-us x-yes" data-xi18n="why.r2c">WWith a zero-knowledge proof</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r3">WWhat the auditor can do with it</div><div data-xi18n="why.r3a">——</div><div class="x-no" data-xi18n="why.r3b">TThe secret also lets them spend</div><div class="x-us x-yes" data-xi18n="why.r3c">VVerify, nothing more</div></div>
     </div>
-    <p class="x-fine" data-xi18n="why.fine">General categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.</p>
-  </div>
-</section>
-<section class="block" id="usecases" style="padding-top:0">
-  <div class="wrap">
-    <div class="head reveal">
-      <div class="eyebrow" data-xi18n="uc.eyebrow">Designed for</div>
-      <h2 data-xi18n="uc.h2">Where selective disclosure fits</h2>
-      <p data-xi18n="uc.p">Use cases the design targets. These are not live integrations.</p>
-    </div>
-    <div class="x-cards">
-      <div class="x-card reveal"><svg viewBox="0 0 44 44" fill="none" stroke="#F6C55A" stroke-width="1.8"><polygon points="22,4 38,13 38,31 22,40 6,31 6,13"/><path d="M15 22h14M24 17l5 5-5 5"/></svg><h3 data-xi18n="uc.1t">Private payouts</h3><p data-xi18n="uc.1d">Pay many recipients from one pool without publishing a map of who paid whom.</p></div>
-      <div class="x-card reveal"><svg viewBox="0 0 44 44" fill="none" stroke="#7F77DD" stroke-width="1.8"><polygon points="22,4 38,13 38,31 22,40 6,31 6,13"/><rect x="14" y="17" width="16" height="11" rx="2"/><path d="M18 17v-2h8v2"/></svg><h3 data-xi18n="uc.2t">Business payments</h3><p data-xi18n="uc.2d">Keep supplier and treasury flows off the public map while settling on a public chain.</p></div>
-      <div class="x-card reveal"><svg viewBox="0 0 44 44" fill="none" stroke="#5DCAA5" stroke-width="1.8"><polygon points="22,4 38,13 38,31 22,40 6,31 6,13"/><circle cx="20" cy="21" r="5"/><path d="M24 25l5 5"/></svg><h3 data-xi18n="uc.3t">Audit on request</h3><p data-xi18n="uc.3d">Prove one specific payment to an auditor or counterparty, and nothing else.</p></div>
-    </div>
+    <p class="x-fine" data-xi18n="why.fine">GGeneral categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.</p>
   </div>
 </section>
 <div class="x-divider" aria-hidden="true"></div>
@@ -613,32 +592,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       <p data-i18n="status.p">Click a line for details and the source.</p>
     </div>
     <div class="cols" id="cols"></div>
-    <!-- x-begin --><div class="x-more"><a class="btn btn-ghost" href="/security/" data-xi18n="pg.sec">Full security model →</a><a class="btn btn-ghost" href="/roadmap/" data-xi18n="pg.road">Roadmap →</a></div><!-- x-end -->
-  </div>
-</section>
-
-<!-- 4. POOLS: numbers first, addresses on demand -->
-<section class="block" id="pools">
-  <div class="wrap pools-box">
-    <div class="head reveal" style="margin-bottom:36px">
-      <div class="eyebrow" data-i18n="pools.eyebrow">Deployed</div>
-      <h2 data-i18n="pools.h2">Live on our own test chain</h2>
-    </div>
-    <div class="big-row reveal">
-      <div class="big"><b>4</b><span data-i18n="pools.n1">V8 pools (current)</span></div>
-      <div class="big"><b>1</b><span data-i18n="pools.n2">our test chain</span></div>
-      <div class="big"><b>1</b><span data-i18n="pools.n3">token: test LTH</span></div>
-      <div class="big"><b>3</b><span data-i18n="pools.n4">deprecated testnets</span></div>
-    </div>
-    <p class="honest reveal" data-i18n="pools.honest"><strong>Honest note:</strong> the pools hold mostly our own test deposits, so the crowd you hide in is close to empty. The mechanics work and can be checked on-chain; real privacy needs real users.</p>
-    <p class="gas-note reveal" data-i18n="pools.gasNote">Honest gas note: measured on our test chain with V7 (27 October 2026), a router deposit of 2 notes used 1,749,602 gas for execution and 12,219,550 in total; a withdrawal of both notes with a relayer fee, 625,896 and 35,912,159. Most of the total is the charge for publishing data to the parent chain (Arbitrum Sepolia), so it depends on that chain, not on our contracts. Details in STATUS.md.</p>
-    <button class="btn btn-ghost" id="showPools" aria-expanded="false" aria-controls="poolTable">Show contract addresses</button>
-    <!-- x-begin --><a class="btn btn-ghost" href="/developers/" data-xi18n="pg.dev">All deployments →</a><!-- x-end -->
-    <div class="pool-table" id="poolTable">
-      <div class="net-tabs" id="netTabs" role="tablist" aria-label="Network"></div>
-      <div id="poolRows"></div>
-      <p class="legacy-note" data-i18n="pools.legacy"><strong>Security note:</strong> an internal review found a flaw in every pre-V7 circuit — a crafted proof could withdraw without a deposit. We confirmed it with a test and fixed it; the current pools are V8 (<code>withdraw_v6</code>), after the V7 pools (<code>withdraw_v5</code>, closed for new deposits since 25 November 2026); both have the fix. The older pools (V3–V6, and the pools on the three external testnets) are frozen for deposits in our interface and kept only so existing notes can be withdrawn. Their contracts cannot be paused and still accept deposits sent by other apps: do not deposit into them. Testnet only — no real funds were ever at risk. Details in STATUS.md and THREAT-MODEL.md.</p>
-    </div>
+    <!-- x-begin --><div class="x-more"><a class="btn btn-ghost" href="/security/" data-xi18n="pg.sec">FFull security model →</a><a class="btn btn-ghost" href="/roadmap/" data-xi18n="pg.road">RRoadmap →</a></div><!-- x-end -->
   </div>
 </section>
 
@@ -647,37 +601,45 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 <section class="block x-verify" id="verify">
   <div class="wrap">
     <div class="head reveal">
-      <div class="eyebrow" data-xi18n="vf.eyebrow">Verify it yourself</div>
-      <h2 data-xi18n="vf.h2">Don't trust the page. Check the chain.</h2>
-      <p data-xi18n="vf.p">Live numbers read directly from each network's pool contracts, plus the code and the status document.</p>
+      <div class="eyebrow" data-xi18n="vf.eyebrow">VVerify it yourself</div>
+      <h2 data-xi18n="vf.h2">DDon't trust the page. Check the chain.</h2>
+      <p data-xi18n="vf.p">LLive numbers read directly from each network's pool contracts, plus the code and the status document.</p>
     </div>
-    <div class="x-cards" id="xNets">
-      <div class="x-card x-net reveal" data-net="latheon-testnet"><b>Latheon Testnet</b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
-      <div class="x-card x-net reveal" data-net="ethereum-sepolia"><b>Ethereum Sepolia <em class="x-old" data-xi18n="vf.old">(deprecated)</em></b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
-      <div class="x-card x-net reveal" data-net="arbitrum-sepolia"><b>Arbitrum Sepolia <em class="x-old" data-xi18n="vf.old">(deprecated)</em></b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
-      <div class="x-card x-net reveal" data-net="robinhood-testnet"><b>Robinhood Chain Testnet <em class="x-old" data-xi18n="vf.old">(deprecated)</em></b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
+    <div class="x-cards n-one" id="xNets">
+      <div class="x-card x-net reveal" data-net="latheon-testnet"><b>Latheon Testnet</b><span class="x-num">—</span><small data-xi18n="vf.deps">ddeposits in the pools</small></div>
     </div>
     <div class="x-links reveal">
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener" data-xi18n="vf.code">Source code ↗</a>
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/STATUS.md" target="_blank" rel="noopener" data-xi18n="vf.status">STATUS.md ↗</a>
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/THREAT-MODEL.md" target="_blank" rel="noopener" data-xi18n="vf.threat">Threat model ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener" data-xi18n="vf.code">SSource code ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/STATUS.md" target="_blank" rel="noopener" data-xi18n="vf.status">SSTATUS.md ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/THREAT-MODEL.md" target="_blank" rel="noopener" data-xi18n="vf.threat">TThreat model ↗</a>
     </div>
   </div>
 </section>
 <!-- x-end -->
 <!-- x-begin -->
+<section class="block" id="news" style="padding-bottom:40px"><div class="wrap">
+  <div class="head reveal"><div class="eyebrow" data-xi18n="nw.eyebrow">Latest updates</div><h2 data-xi18n="nw.h2">What changed recently</h2><p data-xi18n="nw.p">The main milestones. The full history is on the roadmap.</p></div>
+  <ol class="x-news reveal">
+    <li class="x-new"><time datetime="2026-12-26">26 Dec 2026</time><b data-xi18n="nw.15t">Private QR payments</b><p data-xi18n="nw.15d">Built at the ETHChiangmai hackathon: exact price, change back to the customer, and a proof of one payment. The amount is public. Checked with real payments on the test network; not reviewed.</p></li>
+    <li><time datetime="2026-12-22">22 Dec 2026</time><b data-xi18n="nw.16t">The next version: no trusted setup</b><p data-xi18n="nw.16d">Decision: no real money on the proof system used today (Groth16 over BN254). The next version is planned on STARK proofs. It is in research.</p></li>
+    <li><time datetime="2026-11-24">24 Nov 2026</time><b data-xi18n="nw.12t">V8 pools on the test chain</b><p data-xi18n="nw.12d">The current pools. A proof fits only one pool, one recipient and one network, and withdrawals cannot be paused. Development keys, not reviewed.</p></li>
+  </ol>
+  <div class="x-more"><a class="btn btn-ghost" href="/roadmap/" data-xi18n="nw.all">FFull roadmap →</a></div>
+</div></section>
+<!-- x-end -->
+<!-- x-begin -->
 <section class="block" id="founder" style="padding-top:40px">
   <div class="wrap">
     <div class="head reveal" style="margin-bottom:40px">
-      <div class="eyebrow" data-xi18n="fd.eyebrow">Founder</div>
-      <h2 data-xi18n="fd.h2">Who builds Latheon</h2>
+      <div class="eyebrow" data-xi18n="fd.eyebrow">FFounder</div>
+      <h2 data-xi18n="fd.h2">WWho builds Latheon</h2>
     </div>
     <div class="x-card x-founder reveal">
       <div class="x-photo"><img src="/founder.jpg" alt="Vladimir Smirnov" width="400" height="400" loading="lazy" decoding="async"></div>
       <div>
-        <h3 data-xi18n="fd.name">Vladimir Smirnov, founder of Latheon</h3>
-        <p data-xi18n="fd.p1">Crypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.</p>
-        <p data-xi18n="fd.p2">Latheon is a privacy protocol on Ethereum, built and maintained by me alone. It is live on testnets only, and the long-term goal is a Layer 2 where privacy is the default. Before this I worked as a lead auditor in a control and audit department and studied public administration. That background shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.</p>
+        <h3 data-xi18n="fd.name">VVladimir Smirnov, founder of Latheon</h3>
+        <p data-xi18n="fd.p1">CCrypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.</p>
+        <p data-xi18n="fd.p2">LLatheon is a privacy protocol on Ethereum, built and maintained by me alone. It is live on testnets only, and the long-term goal is a Layer 2 where privacy is the default. Before this I worked as a lead auditor in a control and audit department and studied public administration. That background shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.</p>
         <a class="x-x" href="https://x.com/ExPlurUm" target="_blank" rel="noopener">X: @ExPlurUm ↗</a>
       </div>
     </div>
@@ -688,19 +650,19 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 <section class="block" id="community" style="padding-top:40px">
   <div class="wrap">
     <div class="head reveal" style="margin-bottom:40px">
-      <div class="eyebrow" data-xi18n="cm.eyebrow">Follow the build</div>
-      <h2 data-xi18n="cm.h2">Updates, as they happen</h2>
-      <p data-xi18n="cm.p">Progress, measurements and fixes are posted on X and in Telegram.</p>
+      <div class="eyebrow" data-xi18n="cm.eyebrow">FFollow the build</div>
+      <h2 data-xi18n="cm.h2">UUpdates, as they happen</h2>
+      <p data-xi18n="cm.p">PProgress, measurements and fixes are posted on X and in Telegram.</p>
     </div>
     <div class="x-community">
       <a class="x-card x-follow x-tw reveal" href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">
         <span class="x-badge" aria-hidden="true">X</span>
-        <span><b data-xi18n="cm.xT">Latheon on X</b><span class="x-h">@Latheon_xyz</span><small data-xi18n="cm.xD">Project updates and measured numbers.</small></span>
+        <span><b data-xi18n="cm.xT">LLatheon on X</b><span class="x-h">@Latheon_xyz</span><small data-xi18n="cm.xD">PProject updates and measured numbers.</small></span>
         <span class="x-go" aria-hidden="true">→</span>
       </a>
       <a class="x-card x-follow x-tg reveal" href="https://t.me/Latheon" target="_blank" rel="noopener">
         <span class="x-badge" aria-hidden="true">TG</span>
-        <span><b data-xi18n="cm.tT">Latheon on Telegram</b><span class="x-h">t.me/Latheon</span><small data-xi18n="cm.tD">Announcements and questions.</small></span>
+        <span><b data-xi18n="cm.tT">LLatheon on Telegram</b><span class="x-h">t.me/Latheon</span><small data-xi18n="cm.tD">AAnnouncements and questions.</small></span>
         <span class="x-go" aria-hidden="true">→</span>
       </a>
     </div>
@@ -713,15 +675,16 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   <div class="wrap">
     <h2 class="display reveal" data-i18n="final.h2">Try it on a testnet.</h2>
     <div class="ctas reveal">
-      <a class="btn btn-gold" href="/demo/" target="_blank" rel="noopener" data-i18n="final.demo">Open the live demo</a>
+      <a class="btn btn-gold" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-i18n="hero.ctaPay">Try a QR payment</a>
+      <a class="btn btn-ghost" href="/demo/" target="_blank" rel="noopener" data-i18n="final.demo">Open the full demo</a>
       <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener" data-i18n="final.code">Read the code</a>
     </div>
   </div>
 </section>
 
 <footer>
-  <!-- x-begin --><nav class="x-pages" aria-label="Pages"><div class="wrap"><a href="/security/" data-xi18n="pg.n.sec">Security</a><a href="/developers/" data-xi18n="pg.n.dev">Developers</a><a href="/roadmap/" data-xi18n="pg.n.road">Roadmap</a><span><a href="/tokenomics/" data-xi18n="pg.n.tok">Tokenomics</a><span class="x-soon">WIP</span></span><span><a href="/partners/" data-xi18n="pg.n.par">Partners</a><span class="x-soon">WIP</span></span><span><a href="/genesis/">Genesis Cohort</a><span class="x-soon">PAUSED</span></span></div></nav><!-- x-end -->
-  <!-- x-begin --><div class="x-sup"><div class="wrap"><span data-xi18n="sup.t">Supported by the Quicknode Startup Program</span><a href="https://www.quicknode.com" target="_blank" rel="noopener" aria-label="Quicknode"><img src="/brand/quicknode-logo-white.svg" alt="Quicknode" width="102" height="16" loading="lazy" decoding="async"></a></div></div><!-- x-end -->
+  <!-- x-begin --><nav class="x-pages" aria-label="Pages"><div class="wrap"><a href="/security/" data-xi18n="pg.n.sec">SSecurity</a><a href="/developers/" data-xi18n="pg.n.dev">DDevelopers</a><a href="/roadmap/" data-xi18n="pg.n.road">RRoadmap</a><span><a href="/tokenomics/" data-xi18n="pg.n.tok">TTokenomics</a></span><span><a href="/partners/" data-xi18n="pg.n.par">PPartners</a></span><span><a href="/genesis/" data-xi18n="pg.n.gen">Take part</a></span></div></nav><!-- x-end -->
+  <!-- x-begin --><div class="x-sup"><div class="wrap"><span data-xi18n="sup.t">SSupported by the Quicknode Startup Program</span><a href="https://www.quicknode.com" target="_blank" rel="noopener" aria-label="Quicknode"><img src="/brand/quicknode-logo-white.svg" alt="Quicknode" width="102" height="16" loading="lazy" decoding="async"></a></div></div><!-- x-end -->
   <div class="wrap foot">
     <span data-i18n="footer.text">Latheon · solo project, built with AI-assisted development</span>
     <span><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X</a><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></span>
@@ -745,10 +708,10 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     en: {
       'nav.how': 'How it works', 'nav.status': 'Status', 'nav.pools': 'Pools', 'nav.demo': 'Live demo',
       'hero.eyebrow': 'Private by default · Verifiable on demand',
-      'hero.h1': 'Prove what\'s <span class="t">true</span>.<br>Reveal only what\'s <span class="v">needed</span>.',
-      'hero.lede': 'A privacy protocol on its own test chain, built on zero-knowledge proofs.',
-      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': '<span class="dot"></span>Try the live demo', 'hero.ctaPay': 'Pay by QR',
-      'hero.fine': '<b>●</b> Public prototype · testnets only · no independent audit yet', 'hero.scroll': 'SCROLL ↓',
+      'hero.h1': "Private payments.<br>You can <span class=\"t\">prove</span> them.",
+      'hero.lede': "The shop gets the exact price and does not see your address. When you need to, you prove one payment to an accountant, and only that one.",
+      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': "<span class=\"dot\"></span>Open the full demo", 'hero.ctaPay': "Try a QR payment",
+      'hero.fine': "<b>●</b> Test network · test money · no independent audit yet", 'hero.scroll': "MORE ↓",
       'how.eyebrow': 'How it works', 'how.h2': 'Three steps. Try them.', 'how.p': 'A small simulation of one pool. Nothing touches a chain.',
       'how.note': 'simulation · illustrative hashes, not Poseidon · real V8 pools hold up to 1,048,576 deposits',
       'step1.t': 'Deposit', 'step1.d': 'Lock a fixed amount. Your deposit joins the others in the tree.',
@@ -763,9 +726,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'cap.final': 'The auditor knows <b>this</b> deposit is yours. They cannot spend it.', 'chip.ds.ok': 'proven: you control it', 'chip.ds.hid': 'hidden: keys, withdrawal address, other deposits', 'cap.restart': 'Start over',
       'tag.yours': 'yours', 'tag.auditor': 'auditor sees this one', 'tree.root': 'root',
       'status.eyebrow': 'Status', 'status.h2': 'What works, what we fixed, what\'s open', 'status.p': 'Click a line for details and the source.',
-      'col.live': 'Works on testnets', 'col.fixed': 'Fixed', 'col.open': 'Still open',
-      'st.pools.t': '4 V8 pools on our test chain', 'st.pools.d': 'The current generation (circuit withdraw_v6, since 24 November 2026) on the Latheon test chain, paid in its own coin, test LTH. The V7 pools (withdraw_v5) are closed for new deposits in our interface since 25 November 2026; their notes can still be withdrawn or moved to V8. The older V5/V6 pools there and the V5 pools on Ethereum Sepolia, Arbitrum Sepolia and Robinhood Chain Testnet are frozen for deposits in our interface and kept only for withdrawals.', 'st.path.t': 'Withdrawal without a deposit (before V7)', 'st.path.d': 'In every circuit before V7 one value in the Merkle path was not limited to 0 or 1, so a crafted proof could withdraw from a pool without any deposit. Found in an internal review and reproduced locally with test tokens; no real funds were involved. Fixed in V7 (withdraw_v5); older pools are frozen for deposits.',
-      'st.router.t': 'Distribution router: any amount, one transaction', 'st.router.d': 'Splits an amount into 100 / 50 / 10 / 1 notes and deposits them in one transaction; <code>withdrawMany</code> collects several notes in one. No owner, no fee, holds no funds. Checked by hand with real proofs; the current router is V8 on our test chain (V8 skips notes already withdrawn instead of failing the batch), the V7 router is closed for new deposits, the routers on the three external testnets are deprecated. No independent review. It pays one address, so it is convenience, not privacy.',
+      'col.live': "Works on the test network", 'col.fixed': 'Fixed', 'col.open': 'Still open',
+      'st.pools.t': '4 V8 pools on our test chain', 'st.pools.d': "The current generation, open since 24 November 2026 on the Latheon test chain and paid in its own coin, test LTH. Older pools accept no new deposits in our interface; their notes can still be withdrawn.", 'st.path.t': 'Withdrawal without a deposit (before V7)', 'st.path.d': 'In every circuit before V7 one value in the Merkle path was not limited to 0 or 1, so a crafted proof could withdraw from a pool without any deposit. Found in an internal review and reproduced locally with test tokens; no real funds were involved. Fixed in V7 (withdraw_v5); older pools are frozen for deposits.',
+      'st.router.t': 'Distribution router: any amount, one transaction', 'st.router.d': "Splits an amount into 100 / 50 / 10 / 1 notes and deposits them in one transaction; <code>withdrawMany</code> collects several notes in one. No owner, no fee, holds no funds. It pays one address, so it is convenience, not privacy. No independent review.",
       'st.bind.t': 'Recipient bound to the proof', 'st.bind.d': 'The receiving address is part of the withdraw proof and cannot be swapped in transit.',
       'st.tree.t': 'On-chain Merkle tree', 'st.tree.d': 'Updated by the contract on every deposit. Up to 1,048,576 deposits per V7 or V8 pool (256 in the old V5 pools).',
       'st.disc.t': 'Selective disclosure', 'st.disc.d': 'Proves control of one specific deposit to one auditor, tied to that auditor\'s one-time code.',
@@ -777,25 +740,19 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.meta.t': 'Public metadata', 'st.meta.d': 'Timing and gas of each transaction are visible.',
       'st.report.t': 'Disclosure report for an accountant', 'st.report.d': 'Many notes in one file, each with a proof for the auditor\'s one-time code; the auditor tab checks it for free and exports CSV. Optionally shows where withdrawn notes went. Labels per project or period are the user\'s own text, not proven.',
       'st.payout.t': 'Payouts to a list of recipients', 'st.payout.d': 'One deposit session, then each recipient is paid from the pools through the relayer; a payout file lets the accountant\'s report show which withdrawal went to whom. Two live runs on 7 November 2026. Amounts stay public, so an unusual amount can be matched to its payer.',
-      'st.sdk.t': 'JavaScript SDK for V8 and V7', 'st.sdk.d': 'Deposits, withdrawals, the relayer, disclosure proofs and payouts from Node.js. Tested with real proofs on a local chain; the V7 part was run on the test chain on 6 November 2026, the V8 part (24 November 2026) only locally so far. Not on npm yet.',
+      'st.sdk.t': "JavaScript SDK", 'st.sdk.d': "Deposits, withdrawals, the relayer, disclosure proofs and payouts from Node.js. Run on the test chain with the current pools on 26 November 2026. Not on npm yet.",
       'st.relay.t': 'Gas-free withdrawals on the test chain', 'st.relay.d': 'A relayer run by the chain sends the withdrawal and pays the gas, so your wallet does not appear in it and a fresh address can receive. It cannot change the recipient, which the proof binds. It sees the recipient and your IP address. No fee.',
       'st.chain.t': 'Test chain run by us alone', 'st.chain.d': 'One sequencer, one validator and one development key control the Latheon test chain, so its availability and rules depend on us. A multisig with a timelock is planned before any production chain.',
-      'pools.eyebrow': 'Deployed', 'pools.h2': 'Live on our own test chain', 'pools.n1': 'V8 pools (current)', 'pools.n2': 'our test chain', 'pools.n3': 'token: test LTH',
-      'pools.n4': 'deprecated testnets', 'pools.router': 'Router',
-      'pools.honest': '<strong>Honest note:</strong> the pools hold mostly our own test deposits, so the crowd you hide in is close to empty. The mechanics work and can be checked on-chain; real privacy needs real users.',
-      'pools.gasNote': 'Honest gas note: measured on our test chain with V7 (27 October 2026), a router deposit of 2 notes used 1,749,602 gas for execution and 12,219,550 in total; a withdrawal of both notes with a relayer fee, 625,896 and 35,912,159. Most of the total is the charge for publishing data to the parent chain (Arbitrum Sepolia), so it depends on that chain, not on our contracts. Details in STATUS.md.',
-      'pools.show': 'Show contract addresses', 'pools.hide': 'Hide contract addresses', 'pools.copy': 'copy', 'pools.view': 'view ↗', 'pools.copied': 'Copied {what}',
-      'pools.legacy': '<strong>Security note:</strong> an internal review found a flaw in every pre-V7 circuit — a crafted proof could withdraw without a deposit. We confirmed it with a test and fixed it; the current pools are V8 (<code>withdraw_v6</code>), after the V7 pools (<code>withdraw_v5</code>, closed for new deposits since 25 November 2026); both have the fix. The older pools (V3–V6, and the pools on the three external testnets) are frozen for deposits in our interface and kept only so existing notes can be withdrawn. Their contracts cannot be paused and still accept deposits sent by other apps: do not deposit into them. Testnet only — no real funds were ever at risk. Details in STATUS.md and THREAT-MODEL.md.',
-      'final.h2': 'Try it on a testnet.', 'final.demo': 'Open the live demo', 'final.code': 'Read the code',
+      'final.h2': 'Try it on a testnet.', 'final.demo': "Open the full demo", 'final.code': 'Read the code',
       'footer.text': 'Latheon · solo project, built with AI-assisted development'
     },
     ru: {
       'nav.how': 'Как это работает', 'nav.status': 'Статус', 'nav.pools': 'Пулы', 'nav.demo': 'Живое демо',
       'hero.eyebrow': 'Приватность по умолчанию · Проверка по запросу',
-      'hero.h1': 'Докажи то, что <span class="t">правда</span>.<br>Раскрой только то, что <span class="v">нужно</span>.',
-      'hero.lede': 'Протокол приватности в собственной тестовой сети, на доказательствах с нулевым разглашением.',
-      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': '<span class="dot"></span>Попробовать живое демо', 'hero.ctaPay': 'Оплата по QR',
-      'hero.fine': '<b>●</b> Публичный прототип · только тестовые сети · независимого аудита пока нет', 'hero.scroll': 'ЛИСТАЙТЕ ↓',
+      'hero.h1': "Приватная оплата.<br>Её можно <span class=\"t\">доказать</span>.",
+      'hero.lede': "Магазин получает точную цену и не видит ваш адрес. Когда нужно, вы доказываете бухгалтеру один платёж, и только его.",
+      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': "<span class=\"dot\"></span>Открыть полное демо", 'hero.ctaPay': "Попробовать оплату по QR",
+      'hero.fine': "<b>●</b> Тестовая сеть · тестовые деньги · независимого аудита пока нет", 'hero.scroll': "ДАЛЬШЕ ↓",
       'how.eyebrow': 'Как это работает', 'how.h2': 'Три шага. Попробуйте.', 'how.p': 'Небольшая симуляция одного пула. В блокчейн ничего не уходит.',
       'how.note': 'симуляция · условные хеши, не Poseidon · настоящий пул V8 вмещает до 1 048 576 депозитов',
       'step1.t': 'Депозит', 'step1.d': 'Внесите фиксированную сумму. Ваш депозит встаёт в дерево рядом с другими.',
@@ -810,9 +767,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'cap.final': 'Аудитор знает, что <b>этот</b> депозит ваш. Потратить его он не может.', 'chip.ds.ok': 'доказано: вы его контролируете', 'chip.ds.hid': 'скрыто: ключи, адрес вывода, другие депозиты', 'cap.restart': 'Начать заново',
       'tag.yours': 'ваш', 'tag.auditor': 'аудитор видит этот', 'tree.root': 'корень',
       'status.eyebrow': 'Статус', 'status.h2': 'Что работает, что исправили, что открыто', 'status.p': 'Нажмите на строку, чтобы увидеть подробности и источник.',
-      'col.live': 'Работает в тестовых сетях', 'col.fixed': 'Исправлено', 'col.open': 'Пока открыто',
-      'st.pools.t': '4 пула V8 в нашей тестовой сети', 'st.pools.d': 'Текущее поколение (схема withdraw_v6, с 24 ноября 2026) в тестовой сети Latheon, на её родной монете, тестовом LTH. Пулы V7 (withdraw_v5) с 25 ноября 2026 закрыты для новых депозитов в нашем интерфейсе; их ноты по-прежнему можно вывести или перенести в V8. Старые пулы V5/V6 там же и пулы V5 в Ethereum Sepolia, Arbitrum Sepolia и Robinhood Chain Testnet заморожены для депозитов в нашем интерфейсе и оставлены только для вывода.', 'st.path.t': 'Вывод без депозита (до V7)', 'st.path.d': 'Во всех схемах до V7 одно значение в пути дерева Меркла не было ограничено нулём или единицей, поэтому поддельное доказательство позволяло вывести средства из пула без депозита. Найдено внутренней проверкой и воспроизведено локально на тестовых токенах; реальные средства не затронуты. Исправлено в V7 (withdraw_v5); старые пулы заморожены для депозитов.',
-      'st.router.t': 'Роутер распределения: любая сумма, одна транзакция', 'st.router.d': 'Делит сумму на ноты 100 / 50 / 10 / 1 и вносит их одной транзакцией; <code>withdrawMany</code> выводит несколько нот одной. Без владельца и комиссии, средств не хранит. Проверен вручную с настоящими доказательствами; текущий роутер — V8 в нашей тестовой сети (V8 пропускает уже выведенные ноты, а не отменяет весь пакет), роутер V7 закрыт для новых депозитов, роутеры в трёх внешних сетях сняты с эксплуатации. Независимой проверки нет. Платит на один адрес: это удобство, а не приватность.',
+      'col.live': "Работает в тестовой сети", 'col.fixed': 'Исправлено', 'col.open': 'Пока открыто',
+      'st.pools.t': '4 пула V8 в нашей тестовой сети', 'st.pools.d': "Текущее поколение, работает с 24 ноября 2026 года в тестовой сети Latheon на её монете, тестовом LTH. Старые пулы в нашем интерфейсе новых депозитов не принимают, вывести из них ноты можно.", 'st.path.t': 'Вывод без депозита (до V7)', 'st.path.d': 'Во всех схемах до V7 одно значение в пути дерева Меркла не было ограничено нулём или единицей, поэтому поддельное доказательство позволяло вывести средства из пула без депозита. Найдено внутренней проверкой и воспроизведено локально на тестовых токенах; реальные средства не затронуты. Исправлено в V7 (withdraw_v5); старые пулы заморожены для депозитов.',
+      'st.router.t': 'Роутер распределения: любая сумма, одна транзакция', 'st.router.d': "Делит сумму на ноты 100 / 50 / 10 / 1 и вносит их одной транзакцией; <code>withdrawMany</code> выводит несколько нот сразу. Нет владельца, нет комиссии, средств не хранит. Платит на один адрес, поэтому это удобство, а не приватность. Независимой проверки не было.",
       'st.bind.t': 'Получатель привязан к доказательству', 'st.bind.d': 'Адрес получателя входит в доказательство вывода, и подменить его по дороге нельзя.',
       'st.tree.t': 'Дерево Меркла в блокчейне', 'st.tree.d': 'Контракт обновляет его при каждом депозите. До 1 048 576 депозитов на пул V7 или V8 (256 в старых пулах V5).',
       'st.disc.t': 'Избирательное раскрытие', 'st.disc.d': 'Доказывает одному аудитору контроль над одним конкретным депозитом; доказательство привязано к одноразовому коду этого аудитора.',
@@ -824,25 +781,19 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.meta.t': 'Публичные метаданные', 'st.meta.d': 'Время и газ каждой транзакции видны всем.',
       'st.report.t': 'Отчёт для бухгалтера', 'st.report.d': 'Много нот в одном файле, у каждой доказательство под одноразовый код аудитора; вкладка аудитора проверяет его бесплатно и выгружает CSV. По желанию показывает, куда ушли выведенные ноты. Метки проекта или периода — текст самого пользователя, они не доказаны.',
       'st.payout.t': 'Выплаты списку получателей', 'st.payout.d': 'Один сеанс депозитов, затем каждому получателю платят из пулов через релейер; по файлу выплаты отчёт бухгалтеру показывает, какой вывод кому ушёл. Два прогона в сети 7 ноября 2026. Суммы остаются публичными, поэтому необычную сумму можно связать с плательщиком.',
-      'st.sdk.t': 'JavaScript SDK для V8 и V7', 'st.sdk.d': 'Депозиты, выводы, релейер, доказательства раскрытия и выплаты из Node.js. Проверен с настоящими доказательствами на локальной сети; часть для V7 запускалась в тестовой сети 6 ноября 2026, часть для V8 (24 ноября 2026) пока только локально. В npm пока нет.',
+      'st.sdk.t': "JavaScript SDK", 'st.sdk.d': "Депозиты, выводы, релейер, доказательства раскрытия и выплаты из Node.js. Проверен в тестовой сети с текущими пулами 26 ноября 2026 года. В npm пока нет.",
       'st.relay.t': 'Вывод без газа в тестовой сети', 'st.relay.d': 'Релейер сети отправляет вывод и платит газ: ваш кошелёк в выводе не виден, а новый адрес может получить средства. Сменить получателя он не может: получатель привязан к доказательству. Релейер видит получателя и ваш IP-адрес. Без комиссии.',
       'st.chain.t': 'Тестовую сеть ведём только мы', 'st.chain.d': 'Один секвенсер, один валидатор и один dev-ключ управляют тестовой сетью Latheon, поэтому её работа и правила зависят от нас. Перед любой боевой сетью планируется мультисиг с таймлоком.',
-      'pools.eyebrow': 'Развёрнуто', 'pools.h2': 'Работает в нашей собственной тестовой сети', 'pools.n1': 'пула V8 (текущие)', 'pools.n2': 'наша тестовая сеть', 'pools.n3': 'токен: тестовый LTH',
-      'pools.n4': 'снятые с эксплуатации сети', 'pools.router': 'Роутер',
-      'pools.honest': '<strong>Честно:</strong> в пулах в основном наши собственные тестовые депозиты, поэтому толпа, в которой вы прячетесь, почти пуста. Механика работает и проверяется в блокчейне; для настоящей приватности нужны настоящие пользователи.',
-      'pools.gasNote': 'Честно о газе: на нашей тестовой сети с V7 (27 октября 2026) депозит двух нот через роутер потратил 1 749 602 газа на исполнение и 12 219 550 всего; вывод обеих нот с комиссией релейера — 625 896 и 35 912 159. Большая часть общего числа — плата за публикацию данных в родительскую сеть (Arbitrum Sepolia), она зависит от этой сети, а не от наших контрактов. Подробности в STATUS.md.',
-      'pools.show': 'Показать адреса контрактов', 'pools.hide': 'Скрыть адреса контрактов', 'pools.copy': 'копировать', 'pools.view': 'смотреть ↗', 'pools.copied': 'Скопировано: {what}',
-      'pools.legacy': '<strong>О безопасности:</strong> внутренняя проверка нашла в схеме всех пулов до V7 ошибку — поддельное доказательство позволяло вывести средства без депозита. Мы подтвердили её тестом и исправили; текущие пулы — V8 (<code>withdraw_v6</code>), до них были пулы V7 (<code>withdraw_v5</code>, с 25 ноября 2026 закрыты для новых депозитов); в обоих ошибка исправлена. Старые пулы (V3–V6 и пулы в трёх внешних тестовых сетях) заморожены для депозитов в нашем интерфейсе и оставлены только для вывода уже внесённых нот. Их контракты нельзя поставить на паузу, и через другие приложения они по-прежнему принимают депозиты: не вносите в них средства. Только тестовая сеть — реальные средства никогда не были под угрозой. Подробности в STATUS.md и THREAT-MODEL.md.',
-      'final.h2': 'Попробуйте в тестовой сети.', 'final.demo': 'Открыть живое демо', 'final.code': 'Читать код',
+      'final.h2': 'Попробуйте в тестовой сети.', 'final.demo': "Открыть полное демо", 'final.code': 'Читать код',
       'footer.text': 'Latheon · соло-проект, созданный с помощью ИИ-разработки'
     },
     zh: {
       'nav.how': '工作原理', 'nav.status': '状态', 'nav.pools': '资金池', 'nav.demo': '实时演示',
       'hero.eyebrow': '默认隐私 · 按需验证',
-      'hero.h1': '证明<span class="t">真实</span>之事。<br>只披露<span class="v">必要</span>之事。',
-      'hero.lede': '运行在自有测试链上、基于零知识证明的隐私协议。',
-      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': '<span class="dot"></span>体验实时演示', 'hero.ctaPay': '扫码支付',
-      'hero.fine': '<b>●</b> 公开原型 · 仅限测试网 · 尚无独立审计', 'hero.scroll': '向下滚动 ↓',
+      'hero.h1': "隐私支付。<br>而且<span class=\"t\">可以证明</span>。",
+      'hero.lede': "商家收到准确的金额，但看不到您的地址。需要时，您可以向会计证明某一笔付款，且仅限这一笔。",
+      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': "<span class=\"dot\"></span>打开完整演示", 'hero.ctaPay': "试用扫码支付",
+      'hero.fine': "<b>●</b> 测试网络 · 测试币 · 尚无独立审计", 'hero.scroll': "更多 ↓",
       'how.eyebrow': '工作原理', 'how.h2': '三个步骤，亲自试试。', 'how.p': '一个资金池的小型模拟，不涉及任何链上操作。',
       'how.note': '模拟 · 示意哈希，非 Poseidon · 真实 V8 资金池最多可容纳 1,048,576 笔存款',
       'step1.t': '存款', 'step1.d': '锁入固定金额。您的存款与其他存款一起加入树中。',
@@ -857,9 +808,9 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'cap.final': '审计方知道<b>这笔</b>存款属于您，但无法动用它。', 'chip.ds.ok': '已证明：您控制它', 'chip.ds.hid': '隐藏：密钥、取款地址、其他存款', 'cap.restart': '重新开始',
       'tag.yours': '您的', 'tag.auditor': '审计方看到的是这一笔', 'tree.root': '根',
       'status.eyebrow': '状态', 'status.h2': '哪些已可用，哪些已修复，哪些仍待解决', 'status.p': '点击任一行查看详情和来源。',
-      'col.live': '已在测试网运行', 'col.fixed': '已修复', 'col.open': '仍待解决',
-      'st.pools.t': '我们测试链上的 4 个 V8 资金池', 'st.pools.d': 'Latheon 测试链上的当前一代（电路 withdraw_v6，自 2026 年 11 月 24 日起），使用其原生币测试 LTH。自 2026 年 11 月 25 日起，V7 资金池（withdraw_v5）在我们的界面中停止接受新存款；其凭证仍可取出或迁移到 V8。该链上较旧的 V5/V6 资金池，以及 Ethereum Sepolia、Arbitrum Sepolia 和 Robinhood Chain Testnet 上的 V5 资金池已在我们的界面中冻结存款，仅保留用于取款。', 'st.path.t': '无需存款即可取款（V7 之前）', 'st.path.d': '在 V7 之前的所有电路中，默克尔路径中的一个值没有被限制为 0 或 1，因此精心构造的证明可以在没有任何存款的情况下从资金池取款。由内部审查发现，并在本地用测试代币复现；未涉及真实资金。已在 V7（withdraw_v5）中修复；旧资金池已冻结存款。',
-      'st.router.t': '分配路由合约：任意金额，一笔交易', 'st.router.d': '把金额拆分为 100 / 50 / 10 / 1 的票据并在一笔交易中存入；<code>withdrawMany</code> 可在一笔交易中提取多张票据。无所有者、无手续费、不持有资金。已用真实证明手动验证；当前路由合约为我们测试链上的 V8（V8 会跳过已取出的票据，而不是让整批失败），V7 路由合约已停止新存款；三个外部测试网上的路由合约已弃用。尚无独立审查。它付给同一个地址，因此方便但不隐私。',
+      'col.live': "在测试网络上可用", 'col.fixed': '已修复', 'col.open': '仍待解决',
+      'st.pools.t': '我们测试链上的 4 个 V8 资金池', 'st.pools.d': "当前一代，自 2026 年 11 月 24 日起在 Latheon 测试链上运行，使用该链自己的测试币 LTH。旧资金池在我们的界面中不再接受新存款，但仍可取出其中的凭证。", 'st.path.t': '无需存款即可取款（V7 之前）', 'st.path.d': '在 V7 之前的所有电路中，默克尔路径中的一个值没有被限制为 0 或 1，因此精心构造的证明可以在没有任何存款的情况下从资金池取款。由内部审查发现，并在本地用测试代币复现；未涉及真实资金。已在 V7（withdraw_v5）中修复；旧资金池已冻结存款。',
+      'st.router.t': '分配路由合约：任意金额，一笔交易', 'st.router.d': "把金额拆分为 100 / 50 / 10 / 1 的凭证并在一笔交易中存入；<code>withdrawMany</code> 可一次取出多张凭证。没有所有者，不收费，不持有资金。它向一个地址付款，因此只是方便，并不增加隐私。未经独立审查。",
       'st.bind.t': '接收地址与证明绑定', 'st.bind.d': '接收地址是取款证明的一部分，传输途中无法被替换。',
       'st.tree.t': '链上 Merkle 树', 'st.tree.d': '每次存款时由合约更新。每个 V7 或 V8 资金池最多可容纳 1,048,576 笔存款（旧 V5 资金池为 256 笔）。',
       'st.disc.t': '选择性披露', 'st.disc.d': '向一位审计方证明对某一笔特定存款的控制权，并与该审计方的一次性代码绑定。',
@@ -871,16 +822,10 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'st.meta.t': '元数据公开', 'st.meta.d': '每笔交易的时间和 Gas 对所有人可见。',
       'st.report.t': '面向会计的披露报告', 'st.report.d': '一个文件包含多个凭证，每个凭证都有针对审计人员一次性代码的证明；审计标签页免费验证并导出 CSV。可选显示已取出凭证的去向。项目或期间标签是用户自己的文字，未经证明。',
       'st.payout.t': '向收款人列表付款', 'st.payout.d': '一次存款，然后通过中继器从资金池向每位收款人付款；借助付款文件，会计报告可显示每笔取款付给了谁。2026 年 11 月 7 日已在链上运行两次。金额仍是公开的，因此特殊金额可能与付款人对应起来。',
-      'st.sdk.t': '适用于 V8 和 V7 的 JavaScript SDK', 'st.sdk.d': '在 Node.js 中完成存款、取款、中继器、披露证明和批量付款。已在本地链上用真实证明测试；V7 部分于 2026 年 11 月 6 日在测试链上运行，V8 部分（2026 年 11 月 24 日）目前仅在本地测试。尚未发布到 npm。',
+      'st.sdk.t': "JavaScript SDK", 'st.sdk.d': "可在 Node.js 中完成存款、取款、中继、披露证明和批量付款。已于 2026 年 11 月 26 日在测试链上用当前资金池运行。尚未发布到 npm。",
       'st.relay.t': '测试链上免 Gas 取款', 'st.relay.d': '由链运营的中继器发送取款并支付 Gas，因此您的钱包不会出现在取款中，新地址也能直接收款。中继器无法更改收款人，收款人已绑定在证明中。中继器能看到收款人和您的 IP 地址。不收手续费。',
       'st.chain.t': '测试链目前仅由我们运营', 'st.chain.d': 'Latheon 测试链由一个排序器、一个验证者和一把开发密钥控制，因此其可用性和规则取决于我们。在任何正式链之前，计划改为带时间锁的多签。',
-      'pools.eyebrow': '已部署', 'pools.h2': '在我们自己的测试链上运行', 'pools.n1': 'V8 资金池（当前）', 'pools.n2': '我们的测试链', 'pools.n3': '代币：测试 LTH',
-      'pools.n4': '已弃用的测试网', 'pools.router': '路由',
-      'pools.honest': '<strong>坦诚说明：</strong>资金池中主要是我们自己的测试存款，因此您所隐藏其中的人群几乎是空的。机制可用且可在链上验证；真正的隐私需要真实用户。',
-      'pools.gasNote': '关于 Gas 的坦诚说明：在我们的测试链上使用 V7 实测（2026 年 10 月 27 日），通过路由存入 2 个凭证的执行 Gas 为 1,749,602，总计 12,219,550；带中继费取出这两个凭证为 625,896 和 35,912,159。总量的大部分是向父链（Arbitrum Sepolia）发布数据的费用，取决于该链而非我们的合约。详见 STATUS.md。',
-      'pools.show': '显示合约地址', 'pools.hide': '隐藏合约地址', 'pools.copy': '复制', 'pools.view': '查看 ↗', 'pools.copied': '已复制 {what}',
-      'pools.legacy': '<strong>安全说明：</strong>一次内部审查发现所有 V7 之前的电路存在缺陷——精心构造的证明可在未存款的情况下取款。我们已通过测试确认并修复；当前资金池为 V8（<code>withdraw_v6</code>），此前为 V7 资金池（<code>withdraw_v5</code>，自 2026 年 11 月 25 日起停止新存款）；两者均已修复。较旧的资金池（V3–V6 以及三个外部测试网上的资金池）已在我们的界面中冻结存款，仅保留用于取出已有凭证。这些合约无法暂停，仍会接受其他应用发起的存款：请勿向其存款。仅测试网——真实资金从未面临风险。详见 STATUS.md 和 THREAT-MODEL.md。',
-      'final.h2': '在测试网上试试。', 'final.demo': '打开实时演示', 'final.code': '阅读代码',
+      'final.h2': '在测试网上试试。', 'final.demo': "打开完整演示", 'final.code': '阅读代码',
       'footer.text': 'Latheon · 个人项目，借助 AI 辅助开发构建'
     }
   };
@@ -1049,95 +994,13 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     }).join('');
   }
 
-  /* ---------- pools (from sdk/deployments.json, 2026-10-20) ---------- */
-  var NETS = {
-    'latheon-testnet': ['Latheon Testnet', 'https://explorer.testnet.latheon.xyz'],
-    'ethereum-sepolia': ['Ethereum Sepolia (deprecated)', 'https://sepolia.etherscan.io'],
-    'arbitrum-sepolia': ['Arbitrum Sepolia (deprecated)', 'https://sepolia.arbiscan.io'],
-    'robinhood-testnet': ['Robinhood Chain Testnet (deprecated)', 'https://explorer.testnet.chain.robinhood.com']
-  };
-  var POOLS = [
-    ['latheon-testnet','LTH · V8',100,'0x4E1D43E3eDA3c86926e2c1FCE7a4a0a2062F0947'],
-    ['latheon-testnet','LTH · V8',50,'0x23eb645317752150b69E2Ad248e4f79A383FDC1f'],
-    ['latheon-testnet','LTH · V8',10,'0xC8841c395ECFa12EF22507d81Dc5E50dd5de4eD3'],
-    ['latheon-testnet','LTH · V8',1,'0xC6923cA39b69155e5261DE6EA9a7ddF7f1Ab4e6d'],
-    ['latheon-testnet','LTH · V7 (deposits closed)',100,'0x53a11072B55761Bc5e17C5B4c150a0443A7dA6ae'],
-    ['latheon-testnet','LTH · V7 (deposits closed)',50,'0x5A3DA32BCc848a81A3a379620120ae06DfA7C657'],
-    ['latheon-testnet','LTH · V7 (deposits closed)',10,'0xAe33ac9C4D5Ff55D571a0a2Ae4E6e96Db006A429'],
-    ['latheon-testnet','LTH · V7 (deposits closed)',1,'0x358A6567F8Fd54D1d70482616dd24d0FeDD2678A'],
-    ['latheon-testnet','LTH · V6 (frozen)',100,'0xB4035F257793bB7323f9373Af41e5298b04A80dF'],
-    ['latheon-testnet','LTH · V6 (frozen)',50,'0xd3915aE31f08549cC957EF6bD9ea9104F24aD60C'],
-    ['latheon-testnet','LTH · V6 (frozen)',10,'0x002B880740926A37da5b6f56faDbFD79400c759d'],
-    ['latheon-testnet','LTH · V6 (frozen)',1,'0x3c1E793714E0af7d9BC30508fEeD3E062Ea5b260'],
-    ['latheon-testnet','LTH · V5 (frozen)',100,'0xf10AF1771450c528fee0c5435D3E4f4214073aFe'],
-    ['latheon-testnet','LTH · V5 (frozen)',50,'0x4D9b9624418e2E91a38122D53e2A12eE028194b3'],
-    ['latheon-testnet','LTH · V5 (frozen)',10,'0xc27DfC8A1CfD74D0D5645198Fb0d8B6b50292618'],
-    ['latheon-testnet','LTH · V5 (frozen)',1,'0xD01D19B9D296299619f681b842b3b61C79736F3a'],
-    ['ethereum-sepolia','LTH (frozen)',100,'0x851981f6a35EB0D91d927c0e854774f5d0ce6233'],
-    ['ethereum-sepolia','LTH (frozen)',50,'0x09d3D081195304FD83bb79e4b5B97344cE5e89b4'],
-    ['ethereum-sepolia','LTH (frozen)',10,'0x4402b051482B0304A118A4F8A8bb10095127499D'],
-    ['ethereum-sepolia','LTH (frozen)',1,'0x640A19F322d7D13779AcF8d64f64Efb3fF2cf876'],
-    ['arbitrum-sepolia','LTH (frozen)',100,'0x5E81DB3aE24B5B6d7E4d853933EF37b55d2ccDC7'],
-    ['arbitrum-sepolia','LTH (frozen)',50,'0xded64ec452C95bA69Fe80d51447cb8c4953E52C0'],
-    ['arbitrum-sepolia','LTH (frozen)',10,'0xe41964e7A9CBc9E2fE618a09a3692e8430c25cA5'],
-    ['arbitrum-sepolia','LTH (frozen)',1,'0x4480012096726C670A2C89E05AA37DF7258EF26a'],
-    ['robinhood-testnet','LTH (frozen)',100,'0x9d047AdA4e33D28fBd86220f3F899A7Df7e3360C'],
-    ['robinhood-testnet','LTH (frozen)',50,'0x288b8E0281b85118135F7bd55902f7167EAe5169'],
-    ['robinhood-testnet','LTH (frozen)',10,'0x362ceAD7a6bB1b99a69b6Eebc75e37a42d82F5F6'],
-    ['robinhood-testnet','LTH (frozen)',1,'0x24a394Fe56464A79A63Adbc57B785d599c3c0074'],
-    ['robinhood-testnet','USDG (frozen)',100,'0x6513862b2153c6AFd56C00B798a859548b0181e7'],
-    ['robinhood-testnet','USDG (frozen)',50,'0xF4ab260E65D7c6bEE3D1192d2Cef677199B1f214'],
-    ['robinhood-testnet','USDG (frozen)',10,'0xaA16653312E033623a6CD0D1f7DEFDFc21f30461'],
-    ['robinhood-testnet','USDG (frozen)',1,'0xc5C7Aa68BF65df8c7877809C21ceaa7E881ed1C4']
-  ];
-  /* distribution routers, one per token set (docs/distribution-pool-deployments.md) */
-  var ROUTERS = [
-    ['latheon-testnet','LTH · V8','0xBF4eD99D217e3F38522ddb19C6a1692a8EA71C01'],
-    ['latheon-testnet','LTH · V7 (deposits closed)','0x1D1189D5399B24BB40858AEACDb649977b596Cf2'],
-    ['latheon-testnet','LTH · V6 (frozen)','0x93963CF193DD6a961eFEA8311b0834EE31518150'],
-    ['latheon-testnet','LTH · V5 (frozen)','0x0C3475657D4Bd198efe068dDB064725B6514FB04'],
-    ['ethereum-sepolia','LTH (frozen)','0xC12095a1e7fAc20E827a93933576469e1122eB61'],
-    ['arbitrum-sepolia','LTH (frozen)','0x284985291A32cf0cfE48F6CA128615983952350e'],
-    ['robinhood-testnet','LTH (frozen)','0x006da9E656581A7740856aA89c690b3Abd296c30'],
-    ['robinhood-testnet','USDG (frozen)','0xded64ec452C95bA69Fe80d51447cb8c4953E52C0']
-  ];
-  var toastT, currentNet = null;
-  function toast(m) { var el2 = $('toast'); el2.textContent = m; el2.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el2.classList.remove('on'); }, 1500); }
-  function copy(text, label) {
-    var ok = function () { toast(t('pools.copied', { what: label })); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, ok); else ok();
-  }
-  function renderNet(net) {
-    currentNet = net;
-    $('netTabs').innerHTML = Object.keys(NETS).map(function (k) { return '<button class="tab" role="tab" aria-selected="' + (k === net) + '" data-net="' + k + '">' + NETS[k][0] + '</button>'; }).join('');
-    $('netTabs').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { renderNet(b.dataset.net); }); });
-    $('poolRows').innerHTML = POOLS.filter(function (p) { return p[0] === net; }).map(function (p) {
-      return '<div class="prow"><span class="amt">' + p[2] + ' ' + p[1] + '</span><span class="addr" title="' + p[3] + '">' + p[3] + '</span>' +
-        '<button data-a="' + p[3] + '" data-l="' + p[2] + ' ' + p[1] + ' · ' + NETS[net][0] + '">' + t('pools.copy') + '</button>' +
-        '<a href="' + NETS[net][1] + '/address/' + p[3] + '" target="_blank" rel="noopener">' + t('pools.view') + '</a></div>';
-    }).join('') + ROUTERS.filter(function (r) { return r[0] === net; }).map(function (r) {
-      return '<div class="prow router"><span class="amt">' + t('pools.router') + ' ' + r[1] + '</span><span class="addr" title="' + r[2] + '">' + r[2] + '</span>' +
-        '<button data-a="' + r[2] + '" data-l="' + t('pools.router') + ' ' + r[1] + ' · ' + NETS[net][0] + '">' + t('pools.copy') + '</button>' +
-        '<a href="' + NETS[net][1] + '/address/' + r[2] + '" target="_blank" rel="noopener">' + t('pools.view') + '</a></div>';
-    }).join('');
-    $('poolRows').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { copy(b.dataset.a, b.dataset.l); }); });
-  }
-  function syncPoolsBtn() { $('showPools').textContent = t($('poolTable').classList.contains('open') ? 'pools.hide' : 'pools.show'); }
-  $('showPools').addEventListener('click', function () {
-    var tb = $('poolTable'), open = !tb.classList.contains('open');
-    tb.classList.toggle('open', open); this.setAttribute('aria-expanded', open);
-    syncPoolsBtn();
-    if (open && !$('poolRows').children.length) renderNet('latheon-testnet');
-  });
-
   /* ---------- language switching ---------- */
   function setLanguage(lang) {
     LANG = I18N[lang] ? lang : 'en';
     try { localStorage.setItem('latheon-lang', LANG); } catch (e) {}
     $('langSelect').value = LANG;
     applyStatic();
-    renderCols(); syncPoolsBtn();
-    if (currentNet) renderNet(currentNet);
+    renderCols();
     showRoot(); if (tagKey) tag.textContent = t(tagKey);
     redrawCaption();
   }
@@ -1147,7 +1010,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
     var lang = saved || (navigator.language || 'en').slice(0, 2);
     LANG = I18N[lang] ? lang : 'en';
     $('langSelect').value = LANG;
-    applyStatic(); renderCols(); syncPoolsBtn();
+    applyStatic(); renderCols();
     $('langSelect').addEventListener('change', function () { setLanguage(this.value); });
   })();
 
@@ -1168,6 +1031,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var X = {
     en: {
+      'dr.eyebrow': "Start here", 'dr.h2': "What brings you here?", 'dr.1t': "I want to try it", 'dr.1d': "Pay a shop by QR code or check a payment. Test money, nothing to install.", 'dr.1g': "See how to try →", 'dr.2t': "I am a developer", 'dr.2d': "Addresses of the current pools, the SDK and how to connect to the test network.", 'dr.2g': "For developers →", 'dr.3t': "Partner or investor", 'dr.3d': "What works, what is missing, the plan and a contact, on one page.", 'dr.3g': "Open the overview →", 'rl.eyebrow': "QR payment", 'rl.h2': "Three roles, one payment", 'rl.p': "Open each role in its own tab or on another phone.", 'rl.1t': "1. The shop", 'rl.1d': "Enters the price and shows a QR code. The price cannot be changed.", 'rl.1g': "Open the shop →", 'rl.2t': "2. The customer", 'rl.2d': "Scans and pays from the phone. The shop does not see the address. The change comes back.", 'rl.2g': "Open the wallet →", 'rl.3t': "3. The accountant", 'rl.3d': "Checks one payment, if the customer agrees. Cannot spend the money.", 'rl.3g': "Check a payment →", 'rl.tipT': "A new wallet is empty.", 'rl.tip1': "Get test coins from the", 'rl.tipF': "faucet", 'rl.tip2': ", deposit them in the", 'rl.tipM': "demo", 'rl.tip3': " and add the key from the demo to the wallet.", 'fc.eyebrow': "Today", 'fc.h2': "What there is right now", 'fc.1n': "≈ 4 s", 'fc.1d': "from Pay to Paid: one note, one phone, measured on 26 December 2026", 'fc.2n': "4", 'fc.2d': "current pools on our own test network: 100, 50, 10 and 1 LTH", 'fc.3n': "0", 'fc.3d': "independent audits. Do not use it with real money", 'nw.16t': "The next version: no trusted setup", 'nw.16d': "Decision: no real money on the proof system used today (Groth16 over BN254). The next version is planned on STARK proofs. It is in research.",
       'why.eyebrow': 'Why it matters', 'why.h2': 'Privacy and proof, at the same time',
       'why.p': 'Public chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.',
       'why.c1': 'Public ledger', 'why.c2': 'Privacy-only pool',
@@ -1175,40 +1039,24 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'why.r2': 'Prove one deposit to one chosen auditor', 'why.r2a': 'Only because it is public to all', 'why.r2b': 'Only by sharing the secret', 'why.r2c': 'With a zero-knowledge proof',
       'why.r3': 'What the auditor can do with it', 'why.r3a': '—', 'why.r3b': 'The secret also lets them spend', 'why.r3c': 'Verify, nothing more',
       'why.fine': 'General categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.',
-      'uc.eyebrow': 'Designed for', 'uc.h2': 'Where selective disclosure fits', 'uc.p': 'Use cases the design targets. These are not live integrations.',
-      'uc.1t': 'Private payouts', 'uc.1d': 'Pay many recipients from one pool without publishing a map of who paid whom. In the demo since 7 November 2026; amounts stay public.',
-      'uc.2t': 'Business payments', 'uc.2d': 'Keep supplier and treasury flows off the public map while settling on a public chain.',
-      'uc.3t': 'Audit on request', 'uc.3d': 'Prove one specific payment to an auditor or counterparty, and nothing else.',
       'vf.eyebrow': 'Verify it yourself', 'vf.h2': 'Don\'t trust the page. Check the chain.',
-      'vf.p': 'Live numbers read directly from each network\'s pool contracts, plus the code and the status document.',
+      'vf.p': "The number of deposits is read directly from the pool contracts of our test chain. The code and the status document are open.",
       'fd.eyebrow': 'Founder', 'fd.h2': 'Who builds Latheon', 'fd.name': 'Vladimir Smirnov, founder of Latheon',
       'fd.p1': 'Crypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.',
-      'fd.p2': 'Latheon is a privacy protocol on Ethereum, built and maintained by me alone. It is live on testnets only, and the long-term goal is a Layer 2 where privacy is the default. Before this I worked as a lead auditor in a control and audit department and studied public administration. That background shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.',
+      'fd.p2': "I build and maintain Latheon alone. It works on a test network only; the long-term goal is a network where privacy is the default. Before this I was a financial auditor for ten years. That shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.",
       'vf.old': '(deprecated)', 'vf.deps': 'deposits in the pools', 'vf.na': 'network not responding — open the explorer', 'vf.code': 'Source code ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': 'Threat model ↗',
       'cm.eyebrow': 'Follow the build', 'cm.h2': 'Updates, as they happen', 'cm.p': 'Progress, measurements and fixes are posted on X and in Telegram.',
       'cm.xT': 'Latheon on X', 'cm.xD': 'Project updates and measured numbers.', 'cm.tT': 'Latheon on Telegram', 'cm.tD': 'Announcements and questions.',
       'tc.live': 'LIVE', 'tc.title': 'Latheon test chain is open.', 'tc.sub': 'Withdrawals without a wallet, through the relayer.', 'tc.demo': 'Try it in the demo', 'tc.pay': 'Pay by QR', 'tc.faucet': 'Faucet', 'tc.bridge': 'Bridge', 'tc.explorer': 'Explorer', 'tc.connect': 'Connect',
-      'nw.eyebrow': 'Latest updates', 'nw.h2': 'What changed recently', 'nw.p': 'Dated milestones, each confirmed by transactions. Full history on the roadmap.',
-      'nw.15t': "Private QR payments", 'nw.15d': "Built at the ETHChiangmai hackathon. The shop shows a QR code with the price, the phone pays from the private pools, and the change comes back to the customer as new private notes. The shop gets the exact price and does not see the customer’s address; the amount is public. The customer can prove one payment to an accountant. Checked with real payments on the test chain; not reviewed.",
-      'nw.14t': "The SDK runs V8 on the test chain; V8 tests in CI", 'nw.14d': "The JavaScript SDK made V8 router deposits and withdrawals on the test chain, through the relayer and from a wallet, with a payment reference, a disclosure and a withdrawal receipt accepted by the on-chain verifiers. V8 circuit, contract and SDK tests now run in CI on every change. Not on npm; no audit.",
-      'nw.13t': "Internal review of V8; V7 deposits closed", 'nw.13d': "An internal review of V8 (not an audit) found no critical or high issues in the circuits and contracts. It found three medium ones off-chain, all fixed: a recipient contract could make the relayer pay for a withdrawal that fails only on chain, again and again; the demo could lose a fresh note if the wallet replaced the deposit transaction; a copy of someone’s commitment in another pool could hide a note in the wallet view. New deposits now go to V8 only.",
-      'nw.12t': "V8 pools on the test chain", 'nw.12d': "A new contract generation: hashes with domain tags, a nullifier tied to its pool and chain, and the recipient, relayer, fee, a payment reference and the destination chain bound into every proof. The pools keep every root, and withdrawals cannot be paused. Deployed and checked with real proofs; development keys, not reviewed.",
-      'nw.11t': 'Arbitrum\u2019s own bridge works with the test chain', 'nw.11d': 'Added in the settings of bridge.arbitrum.io (config on the developers page), it moved 1 LTH from Arbitrum Sepolia to the test chain in seconds and 1 LTH back, claimed about four hours later. The faucet now gives 300 LTH per address a day.',
-      'nw.10t': 'A withdrawal without our RPC or relayer', 'nw.10d': 'A pool withdrawal was sent through the test chain inbox on Arbitrum Sepolia and executed on the test chain, so a refusal by our RPC or relayer cannot stop one. Forcing a transaction in with the sequencer stopped takes 96 hours and is not tested; leaving the chain still depends on our validator.',
-      'nw.9t': 'Delayed withdrawals, and reads that name no note', 'nw.9d': 'The relayer can send a withdrawal at a random moment within up to 24 hours, so the time of your visit and the time of the withdrawal differ; it still sees when you asked. The demo and the SDK no longer ask the node about single notes. Both checked with live transactions.',
-      'nw.7t': 'Payouts to a list of recipients', 'nw.7d': 'Pay salaries or vendors from the pools: one deposit session, then each recipient is paid through the relayer, and one report shows the accountant which withdrawal went to whom. Two live runs with three recipients each. Amounts stay public.',
-      'nw.8t': 'SDK run on the test chain', 'nw.8d': 'The JavaScript SDK for V7 made router deposits and withdrawals on the test chain, including a three-note batch through the relayer. Not on npm yet.',
-      'nw.5t': 'Disclosure report for an accountant or auditor', 'nw.5d': 'Prove many deposits at once: one file with a proof per note, made for the auditor\'s one-time code; the auditor tab checks it for free and exports CSV. Optionally, where withdrawn notes went.',
-      'nw.6t': 'Throughput test of the test chain', 'nw.6d': 'From one server with our own wallets: up to about 2,380 deposits and 7,680 plain transfers a minute, no failures up to 32 wallets. Lower bounds, not the limit: the load generator shared the server.',
-      'nw.1t': 'V7: fixed a flaw in all earlier pools', 'nw.1d': 'An internal review found that every circuit before V7 let a crafted proof withdraw without a deposit. Reproduced with test tokens, fixed in V7 and deployed on the test chain; older pools are frozen for deposits.',
-      'nw.2t': 'Larger pools: 1,048,576 deposits each', 'nw.2d': 'Trees 20 levels deep instead of 8, and the relayer\'s fee bound into the proof (V6). Both carried over to V7.',
-      'nw.3t': 'Bridge page live', 'nw.3d': 'Move test LTH between Arbitrum Sepolia and the test chain from your wallet. A 100 LTH round trip was confirmed; a withdrawal takes about two hours.',
-      'nw.4t': 'Relayer live on the test chain', 'nw.4d': 'Withdraw to a fresh address without a wallet or gas: the chain\'s relayer sends the transaction. It cannot change the recipient, which the proof binds.',
+      'nw.eyebrow': 'Latest updates', 'nw.h2': 'What changed recently', 'nw.p': "The main milestones. The full history is on the roadmap.",
+      'nw.15t': "Private QR payments", 'nw.15d': "Built at the ETHChiangmai hackathon: exact price, change back to the customer, and a proof of one payment. The amount is public. Checked with real payments on the test network; not reviewed.",
+      'nw.12t': "V8 pools on the test chain", 'nw.12d': "The current pools. A proof fits only one pool, one recipient and one network, and withdrawals cannot be paused. Development keys, not reviewed.",
       'nw.all': 'Full roadmap →', 'nw.exp': 'Open the explorer ↗',
       'pg.sec': 'Full security model →', 'pg.road': 'Roadmap →', 'pg.dev': 'All deployments →',
-      'sup.t': 'Supported by the Quicknode Startup Program', 'pg.n.sec': 'Security', 'pg.n.dev': 'Developers', 'pg.n.road': 'Roadmap', 'pg.n.tok': 'Tokenomics', 'pg.n.par': 'Partners'
+      'sup.t': 'Supported by the Quicknode Startup Program', 'pg.n.sec': 'Security', 'pg.n.dev': 'Developers', 'pg.n.road': 'Roadmap', 'pg.n.tok': 'Tokenomics', 'pg.n.gen': "Take part", 'pg.n.par': "Partners and investors"
     },
     ru: {
+      'dr.eyebrow': "Начните здесь", 'dr.h2': "Зачем вы пришли?", 'dr.1t': "Хочу попробовать", 'dr.1d': "Оплатить в магазине по QR или проверить платёж. Деньги тестовые, устанавливать ничего не нужно.", 'dr.1g': "Как попробовать →", 'dr.2t': "Я разработчик", 'dr.2d': "Адреса текущих пулов, SDK и подключение к тестовой сети.", 'dr.2g': "Разработчикам →", 'dr.3t': "Партнёр или инвестор", 'dr.3d': "Что работает, чего ещё нет, план и контакт на одной странице.", 'dr.3g': "Открыть обзор →", 'rl.eyebrow': "Оплата по QR", 'rl.h2': "Три роли, один платёж", 'rl.p': "Откройте каждую роль в своей вкладке или на другом телефоне.", 'rl.1t': "1. Магазин", 'rl.1d': "Вводит цену и показывает QR-код. Изменить цену нельзя.", 'rl.1g': "Открыть магазин →", 'rl.2t': "2. Покупатель", 'rl.2d': "Сканирует и платит с телефона. Магазин не видит адрес. Сдача возвращается.", 'rl.2g': "Открыть кошелёк →", 'rl.3t': "3. Бухгалтер", 'rl.3d': "Проверяет один платёж, если покупатель согласен. Потратить деньги не может.", 'rl.3g': "Проверить платёж →", 'rl.tipT': "Новый кошелёк пуст.", 'rl.tip1': "Возьмите тестовые монеты в", 'rl.tipF': "кране", 'rl.tip2': ", внесите их в", 'rl.tipM': "демо", 'rl.tip3': " и добавьте ключ из демо в кошелёк.", 'fc.eyebrow': "Сегодня", 'fc.h2': "Что есть прямо сейчас", 'fc.1n': "≈ 4 с", 'fc.1d': "от «Оплатить» до «Оплачено»: одна нота, один телефон, замер 26 декабря 2026", 'fc.2n': "4", 'fc.2d': "текущих пула в нашей тестовой сети: 100, 50, 10 и 1 LTH", 'fc.3n': "0", 'fc.3d': "независимых аудитов. Настоящие деньги использовать нельзя", 'nw.16t': "Следующая версия: без доверенной настройки", 'nw.16d': "Решение: не работать с настоящими деньгами на сегодняшней системе доказательств (Groth16 на BN254). Следующая версия планируется на доказательствах STARK. Она в исследовании.",
       'why.eyebrow': 'Зачем это нужно', 'why.h2': 'Приватность и доказательство одновременно',
       'why.p': 'Публичные блокчейны показывают всё всем. Пулы «только приватность» скрывают всё, и чтобы что-то доказать, приходится отдавать контроль. Latheon сделан для пространства между ними.',
       'why.c1': 'Публичный реестр', 'why.c2': 'Пул «только приватность»',
@@ -1216,40 +1064,24 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'why.r2': 'Доказать один депозит одному аудитору', 'why.r2a': 'Только потому, что всё публично', 'why.r2b': 'Только отдав секрет', 'why.r2c': 'Доказательством с нулевым разглашением',
       'why.r3': 'Что аудитор может с этим сделать', 'why.r3a': '—', 'why.r3b': 'Секрет позволяет ему и потратить', 'why.r3c': 'Только проверить',
       'why.fine': 'Это общие категории, а не конкретные продукты. Latheon — прототип в тестовых сетях; что ещё не сделано, перечислено в разделе «Статус».',
-      'uc.eyebrow': 'Для чего спроектировано', 'uc.h2': 'Где нужно избирательное раскрытие', 'uc.p': 'Сценарии, на которые рассчитан дизайн. Это не действующие интеграции.',
-      'uc.1t': 'Приватные выплаты', 'uc.1d': 'Платите многим получателям из одного пула, не публикуя карту «кто кому платил». В демо с 7 ноября 2026; суммы остаются публичными.',
-      'uc.2t': 'Платежи бизнеса', 'uc.2d': 'Потоки к поставщикам и казначейству не попадают на публичную карту, а расчёт идёт в публичном блокчейне.',
-      'uc.3t': 'Аудит по запросу', 'uc.3d': 'Докажите аудитору или контрагенту один конкретный платёж — и ничего больше.',
       'vf.eyebrow': 'Проверьте сами', 'vf.h2': 'Не верьте странице. Проверьте блокчейн.',
-      'vf.p': 'Живые цифры прямо из контрактов пулов в каждой сети, а также код и документ о статусе.',
+      'vf.p': "Число депозитов читается прямо из контрактов пулов нашей тестовой сети. Код и документ о статусе открыты.",
       'fd.eyebrow': 'Основатель', 'fd.h2': 'Кто создаёт Latheon', 'fd.name': 'Владимир Смирнов, основатель Latheon',
       'fd.p1': 'В крипто-индустрии не хватает приватности. Когда все операции открыты, люди и организации могут быть скомпрометированы, а их данные могут попасть к мошенникам. Я знал, как снизить этот риск, и решил это сделать.',
-      'fd.p2': 'Latheon — протокол приватности на Ethereum, который я создаю и поддерживаю один. Сейчас он работает только в тестовых сетях, а долгосрочная цель — L2 с приватностью по умолчанию. До этого я работал ведущим аудитором в контрольно-ревизионном отделе и учился на государственном управлении. Этот опыт определил мой подход: приватность должна выдерживать проверку. Код и тесты открыты, цифры измерены, а о том, что ещё не сделано, я говорю прямо, в том числе о том, что независимого аудита пока нет.',
+      'fd.p2': "Я создаю и поддерживаю Latheon один. Он работает только в тестовой сети; долгосрочная цель — сеть, где приватность включена по умолчанию. До этого я десять лет работал ревизором. Отсюда мой подход: приватность должна выдерживать проверку. Код и тесты открыты, цифры измерены, и я прямо говорю, чего ещё нет, в том числе независимого аудита.",
       'vf.old': '(выведена из работы)', 'vf.deps': 'депозитов в пулах', 'vf.na': 'сеть не отвечает — откройте обозреватель', 'vf.code': 'Исходный код ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': 'Модель угроз ↗',
       'cm.eyebrow': 'Следите за проектом', 'cm.h2': 'Новости по мере появления', 'cm.p': 'Прогресс, замеры и исправления публикуются в X и в Telegram.',
       'cm.xT': 'Latheon в X', 'cm.xD': 'Новости проекта и измеренные цифры.', 'cm.tT': 'Latheon в Telegram', 'cm.tD': 'Объявления и вопросы.',
       'tc.live': 'РАБОТАЕТ', 'tc.title': 'Тестовая сеть Latheon открыта.', 'tc.sub': 'Вывод без кошелька, через релейер.', 'tc.demo': 'Попробовать в демо', 'tc.pay': 'Оплата по QR', 'tc.faucet': 'Кран', 'tc.bridge': 'Мост', 'tc.explorer': 'Обозреватель', 'tc.connect': 'Подключение',
-      'nw.eyebrow': 'Последние новости', 'nw.h2': 'Что изменилось недавно', 'nw.p': 'Этапы с датами, каждый подтверждён транзакциями. Полная история — в роадмапе.',
-      'nw.15t': "Приватная оплата по QR", 'nw.15d': "Сделано на хакатоне ETHChiangmai. Магазин показывает QR-код с ценой, телефон платит из приватных пулов, а сдача возвращается покупателю новыми приватными нотами. Магазин получает точную цену и не видит адрес покупателя; сумма публична. Покупатель может доказать один платёж бухгалтеру. Проверено настоящими платежами в тестовой сети; независимой проверки не было.",
-      'nw.14t': "SDK работает с V8 в тестовой сети; тесты V8 в CI", 'nw.14d': "JavaScript SDK внёс депозиты через роутер V8 и вывел их в тестовой сети — через релейер и с кошелька, с номером платежа, раскрытием и квитанцией о выводе, которые приняли верификаторы в сети. Тесты схем, контрактов и SDK для V8 теперь запускаются в CI при каждом изменении. Не в npm; аудита нет.",
-      'nw.13t': "Внутренняя проверка V8; депозиты в V7 закрыты", 'nw.13d': "Внутренняя проверка V8 (не аудит) не нашла критических и высоких проблем в схемах и контрактах. Нашла три средние вне сети, все исправлены: контракт-получатель мог раз за разом заставлять релейер платить за вывод, который падает только в сети; демо могло потерять новую ноту, если кошелёк заменял транзакцию депозита; копия чужого коммитмента в другом пуле могла скрыть ноту в кошельке. Новые депозиты теперь только в V8.",
-      'nw.12t': "Пулы V8 в тестовой сети", 'nw.12d': "Новое поколение контрактов: хеши с метками домена, нуллификатор, привязанный к своему пулу и сети, а получатель, релейер, комиссия, ссылка на платёж и сеть назначения входят в каждое доказательство. Пулы помнят все корни, а выводы нельзя приостановить. Развёрнуты и проверены с настоящими доказательствами; ключи разработческие, внешней проверки не было.",
-      'nw.11t': 'Собственный мост Arbitrum работает с тестовой сетью', 'nw.11d': 'Добавленный в настройках bridge.arbitrum.io (конфиг на странице для разработчиков), он перевёл 1 LTH из Arbitrum Sepolia в тестовую сеть за секунды и 1 LTH обратно, полученный примерно через четыре часа. Кран теперь даёт 300 LTH на адрес в сутки.',
-      'nw.10t': 'Вывод без нашего RPC и релейера', 'nw.10d': 'Вывод из пула отправлен через inbox тестовой сети на Arbitrum Sepolia и исполнен в тестовой сети: отказ нашего RPC или релейера остановить его не может. Принудительное включение при остановленном секвенсере занимает 96 часов и не проверено; выход из сети по-прежнему зависит от нашего валидатора.',
-      'nw.9t': 'Отложенный вывод и чтение без запросов про отдельные ноты', 'nw.9d': 'Релейер может отправить вывод в случайный момент в пределах 24 часов, поэтому время визита и время вывода не совпадают; сам релейер по-прежнему видит, когда вы обратились. Демо и SDK больше не спрашивают узел про отдельные ноты. Оба изменения проверены транзакциями в сети.',
-      'nw.7t': 'Выплаты списку получателей', 'nw.7d': 'Зарплаты и оплата поставщикам из пулов: один сеанс депозитов, затем каждому получателю платят через релейер, а один отчёт показывает бухгалтеру, какой вывод кому ушёл. Два прогона в сети, по три получателя. Суммы остаются публичными.',
-      'nw.8t': 'SDK проверен в тестовой сети', 'nw.8d': 'JavaScript SDK для V7 сделал депозиты через роутер и выводы в тестовой сети, включая пакет из трёх нот через релейер. В npm пока не опубликован.',
-      'nw.5t': 'Отчёт для бухгалтера или аудитора', 'nw.5d': 'Доказательство многих депозитов сразу: один файл с доказательством для каждой ноты под одноразовый код аудитора; вкладка аудитора проверяет его бесплатно и выгружает CSV. По желанию — куда ушли выведенные ноты.',
-      'nw.6t': 'Тест пропускной способности тестовой сети', 'nw.6d': 'С одного сервера, нашими кошельками: до ~2 380 депозитов и ~7 680 простых переводов в минуту, без отказов до 32 кошельков. Это нижняя граница, а не предел: генератор нагрузки работал на том же сервере.',
-      'nw.1t': 'V7: исправлена ошибка во всех прежних пулах', 'nw.1d': 'Внутренняя проверка нашла, что во всех схемах до V7 поддельное доказательство позволяло вывести средства без депозита. Воспроизведено на тестовых токенах, исправлено в V7 и развёрнуто в тестовой сети; старые пулы заморожены для депозитов.',
-      'nw.2t': 'Большие пулы: 1 048 576 депозитов в каждом', 'nw.2d': 'Деревья глубиной 20 уровней вместо 8, комиссия релейера вшита в доказательство (V6). Всё это перешло в V7.',
-      'nw.3t': 'Заработала страница моста', 'nw.3d': 'Перевод тестового LTH между Arbitrum Sepolia и тестовой сетью прямо из кошелька. Проверен круг на 100 LTH; вывод занимает около двух часов.',
-      'nw.4t': 'Релейер в тестовой сети', 'nw.4d': 'Вывод на новый адрес без кошелька и газа: транзакцию отправляет релейер сети. Сменить получателя он не может, получатель привязан к доказательству.',
+      'nw.eyebrow': 'Последние новости', 'nw.h2': 'Что изменилось недавно', 'nw.p': "Главные события. Вся история в роадмапе.",
+      'nw.15t': "Приватная оплата по QR", 'nw.15d': "Сделано на хакатоне ETHChiangmai: точная цена, сдача возвращается покупателю, один платёж можно доказать. Сумма публична. Проверено настоящими платежами в тестовой сети; независимой проверки не было.",
+      'nw.12t': "Пулы V8 в тестовой сети", 'nw.12d': "Текущие пулы. Доказательство подходит только для одного пула, получателя и сети, а выводы нельзя остановить. Ключи разработческие, независимой проверки не было.",
       'nw.all': 'Весь роадмап →', 'nw.exp': 'Открыть обозреватель ↗',
       'pg.sec': 'Модель безопасности →', 'pg.road': 'Роадмап →', 'pg.dev': 'Все развёртывания →',
-      'sup.t': 'При поддержке Quicknode Startup Program', 'pg.n.sec': 'Безопасность', 'pg.n.dev': 'Разработчикам', 'pg.n.road': 'Роадмап', 'pg.n.tok': 'Токеномика', 'pg.n.par': 'Партнёры'
+      'sup.t': 'При поддержке Quicknode Startup Program', 'pg.n.sec': 'Безопасность', 'pg.n.dev': 'Разработчикам', 'pg.n.road': 'Роадмап', 'pg.n.tok': 'Токеномика', 'pg.n.gen': "Участвовать", 'pg.n.par': "Партнёрам и инвесторам"
     },
     zh: {
+      'dr.eyebrow': "从这里开始", 'dr.h2': "您想做什么？", 'dr.1t': "我想试用", 'dr.1d': "扫码向商家付款，或核查一笔付款。使用测试币，无需安装。", 'dr.1g': "查看试用方法 →", 'dr.2t': "我是开发者", 'dr.2d': "当前资金池地址、SDK，以及如何连接测试网络。", 'dr.2g': "开发者页面 →", 'dr.3t': "合作伙伴或投资者", 'dr.3d': "已实现的功能、尚缺的部分、计划和联系方式，都在一页上。", 'dr.3g': "打开概览 →", 'rl.eyebrow': "扫码支付", 'rl.h2': "三个角色，一笔付款", 'rl.p': "可在不同标签页或另一部手机上分别打开每个角色。", 'rl.1t': "1. 商家", 'rl.1d': "输入价格并显示二维码。价格无法更改。", 'rl.1g': "打开商家页面 →", 'rl.2t': "2. 顾客", 'rl.2d': "用手机扫码付款。商家看不到顾客的地址。找零会退回。", 'rl.2g': "打开钱包 →", 'rl.3t': "3. 会计", 'rl.3d': "在顾客同意后核查一笔付款。无法动用资金。", 'rl.3g': "核查付款 →", 'rl.tipT': "新钱包是空的。", 'rl.tip1': "从", 'rl.tipF': "水龙头", 'rl.tip2': "领取测试币，在", 'rl.tipM': "演示", 'rl.tip3': "中存入，然后把演示中的密钥添加到钱包。", 'fc.eyebrow': "现状", 'fc.h2': "目前已有的内容", 'fc.1n': "≈ 4 秒", 'fc.1d': "从点击付款到付款完成：一张凭证、一部手机，2026 年 12 月 26 日实测", 'fc.2n': "4", 'fc.2d': "个当前资金池，位于我们自己的测试网络：100、50、10 和 1 LTH", 'fc.3n': "0", 'fc.3d': "次独立审计。请勿用于真实资金", 'nw.16t': "下一版本：无需可信设置", 'nw.16d': "决定：不在目前使用的证明系统（基于 BN254 的 Groth16）上处理真实资金。下一版本计划采用 STARK 证明，目前处于研究阶段。",
       'why.eyebrow': '为什么重要', 'why.h2': '隐私与证明，兼而有之',
       'why.p': '公链把一切展示给所有人。纯隐私资金池隐藏一切，想证明任何事都得交出控制权。Latheon 正是为两者之间的空间而设计。',
       'why.c1': '公开账本', 'why.c2': '纯隐私资金池',
@@ -1257,38 +1089,21 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       'why.r2': '向一位选定审计方证明一笔存款', 'why.r2a': '只因为一切都公开', 'why.r2b': '只能交出密钥', 'why.r2c': '用零知识证明',
       'why.r3': '审计方能用它做什么', 'why.r3a': '—', 'why.r3b': '密钥也让对方能动用资金', 'why.r3c': '只能验证',
       'why.fine': '这是通用类别，不指具体产品。Latheon 是测试网原型；尚未完成的事项见“状态”部分。',
-      'uc.eyebrow': '设计目标', 'uc.h2': '选择性披露的用武之地', 'uc.p': '设计所针对的使用场景，并非已上线的集成。',
-      'uc.1t': '隐私支付', 'uc.1d': '从一个资金池向多位收款人付款，而不公开“谁付给了谁”的图谱。自 2026 年 11 月 7 日起可在演示中使用；金额仍是公开的。',
-      'uc.2t': '企业支付', 'uc.2d': '让供应商和资金往来不出现在公开图谱上，同时在公链上结算。',
-      'uc.3t': '按需审计', 'uc.3d': '向审计方或交易对手证明某一笔特定付款，仅此而已。',
       'vf.eyebrow': '亲自验证', 'vf.h2': '别只信页面，去查链上数据。',
-      'vf.p': '直接从各网络资金池合约实时读取的数据，以及代码和状态文档。',
+      'vf.p': "存款数量直接从我们测试链的资金池合约读取。代码和状态文档均公开。",
       'fd.eyebrow': '创始人', 'fd.h2': '谁在构建 Latheon', 'fd.name': 'Vladimir Smirnov，Latheon 创始人',
       'fd.p1': '加密行业缺少隐私。当所有交易都公开时，个人和机构可能被暴露，他们的数据也可能落入诈骗者手中。我知道如何降低这种风险，所以决定动手去做。',
-      'fd.p2': 'Latheon 是一个构建在以太坊上的隐私协议，由我一人开发和维护。目前仅在测试网运行，长期目标是打造默认保护隐私的 Layer 2。此前我在监督审计部门担任高级审计员，并学习公共管理。这段经历塑造了我的做法：隐私应当经得起验证。代码和测试公开，数据均为实测，尚未完成的部分我会如实说明，包括目前还没有独立审计。',
+      'fd.p2': "Latheon 由我一人构建和维护。它目前只在测试网络上运行；长期目标是一个默认保护隐私的网络。此前我做了十年财务审计。这决定了我的方法：隐私必须经得起核查。代码和测试是公开的，数据是实测的，我也会明确说明尚未完成的部分，包括还没有独立审计。",
       'vf.old': '（已弃用）', 'vf.deps': '资金池中的存款', 'vf.na': '网络暂无响应——请打开区块浏览器', 'vf.code': '源代码 ↗', 'vf.status': 'STATUS.md ↗', 'vf.threat': '威胁模型 ↗',
       'cm.eyebrow': '关注项目进展', 'cm.h2': '项目动态，随时更新', 'cm.p': '进展、实测数据和修复会发布在 X 和 Telegram 上。',
       'cm.xT': 'Latheon 的 X 账号', 'cm.xD': '项目动态和实测数据。', 'cm.tT': 'Latheon 的 Telegram', 'cm.tD': '公告与问答。',
       'tc.live': '运行中', 'tc.title': 'Latheon 测试链已开放。', 'tc.sub': '通过中继器取款，无需钱包。', 'tc.demo': '在演示中试用', 'tc.pay': '扫码支付', 'tc.faucet': '水龙头', 'tc.bridge': '跨链桥', 'tc.explorer': '区块浏览器', 'tc.connect': '连接方式',
-      'nw.eyebrow': '最新动态', 'nw.h2': '近期更新', 'nw.p': '带日期的里程碑，均有链上交易确认。完整历史见路线图。',
-      'nw.15t': "隐私扫码支付", 'nw.15d': "在 ETHChiangmai 黑客松上完成。商家显示带价格的二维码，手机从隐私资金池付款，找零以新的隐私凭证退回给顾客。商家收到准确金额，但看不到顾客的地址；金额是公开的。顾客可以向会计证明某一笔付款。已在测试链上用真实付款验证；尚未经过独立审查。",
-      'nw.14t': "SDK 在测试链上运行 V8；V8 测试进入 CI", 'nw.14d': "JavaScript SDK 在测试链上完成了 V8 路由合约存款和取款——经中继者及从钱包发起，带付款参考号，披露证明和取款回执均被链上验证合约接受。V8 的电路、合约和 SDK 测试现在每次变更都在 CI 中运行。未发布到 npm；无审计。",
-      'nw.13t': "V8 内部审查；V7 停止存款", 'nw.13d': "对 V8 的一次内部审查（非审计）未在电路和合约中发现严重或高危问题。审查发现了三个链下的中危问题，均已修复：接收方合约可以反复让中继器为仅在链上失败的取款付费；如果钱包替换了存款交易，演示可能丢失新凭证；在另一个资金池中复制他人的承诺可能在钱包视图中隐藏凭证。新的存款现在只进入 V8。",
-      'nw.12t': "测试链上的 V8 资金池", 'nw.12d': "新一代合约：哈希带有域标签，nullifier 与其资金池和所在链绑定，接收地址、中继、手续费、付款参考和目标链都绑定在每个证明中。资金池保留所有根，取款不能被暂停。已部署并用真实证明检查；开发密钥，未经审查。",
-      'nw.11t': 'Arbitrum 官方跨链桥已支持测试链', 'nw.11d': '在 bridge.arbitrum.io 的设置中添加后（配置见开发者页面），它在数秒内将 1 LTH 从 Arbitrum Sepolia 转入测试链，并将 1 LTH 转回，约四小时后领取。水龙头现在每个地址每天发放 300 LTH。',
-      'nw.10t': '不经过我们的 RPC 和中继器的取款', 'nw.10d': '一笔资金池取款通过测试链在 Arbitrum Sepolia 上的 inbox 发送，并在测试链上执行：我们的 RPC 或中继器拒绝并不能阻止取款。在排序器停止的情况下强制纳入交易需要 96 小时，尚未测试；离开该链仍依赖我们的验证者。',
-      'nw.9t': '延迟取款，以及不针对单个凭证的读取', 'nw.9d': '中继器可以在最长 24 小时内的随机时刻发送取款，因此您访问的时间与取款的时间不同；中继器本身仍能看到您提出请求的时间。演示和 SDK 不再就单个凭证向节点查询。两项均已通过链上交易验证。',
-      'nw.7t': '向收款人列表付款', 'nw.7d': '从资金池支付工资或供应商款项：一次存款，然后通过中继器向每位收款人付款，一份报告向会计显示每笔取款付给了谁。已在链上运行两次，每次三位收款人。金额仍是公开的。',
-      'nw.8t': 'SDK 在测试链上运行', 'nw.8d': '适用于 V7 的 JavaScript SDK 在测试链上完成了路由器存款和取款，包括通过中继器的三笔凭证批量取款。尚未发布到 npm。',
-      'nw.5t': '面向会计或审计人员的披露报告', 'nw.5d': '一次证明多笔存款：一个文件，每个凭证一份针对审计人员一次性代码的证明；审计标签页免费验证并导出 CSV。可选：显示已取出凭证的去向。',
-      'nw.6t': '测试链吞吐量测试', 'nw.6d': '从一台服务器、使用我们自己的钱包：每分钟最多约 2,380 笔存款和 7,680 笔普通转账，32 个钱包以内无失败。这是下限而非极限：负载生成器与链运行在同一台服务器上。',
-      'nw.1t': 'V7：修复所有早期资金池中的缺陷', 'nw.1d': '内部审查发现，V7 之前的所有电路都允许精心构造的证明在没有存款的情况下取款。已用测试代币复现，在 V7 中修复并部署到测试链；旧资金池已冻结存款。',
-      'nw.2t': '更大的资金池：每个可容纳 1,048,576 笔存款', 'nw.2d': '默克尔树深度从 8 层增加到 20 层，中继费绑定在证明中（V6）。这些改进都保留在 V7 中。',
-      'nw.3t': '跨链桥页面上线', 'nw.3d': '可直接从钱包在 Arbitrum Sepolia 与测试链之间转移测试 LTH。已确认一次 100 LTH 的往返；取款约需两小时。',
-      'nw.4t': '测试链中继器上线', 'nw.4d': '无需钱包和 Gas 即可取款到新地址：由链的中继器发送交易。它无法更改收款人，收款人已绑定在证明中。',
+      'nw.eyebrow': '最新动态', 'nw.h2': '近期更新', 'nw.p': "主要里程碑。完整历史见路线图。",
+      'nw.15t': "隐私扫码支付", 'nw.15d': "在 ETHChiangmai 黑客松上完成：准确金额、找零退回顾客、可证明单笔付款。金额是公开的。已在测试网络上用真实付款验证；未经独立审查。",
+      'nw.12t': "测试链上的 V8 资金池", 'nw.12d': "当前资金池。每个证明只适用于一个资金池、一个收款人和一个网络，且取款无法暂停。使用开发密钥，未经独立审查。",
       'nw.all': '完整路线图 →', 'nw.exp': '打开区块浏览器 ↗',
       'pg.sec': '完整安全模型 →', 'pg.road': '路线图 →', 'pg.dev': '全部部署 →',
-      'sup.t': '获得 Quicknode Startup Program 支持', 'pg.n.sec': '安全', 'pg.n.dev': '开发者', 'pg.n.road': '路线图', 'pg.n.tok': '代币经济', 'pg.n.par': '合作伙伴'
+      'sup.t': '获得 Quicknode Startup Program 支持', 'pg.n.sec': '安全', 'pg.n.dev': '开发者', 'pg.n.road': '路线图', 'pg.n.tok': '代币经济', 'pg.n.gen': "参与", 'pg.n.par': "合作伙伴与投资者"
     }
   };
   function lang() { var l = 'en'; try { l = localStorage.getItem('latheon-lang') || (navigator.language || 'en').slice(0, 2); } catch (e) {} return X[l] ? l : 'en'; }
@@ -1340,8 +1155,8 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
       .catch(function (e) { if (tries > 1) return new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return nextIndex(rpcUrl, address, tries - 1); }); throw e; });
   }
   fetch("/demo/deployments.json").then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (cfg) {
-    Object.keys(cfg.networks).forEach(function (n) {
-      var net = cfg.networks[n], pools = cfg.pools.filter(function (p) { return p.network === n && (p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native'); });
+    ['latheon-testnet'].forEach(function (n) {
+      var net = cfg.networks[n], pools = cfg.pools.filter(function (p) { return p.network === n && (p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native'); });
       if (!net.rpcUrl || !pools.length) return;
       Promise.all(pools.map(function (p) { return nextIndex(net.rpcUrl, p.address, 3); }))
         .then(function (arr) { counts[n] = arr.reduce(function (a, b) { return a + b; }, 0); renderCounts(); })
@@ -1582,192 +1397,5 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
 })();
 </script>
 <!-- x-end -->
-<!-- x-begin -->
-<style id="hero-scene">
-#hexField, #portal { display: none !important; }
-#vcan2d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 0; }
-#top { user-select: none; -webkit-user-select: none; touch-action: pan-y; }
-</style>
-<script>
-/* Hero backgrounds built from the mark's own geometry (two faces and a floating slab) and from particles. Same interface
-   for every renderer: {frame(t, dt), click(x, y), resize(), destroy()}. 2D canvas, no libraries. */
-(function () {
-  'use strict';
-  var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var shell = document.getElementById('top'); if (!shell) return;
-  document.documentElement.classList.add('x-gl');
-  var c2 = document.createElement('canvas'); c2.id = 'vcan2d'; shell.insertBefore(c2, shell.firstChild);
-  var ctx = c2.getContext('2d');
-  var DPR = Math.min(window.devicePixelRatio || 1, 1.5), W = 1, H = 1;
-  var mouse = { x: -1e4, y: -1e4, on: false }, sm = { x: -1e4, y: -1e4 }, scrollK = 0;
-  var VIOLET = [127, 119, 221], TEAL = [93, 202, 165], GOLD = [246, 197, 90], INK = [20, 18, 28], PAPER = [242, 239, 233];
-  var GREY = [[52, 47, 74], [40, 36, 58], [28, 25, 40]];
-  var BRAND = [[[175, 169, 236], [127, 119, 221], [60, 52, 137]], [[93, 202, 165], [15, 110, 86], [11, 84, 67]], [[246, 197, 90], [219, 154, 44], [156, 100, 20]]];
-  var MONO = "11px 'IBM Plex Mono', monospace";
-  /* scene labels, EN / RU / ZH; the language follows <html lang>, set by the page's language switcher */
-  var SL = {
-    en: { dep: 'deposit', wd: 'withdraw · unlinkable', yoursS: 'yours · ', yoursL: 'yours · only you can prove it · ', notYours: 'not yours · not linkable',
-      cntS: 'yours {0} · in pool {1} · out {2}', holdS: ' · hold to prove', tapS: 'tap on the left to deposit · hold to prove yours',
-      cntL: 'your deposits {0} · in the pool {1} · withdrawn {2}', holdL: ' · hold the button to prove yours', tapL: 'click left of the pool to make your own deposit' },
-    ru: { dep: 'депозит', wd: 'вывод · без связи', yoursS: 'ваша · ', yoursL: 'ваша · доказать можете только вы · ', notYours: 'не ваша · связь не видна',
-      cntS: 'ваших {0} · в пуле {1} · вышло {2}', holdS: ' · удерживайте', tapS: 'коснитесь слева: депозит · удерживайте: ваши',
-      cntL: 'ваши депозиты {0} · в пуле {1} · выведено {2}', holdL: ' · удерживайте кнопку, чтобы доказать свои', tapL: 'нажмите слева от пула, чтобы сделать свой депозит' },
-    zh: { dep: '存款', wd: '取款 · 无法关联', yoursS: '你的 · ', yoursL: '你的 · 只有你能证明 · ', notYours: '不是你的 · 无法关联',
-      cntS: '你的 {0} · 池中 {1} · 已取出 {2}', holdS: ' · 长按证明', tapS: '点按左侧存款 · 长按证明你的',
-      cntL: '你的存款 {0} · 池中 {1} · 已取出 {2}', holdL: ' · 按住按钮证明你的', tapL: '点击池左侧，存入你自己的一笔' }
-  };
-  function TT(k, v) { var l = (document.documentElement.lang || 'en').slice(0, 2), d = SL[l] || SL.en, t = d[k] || SL.en[k]; return v ? t.replace(/\{(\d)\}/g, function (m, i) { return v[i]; }) : t; }
-  function rgba(c, a) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')'; }
-  function mix(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
-  function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
-  function fakeHash(seed, n) { var s = '0x'; for (var i = 0; i < n; i++) s += '0123456789abcdef'[Math.floor(hash(seed * 31.7 + i * 7.3) * 16)]; return s; }
-  function face(pts, col, a) { ctx.fillStyle = rgba(col, a); ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); }
-  /* the mark's shell: left face, right face, floating slab. S = scale (72 units wide at 1), gap = how far the slab floats */
-  function shellAt(cx, cy, S, gap, sh, a, strokeA) {
-    var r = 42 * S, w = 36 * S, h2 = 21 * S;
-    face([cx + w, cy + h2 + gap, cx, cy + r + gap, cx - w, cy + h2 + gap, cx, cy + gap], sh[2], a);
-    face([cx - w, cy + h2, cx - w, cy - h2, cx, cy - r, cx, cy], sh[0], a);
-    face([cx, cy - r, cx + w, cy - h2, cx + w, cy + h2, cx, cy], sh[1], a);
-    if (strokeA > 0.01) { ctx.strokeStyle = rgba(PAPER, strokeA); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx - w, cy - h2); ctx.lineTo(cx, cy - r); ctx.lineTo(cx + w, cy - h2); ctx.lineTo(cx + w, cy + h2); ctx.lineTo(cx, cy); ctx.lineTo(cx - w, cy + h2); ctx.closePath(); ctx.stroke(); }
-  }
-  function shade(b, glow, tint) { if (b < 0) { var c = tint || TEAL; return [mix(GREY[0], c, glow * .6), mix(GREY[1], c, glow * .54), mix(GREY[2], c, glow * .48)]; } var p = BRAND[b], k = .42 + glow * .58; return [mix(GREY[0], p[0], k), mix(GREY[1], p[1], k * .9), mix(GREY[2], p[2], k * .8)]; }
-  var SPR = {};
-  function sprite(col, r) { var k = (col[0] | 0) + ',' + (col[1] | 0) + ',' + (col[2] | 0) + ':' + Math.round(r); if (SPR[k]) return SPR[k]; var c = document.createElement('canvas'), R = Math.max(2, Math.round(r)); c.width = c.height = R * 2; var g2 = c.getContext('2d'), g = g2.createRadialGradient(R, R, 0, R, R, R); g.addColorStop(0, rgba(col, 1)); g.addColorStop(1, rgba(col, 0)); g2.fillStyle = g; g2.fillRect(0, 0, R * 2, R * 2); SPR[k] = c; return c; }
-  function halo(x, y, r, col, a) { if (a <= 0.003) return; var sp = sprite(col, r); ctx.globalAlpha = Math.min(1, a); ctx.drawImage(sp, x - sp.width / 2, y - sp.height / 2); ctx.globalAlpha = 1; }
-  function label(txt, x, y, col, a, font, align) { ctx.font = font || MONO; ctx.textAlign = align || 'center'; ctx.fillStyle = rgba(col, a); if (!align) { var w = ctx.measureText(txt).width; x = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x)); } ctx.fillText(txt, x, y); }
-  function clear(scale) { if (c2.width !== Math.round(W * scale)) { c2.width = Math.round(W * scale); c2.height = Math.round(H * scale); } ctx.setTransform(scale, 0, 0, scale, 0, 0); ctx.clearRect(0, 0, W, H); }
-  shell.addEventListener('pointermove', function (e) { var r = shell.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; if (!mouse.on) { sm.x = mouse.x; sm.y = mouse.y; } mouse.on = true; });
-  shell.addEventListener('pointerleave', function () { mouse.on = false; });
-  shell.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('a, button, select, input')) return; e.preventDefault(); var r = shell.getBoundingClientRect(); mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top; mouse.on = true; mouse.down = true; if (cur && cur.click) cur.click(mouse.x, mouse.y); });
-  window.addEventListener('pointerup', function () { mouse.down = false; if (cur && cur.up) cur.up(mouse.x, mouse.y); });
-  window.addEventListener('scroll', function () { scrollK = Math.min(1.5, (window.scrollY || 0) / Math.max(1, shell.offsetHeight)); }, { passive: true });
-
-
-  /* ---- The pool on rails, with five ways to play with it. mode: 'base' | 'own' | 'lens' | 'drag' | 'relayer' | 'crowd' ---- */
-  function rails(mode) {
-    var items = [], lastSpawn = 0, pc = { x: 0, y: 0 }, k3 = 1, LANES = 7, lanesL = [], lanesR = [], heat = [], direct = [], pins = [], drag = null, relayPulse = 0, stats = { own: 0, inPool: 0, out: 0 }, proofT = 0, proofFor = null, hint = 0;
-    var SEND = [GOLD, VIOLET, TEAL, [175, 169, 236], [155, 225, 200], [240, 170, 120]], SENDB = [2, 0, 1, 0, 1, 2];
-    var mob = false, markEl = null;
-    function markRect() { if (!markEl) markEl = document.querySelector('.x-mark-w') || document.querySelector('.x-mark'); if (!markEl) return null; var r = markEl.getBoundingClientRect(), sr = shell.getBoundingClientRect(); return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 + 2, w: r.width }; }
-    function layout() {
-      mob = W < 720 && !!markRect();
-      if (mob) { var m = markRect(); pc.x = m.x; pc.y = m.y; k3 = m.w * .28 / 95; LANES = 3; lanesL = [pc.y - 38, pc.y, pc.y + 38]; }
-      else { pc.x = W / 2; pc.y = H * .5; k3 = Math.min(W / 300, H / 150) * .44; LANES = 7; lanesL = []; for (var i = 0; i < LANES; i++) lanesL.push(H * .18 + (H * .64) * i / (LANES - 1)); }
-      lanesR = lanesL.slice();
-    }
-    function build() { layout(); heat = []; direct = []; for (var i = 0; i < LANES; i++) { heat.push(0, 0); direct.push(false); } items = []; pins = []; }
-    build();
-    function geo() { var e = mob ? 95 * k3 + 46 : 170 * k3; return { inX: pc.x - 95 * k3, outX: pc.x + 95 * k3, eL: pc.x - e, eR: pc.x + e, relX: pc.x + e + (mob ? 30 : 60) }; }
-    function spawn(own, lane, x) { var si = Math.floor(Math.random() * SEND.length), ln = lane == null ? Math.floor(Math.random() * LANES) : lane; items.push({ st: 0, ln: ln, x: x == null ? -20 : x, y: lanesL[ln], c: own ? GOLD : SEND[si], b: own ? 2 : SENDB[si], own: !!own, hold: .6 + Math.random() * 2, t: 0, out: Math.floor(Math.random() * LANES), id: fakeHash(Math.random() * 1e4, 6), seg: 0 }); if (own) stats.own++; }
-    var railCv = document.createElement('canvas'), railKey = '';
-    function rail(x1, y1, x2, y2, a, col, c) { c = c || ctx; c.strokeStyle = rgba(col || PAPER, a); c.setLineDash([2, 6]); c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]); }
-    function railsLayer(g) { var key = [W, H, pc.x | 0, Math.round(pc.y / 2)].join(','); if (key !== railKey) { railKey = key; railCv.width = W; railCv.height = H; var c = railCv.getContext('2d'); c.lineWidth = 1; lanesL.forEach(function (y) { rail(0, y, g.eL, y, .12, PAPER, c); rail(g.eL, y, g.eL, pc.y, .06, PAPER, c); }); lanesR.forEach(function (y) { rail(g.eR, y, W, y, .12, PAPER, c); rail(g.eR, pc.y, g.eR, y, .06, PAPER, c); }); rail(g.eL, pc.y, g.inX, pc.y, .1, PAPER, c); rail(g.outX, pc.y, g.eR, pc.y, .1, PAPER, c); } ctx.drawImage(railCv, 0, 0); }
-    function nearestLane(y) { var b = 0, bd = 1e9; lanesL.forEach(function (ly, i) { var d = Math.abs(ly - y); if (d < bd) { bd = d; b = i; } }); return b; }
-    function pathOf(p, g) { /* the full route of a note, for proof lines: lane in → elbow → pool → elbow → lane out */ var ly = lanesL[p.ln], ry = lanesR[p.out]; return [[0, ly], [g.eL, ly], [g.eL, pc.y], [g.inX, pc.y], [g.outX, pc.y], [g.eR, pc.y], [g.eR, ry], [W, ry]]; }
-    function drawPath(pts, k, col, a, w) { /* draws the first k (0..1) of a polyline */ var tot = 0, segs = []; for (var i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(l); tot += l; } var left = tot * k; ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w || 1.4; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (i = 1; i < pts.length && left > 0; i++) { var l2 = segs[i - 1], f = Math.min(1, left / l2); ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f); left -= l2; } ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1; }
-    return { resize: build,
-      click: function (x, y) {
-        var g = geo();
-        if (mode === 'drag') { if (Math.hypot(x - pc.x, y - pc.y) < 120 * k3) drag = { dx: pc.x - x, dy: pc.y - y }; return; }
-        if (mode === 'own') { if (x < g.eL) { spawn(true, nearestLane(y), Math.max(0, x)); hint = 0; } return; }
-        if (mode === 'lens') { if (proofFor && proofT >= 1 && pins.indexOf(proofFor) < 0) { pins.push(proofFor); if (pins.length > 3) pins.shift(); } return; }
-        if (mode === 'relayer') { if (x > g.eR) { var i = nearestLane(y); direct[i] = !direct[i]; } return; }
-        if (mode === 'crowd') return;   /* pouring happens while the button is held */
-        for (var q = 0; q < 5; q++) spawn();
-      },
-      up: function () { drag = null; },
-      frame: function (t, dt) {
-        clear(DPR); var fade = Math.max(0, 1 - scrollK * 1.2), g;
-        if (mob && mode !== 'drag') { var mr = markRect(); if (mr) { var ny = mr.y; lanesL = [ny - 38, ny, ny + 38]; lanesR = lanesL.slice(); pc.y = ny; pc.x = mr.x; } }
-        if (mode === 'drag' && drag && mouse.down) { pc.x += (sm.x + drag.dx - pc.x) * .25; pc.y += (sm.y + drag.dy - pc.y) * .25; pc.x = Math.max(W * .3, Math.min(W * .7, pc.x)); pc.y = Math.max(H * .22, Math.min(H * .78, pc.y)); }
-        g = geo();
-        var rate = mode === 'crowd' ? (mouse.down && mouse.x < g.eL ? .05 : .6) : .18, cap = mode === 'crowd' ? 220 : 140;
-        if (t - lastSpawn > rate && items.length < cap) { spawn(); lastSpawn = t; }
-        for (var i = 0; i < heat.length; i++) heat[i] = Math.max(0, heat[i] - dt * .8);
-        relayPulse = Math.max(0, relayPulse - dt * 1.5);
-        /* rails */
-        ctx.lineWidth = 1;
-        var hovLaneR = mode === 'relayer' && mouse.on && mouse.x > g.eR ? nearestLane(sm.y) : -1;
-        ctx.globalAlpha = fade; railsLayer(g); ctx.globalAlpha = 1;
-        lanesL.forEach(function (y, i) { if (heat[i] > .05) rail(0, y, g.eL, y, heat[i] * .3 * fade); });
-        lanesR.forEach(function (y, i) { var on = i === hovLaneR, col = direct[i] ? GOLD : (on ? TEAL : PAPER); if (heat[LANES + i] > .05 || on || direct[i]) rail(g.eR, y, W, y, (heat[LANES + i] * .3 + (on ? .25 : 0) + (direct[i] ? .15 : 0)) * fade, col); if (mode === 'relayer') label(direct[i] ? 'direct · your wallet pays gas' : 'fresh address ' + fakeHash(i * 11, 5) + '… · via relayer', W - 16, y - 8, direct[i] ? GOLD : (on ? TEAL : PAPER), (direct[i] || on ? .8 : .3) * fade, "10.5px 'IBM Plex Mono', monospace", 'right'); });
-        /* the pool */
-        var br = 3 + 2 * Math.sin(t * 1.4), tilt = mouse.on ? (sm.x - pc.x) / W * 8 : 0, grab = mode === 'drag' && (drag || (mouse.on && Math.hypot(sm.x - pc.x, sm.y - pc.y) < 120 * k3)) ? 1 : 0;
-        halo(pc.x, pc.y, (mob ? 90 : 60 * k3) * (1 + grab * .3), VIOLET, (.22 + grab * .15) * fade);
-        if (!mob) {
-          shellAt(pc.x - 35 * k3 + tilt * .4, pc.y, k3 * .9, br + 4 + grab * 6, BRAND[0], .92 * fade, .08 * fade);
-          shellAt(pc.x + 35 * k3 + tilt * .4, pc.y, k3 * .9, br + 4 + grab * 6, BRAND[1], .92 * fade, .08 * fade);
-          shellAt(pc.x + tilt * .8, pc.y + 2 * k3, k3 * .72, br + 2 + grab * 6, BRAND[2], .95 * fade, .1 * fade);
-          label(TT('dep'), g.inX, pc.y - 42 * k3 - 14, PAPER, .35 * fade); label(TT('wd'), g.outX, pc.y - 42 * k3 - 14, PAPER, .35 * fade);
-        }
-        if (mode === 'relayer') { halo(g.relX, pc.y, 40, TEAL, (.15 + relayPulse * .4) * fade); shellAt(g.relX, pc.y - 6, .3, 3 + relayPulse * 8, shade(1, .5 + relayPulse), .95 * fade, .1 * fade); label('relayer · pays gas · cannot change the recipient', g.relX, pc.y - 42 * .3 - 18, TEAL, .7 * fade); }
-        /* notes: 0 lane → 1 elbow down → 2 into the pool → 3 held → 4 out → (relayer) → 5 elbow → 6 lane */
-        var v = 150 * dt, best = null, bd = mode === 'lens' ? 60 : 80; stats.inPool = 0; stats.out = 0;
-        items.forEach(function (p) {
-          if (p.st === 0) { p.x += v; heat[p.ln] = 1; if (p.x >= g.eL) { p.x = g.eL; p.st = 1; } }
-          else if (p.st === 1) { p.x = g.eL; p.y += Math.sign(pc.y - p.y) * v; if (Math.abs(p.y - pc.y) < v) { p.y = pc.y; p.st = 2; } }
-          else if (p.st === 2) { p.y = pc.y; p.x += v; if (p.x >= g.inX) { p.st = 3; p.t = 0; } }
-          else if (p.st === 3) { p.t += dt; stats.inPool++; if (p.t > p.hold) { p.st = 4; p.x = g.outX; p.y = pc.y; } }
-          else if (p.st === 4) { p.y = pc.y; p.x += v; var stop = mode === 'relayer' && !direct[p.out] ? g.relX : g.eR; if (p.x >= stop) { p.x = stop; if (stop === g.relX) { relayPulse = 1; p.st = 7; } else p.st = 5; } }
-          else if (p.st === 7) { p.x += v; if (p.x >= g.eR) { p.x = g.eR; p.st = 5; } }
-          else if (p.st === 5) { p.x = g.eR; var ty = lanesR[p.out]; p.y += Math.sign(ty - p.y) * v; if (Math.abs(p.y - ty) < v) { p.y = ty; p.st = 6; } }
-          else if (p.own) { var park = W - 18 - 14 * items.filter(function (q) { return q !== p && q.own && q.st === 6 && q.out === p.out && q.x > p.x; }).length; if (p.x < park) { p.x = Math.min(park, p.x + v); heat[LANES + p.out] = 1; } }
-          else { p.x += v; heat[LANES + p.out] = 1; }
-          if (p.st >= 4) { stats.out++; if (mouse.on && p.st !== 7) { var d = Math.hypot(p.x - sm.x, p.y - sm.y); if (d < bd) { bd = d; best = p; } } }
-        });
-        items = items.filter(function (p) { return p.x < W + 30 || p.own; });
-        if (mode === 'own') best = mouse.down ? null : best;   /* in this mode only your own notes can be opened, by holding the button */
-        if (mode === 'lens') { if (best !== proofFor) { proofFor = best; proofT = 0; } proofT = Math.min(1, proofT + dt * 1.3); }
-        items.forEach(function (p) {
-          if (p.st === 3) return;
-          var open = p === best || (mode === 'own' && p.own && mouse.down && p.st >= 4) || pins.indexOf(p) >= 0;
-          var anon = p.st >= 4 && !open, sh = anon ? GREY.map(function (c) { return mix(c, PAPER, .25); }) : BRAND[p.b];
-          if (!anon) halo(p.x, p.y, p.own ? 22 : 16, p.c, (p.own ? .4 : .25) * fade);
-          shellAt(p.x, p.y - 4, (p.own ? .2 : .16) * (mob ? 1.2 : 1), 2, sh, .95 * fade, p.own ? .3 * fade : 0);
-          if (mode === 'lens' && p.st < 3 && mouse.on && Math.hypot(p.x - sm.x, p.y - sm.y) < 120) label(p.id + '…', p.x, p.y - 14, p.c, .8 * fade, "10px 'IBM Plex Mono', monospace");
-        });
-        /* disclosure */
-        function disclose(p, col, k, txt) { drawPath(pathOf(p, g), k, col, .6 * fade, 1.4); if (k >= 1) label(txt, p.x, p.y - 18, col, .95 * fade); }
-        if (mode === 'lens') {
-          if (mouse.on) { ctx.strokeStyle = rgba(TEAL, .35 * fade); ctx.beginPath(); ctx.arc(sm.x, sm.y, 120, 0, 6.2832); ctx.stroke(); halo(sm.x, sm.y, 120, TEAL, .05 * fade); label('auditor lens', sm.x, sm.y + 136, TEAL, .45 * fade, "10.5px 'IBM Plex Mono', monospace"); }
-          pins.forEach(function (p) { if (items.indexOf(p) >= 0) disclose(p, GOLD, 1, 'pinned · deposit ' + p.id + '…'); });
-          if (proofFor && items.indexOf(proofFor) >= 0 && pins.indexOf(proofFor) < 0) disclose(proofFor, proofFor.c, proofT, (proofT >= 1 ? '✓ proof verified · ' : '') + 'deposit ' + proofFor.id + '… · click to pin');
-        } else if (mode === 'own') {
-          var shown = 0; items.forEach(function (p) { if (p.own && p.st >= 4 && mouse.down) { disclose(p, GOLD, 1, (mob ? TT('yoursS') : TT('yoursL')) + p.id + '…'); shown++; } });
-          if (best && !best.own) label(TT('notYours'), best.x, best.y - 18, PAPER, .6 * fade);
-          hint += dt; var ownOut = items.filter(function (p) { return p.own && p.st >= 4; }).length;
-          var inP = items.filter(function (p) { return p.own && p.st === 3; }).length, F = mob ? "10.5px 'IBM Plex Mono', monospace" : null;
-          if (mob) label(stats.own ? TT('cntS', [stats.own, inP, ownOut]) + (ownOut ? TT('holdS') : '') : TT('tapS'), 16, lanesL[0] - 26, GOLD, (.6 + .3 * Math.sin(hint * 2)) * fade, F, 'left');
-          else label(stats.own ? TT('cntL', [stats.own, inP, ownOut]) + (ownOut ? TT('holdL') : '') : TT('tapL'), 24, H * .1, GOLD, (.6 + .3 * Math.sin(hint * 2)) * fade, null, 'left');
-        } else if (mode === 'crowd') {
-          var set = items.filter(function (p) { return p.st >= 3; }).length, guess = Math.max(0, 1 - set / 14);
-          if (guess > 0) items.forEach(function (p) { if (p.st >= 5) { var ly = lanesL[(p.ln * 7 + 3) % LANES]; ctx.strokeStyle = rgba([224, 108, 117], guess * .35 * fade); ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(g.eR, pc.y); ctx.lineTo(g.eL, pc.y); ctx.lineTo(g.eL, ly); ctx.lineTo(0, ly); ctx.stroke(); ctx.setLineDash([]); } });
-          if (best) disclose(best, best.c, 1, 'disclosed to one auditor · ' + best.id + '…');
-          label('anonymity set ' + set + (set < 14 ? ' · an observer guesses 1 in ' + Math.max(1, set) + ' · hold the button on the left to add a crowd' : ' · guessing is pointless'), 24, H * .1, set < 14 ? [224, 108, 117] : TEAL, .85 * fade, null, 'left');
-        } else if (mode === 'drag') {
-          if (best) disclose(best, best.c, 1, 'disclosed to one auditor · ' + best.id + '…');
-          label(drag ? 'the rails follow the pool' : 'drag the pool · the rails re-route', pc.x, pc.y + 42 * k3 + 26, VIOLET, .7 * fade);
-        } else {
-          if (best) disclose(best, best.c, 1, 'disclosed to one auditor · ' + best.id + '… on lane ' + (best.ln + 1));
-          if (mode === 'relayer') label('click a lane on the right to switch it between the relayer and a direct withdrawal', W - 16, H * .1, PAPER, .4 * fade, null, 'right');
-        }
-      }, destroy: function () { clear(1); } };
-  }
-
-  var cur = null, raf = 0, last = 0;
-  function size() { W = shell.clientWidth; H = shell.clientHeight; c2.width = W * DPR; c2.height = H * DPR; if (cur && cur.resize) cur.resize(); }
-  function loop(now) { raf = 0; if (!cur) return; var dt = Math.min(.05, (now - last) / 1000 || .016); last = now; sm.x += (mouse.x - sm.x) * .1; sm.y += (mouse.y - sm.y) * .1; if (!document.hidden && heroVisible) cur.frame(now / 1000, dt); raf = requestAnimationFrame(loop); }
-  var heroVisible = true;   /* the scene pauses while the hero is scrolled out of view */
-  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { heroVisible = es[0].isIntersecting; }, { threshold: 0 }).observe(shell);
-  function start() {
-    size(); cur = rails('own');
-    if (!REDUCED) raf = requestAnimationFrame(loop); else cur.frame(0, .016);
-  }
-  window.addEventListener('resize', size);
-  start();
-})();
-</script>
-<!-- x-end -->
-
 </body>
 </html>
