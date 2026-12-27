@@ -256,9 +256,6 @@ html[lang="en"] .head h2 { font-family: 'Cinzel', Georgia, serif; } /* Cinzel ha
 /* use cases */
 .x-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 @media (max-width: 900px) { .x-cards { grid-template-columns: 1fr; } }
-#xNets { grid-template-columns: repeat(4, 1fr); }
-@media (max-width: 1100px) { #xNets { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 900px) { #xNets { grid-template-columns: 1fr; } }
 .x-card { background: var(--ink-card); border: 1px solid var(--border); border-radius: 16px; padding: 28px; transition: transform .25s, border-color .25s; }
 .x-card:hover { transform: translateY(-4px); border-color: rgba(242,239,233,.2); }
 .x-card svg { width: 44px; height: 44px; margin-bottom: 16px; }
@@ -399,14 +396,20 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 9000; pointer-ev
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); background-size: 180px 180px; }
 /* ===== v52: product first, three ways in ===== */
 .hero-shell { min-height: 0; }
-.hero { max-width: 1180px; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.02fr); gap: 44px; align-items: center; text-align: left; padding-top: 64px; padding-bottom: 84px; }
-.hero h1 { font-size: clamp(34px, 4.6vw, 58px); }
-.hero p { margin: 0 0 30px; max-width: 44ch; color: #CFCBDA; }
+.hero-shell { display: block; }
+section.block { scroll-margin-top: 20px; }
+.hero { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 40px; align-items: center; text-align: left; padding-top: 34px; padding-bottom: 26px; }
+#start { position: relative; z-index: 1; padding-bottom: 44px; } #start .x-card.n-door { padding: 20px 24px; } #start .n-door span { padding-top: 12px; }
+.h-pic { max-width: 440px; margin-left: auto; }
+.x-cards.n-steps { grid-template-columns: repeat(4, 1fr); } @media (max-width: 1000px) { .x-cards.n-steps { grid-template-columns: 1fr 1fr; } } @media (max-width: 620px) { .x-cards.n-steps { grid-template-columns: 1fr; } }
+.n-step { display: flex; flex-direction: column; } .n-step b { font-size: 34px; color: var(--gold); line-height: 1; margin-bottom: 14px; } .n-step h3 { font-size: 19px; } .x-card.n-step p { font-size: 15px; color: #CFCBDA; } .n-step a { margin-top: auto; padding-top: 14px; font-weight: 600; text-decoration: none; }
+.hero h1 { font-size: clamp(32px, 3.6vw, 46px); }
+.hero p { margin: 0 0 24px; max-width: 46ch; color: #CFCBDA; } .hero .fine { margin-top: 20px; }
 .hero .ctas { justify-content: flex-start; }
 .nav-links a.btn-gold, .nav-links a.btn-gold:hover { color: var(--ink); }
 section.block { padding: 84px 0; }
 .h-pic img { display: block; width: 100%; height: auto; }
-@media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 40px; padding-bottom: 70px; } .h-pic { max-width: 460px; margin: 0 auto; } }
+@media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 26px; padding-top: 32px; padding-bottom: 30px; } .h-pic { max-width: 340px; margin: 0 auto; } }
 html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'IBM Plex Sans', Arial, sans-serif; }
 .n-alt { background: var(--ink-elevated); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
 #start.block, #try.block { padding-top: 72px; }
@@ -418,7 +421,6 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 .n-role a { margin-top: auto; padding-top: 16px; font-weight: 600; text-decoration: none; }
 .n-fact b { display: block; font-size: 46px; font-weight: 600; line-height: 1.15; margin-bottom: 6px; }
 .n-tip { max-width: 820px; margin: 28px auto 0; text-align: center; color: #CFCBDA; font-size: 15.5px; } .n-tip b { color: var(--gold); }
-.x-cards.n-one { grid-template-columns: minmax(0, 360px); justify-content: center; text-align: center; } .n-one .x-net { align-items: center; }
 </style>
 <!-- x-begin -->
 <meta name="description" content="Latheon: private payments you can prove. Pay a shop by QR code; the shop does not see your address, and you can prove one payment. Open source, test network only, no audit yet.">
@@ -469,15 +471,16 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
     </a>
     <div class="nav-links">
       <a href="#how" class="hide-m" data-i18n="nav.how">How it works</a>
-      <a href="/security/" class="hide-m" data-xi18n="pg.n.sec">SSecurity</a>
-      <a href="/developers/" class="hide-m" data-xi18n="pg.n.dev">DDevelopers</a>
-      <a href="/partners/" class="hide-m" data-xi18n="pg.n.par">PPartners and investors</a>
+      <a class="hide-m" href="/demo/" target="_blank" rel="noopener" data-xi18n="n.demo">Demo</a>
+      <a href="/security/" class="hide-m" data-xi18n="pg.n.sec">Security</a>
+      <a href="/developers/" class="hide-m" data-xi18n="pg.n.dev">Developers</a>
+      <a href="/partners/" class="hide-m" data-xi18n="pg.n.par">Partners and investors</a>
       <select id="langSelect" class="lang-select" aria-label="Language">
         <option value="en">EN</option>
         <option value="ru">RU</option>
         <option value="zh">中文</option>
       </select>
-      <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tc.pay">PPay by QR</a>
+      <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tc.pay">Pay by QR</a>
     </div>
   </div>
 </nav>
@@ -485,12 +488,13 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 <!-- x-begin -->
 <div class="x-strip" role="region" aria-label="Latheon test chain">
   <div class="wrap">
-    <span class="x-live"><i></i><span data-xi18n="tc.live">LLIVE</span></span>
-    <span><b data-xi18n="tc.title">LLatheon test chain is open.</b> <span class="x-long" data-xi18n="tc.sub">WWithdrawals without a wallet, through the relayer.</span></span>
-    <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tc.faucet">FFaucet</a><span class="x-sep">·</span>
-    <a href="/bridge/" data-xi18n="tc.bridge">BBridge</a><span class="x-sep">·</span>
-    <a href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="tc.explorer">EExplorer</a><span class="x-sep">·</span>
-    <a href="/developers/" data-xi18n="tc.connect">CConnect</a>
+    <span class="x-live"><i></i><span data-xi18n="tc.live">LIVE</span></span>
+    <span><b data-xi18n="tc.title">Latheon test chain is open.</b> <span class="x-long" data-xi18n="tc.sub">Withdrawals without a wallet, through the relayer.</span></span>
+    <a href="/demo/" target="_blank" rel="noopener" data-xi18n="n.dep">Deposit in the demo</a><span class="x-sep">·</span>
+    <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tc.faucet">Faucet</a><span class="x-sep">·</span>
+    <a href="/bridge/" data-xi18n="tc.bridge">Bridge</a><span class="x-sep">·</span>
+    <a href="https://explorer.testnet.latheon.xyz" target="_blank" rel="noopener" data-xi18n="tc.explorer">Explorer</a><span class="x-sep">·</span>
+    <a href="/developers/" data-xi18n="tc.connect">Connect</a>
   </div>
 </div>
 <!-- x-end -->
@@ -512,22 +516,23 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
     </div>
     <div class="h-pic"><img src="/img/hero.webp" width="1100" height="1056" alt="A shop screen with a QR code for 76 LTH and a phone that says Paid" fetchpriority="high"></div>
   </header>
-  <a class="scroll-cue" href="#start" aria-label="Scroll down" data-i18n="hero.scroll">SCROLL ↓</a>
+<section id="start"><div class="wrap">
+  <div class="x-cards"><a class="x-card n-door" style="--c:var(--gold)" href="#try"><h3 data-xi18n="dr.1t">I want to try it</h3><p data-xi18n="dr.1d">Get test coins, put them into a private pool and pay a shop by QR code.</p><span data-xi18n="dr.1g">Four steps →</span></a><a class="x-card n-door" style="--c:var(--teal)" href="/developers/"><h3 data-xi18n="dr.2t">I am a developer</h3><p data-xi18n="dr.2d">Addresses of the current pools, the SDK and how to connect to the test network.</p><span data-xi18n="dr.2g">For developers →</span></a><a class="x-card n-door" style="--c:var(--violet)" href="/partners/"><h3 data-xi18n="dr.3t">Partner or investor</h3><p data-xi18n="dr.3d">What works, what is missing, the plan and a contact, on one page.</p><span data-xi18n="dr.3g">Open the overview →</span></a></div>
+</div></section>
 </div>
 
 <!-- x-begin -->
-<section class="block" id="start" style="padding-bottom:56px"><div class="wrap">
-  <div class="head reveal"><div class="eyebrow" data-xi18n="dr.eyebrow">Start here</div><h2 data-xi18n="dr.h2">What brings you here?</h2></div>
-  <div class="x-cards"><a class="x-card n-door reveal" style="--c:var(--gold)" href="#try"><h3 data-xi18n="dr.1t">I want to try it</h3><p data-xi18n="dr.1d">Pay a shop by QR code or check a payment. Test money, nothing to install.</p><span data-xi18n="dr.1g">See how to try →</span></a><a class="x-card n-door reveal" style="--c:var(--teal)" href="/developers/"><h3 data-xi18n="dr.2t">I am a developer</h3><p data-xi18n="dr.2d">Addresses of the current pools, the SDK and how to connect to the test network.</p><span data-xi18n="dr.2g">For developers →</span></a><a class="x-card n-door reveal" style="--c:var(--violet)" href="/partners/"><h3 data-xi18n="dr.3t">Partner or investor</h3><p data-xi18n="dr.3d">What works, what is missing, the plan and a contact, on one page.</p><span data-xi18n="dr.3g">Open the overview →</span></a></div>
+<section class="block" id="try" style="padding-bottom:40px"><div class="wrap">
+  <div class="head reveal"><div class="eyebrow" data-xi18n="tr.eyebrow">How to try</div><h2 data-xi18n="tr.h2">Four steps to a private payment</h2><p data-xi18n="tr.p">For the deposit you need a browser wallet such as MetaMask. After that, a phone is enough.</p></div>
+  <div class="x-cards n-steps"><div class="x-card n-step reveal"><b>1</b><h3 data-xi18n="tr.1t">Get test coins</h3><p data-xi18n="tr.1d">Paste your wallet address into the faucet. 300 LTH a day, free.</p><a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="tr.1g">Open the faucet →</a></div><div class="x-card n-step reveal"><b>2</b><h3 data-xi18n="tr.2t">Put them into a pool</h3><p data-xi18n="tr.2d">Deposit in the demo and save your master key. It is the key to your private money.</p><a href="/demo/" target="_blank" rel="noopener" data-xi18n="tr.2g">Open the demo →</a></div><div class="x-card n-step reveal"><b>3</b><h3 data-xi18n="tr.3t">Add the key to the wallet</h3><p data-xi18n="tr.3d">Open the payment wallet on your phone and paste the master key.</p><a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="tr.3g">Open the wallet →</a></div><div class="x-card n-step reveal"><b>4</b><h3 data-xi18n="tr.4t">Pay the shop</h3><p data-xi18n="tr.4d">Set a price in the shop on another screen, scan the QR code and pay.</p><a href="https://latheon-pay.netlify.app/shop.html" target="_blank" rel="noopener" data-xi18n="tr.4g">Open the shop →</a></div></div>
 </div></section>
-<section class="block" id="try" style="padding-top:56px"><div class="wrap">
+<section class="block" id="roles" style="padding-top:56px"><div class="wrap">
   <div class="head reveal"><div class="eyebrow" data-xi18n="rl.eyebrow">QR payment</div><h2 data-xi18n="rl.h2">Three roles, one payment</h2><p data-xi18n="rl.p">Open each role in its own tab or on another phone.</p></div>
   <div class="x-cards"><div class="x-card n-role reveal"><img src="/img/shop.webp" alt="The shop page shows a QR code for 76 LTH" loading="lazy" decoding="async"><h3 data-xi18n="rl.1t">1. The shop</h3><p data-xi18n="rl.1d">Enters the price and shows a QR code. The price cannot be changed.</p><a href="https://latheon-pay.netlify.app/shop.html" target="_blank" rel="noopener" data-xi18n="rl.1g">Open the shop →</a></div><div class="x-card n-role reveal"><img src="/img/phone.webp" alt="The phone shows Paid, 76 LTH" loading="lazy" decoding="async"><h3 data-xi18n="rl.2t">2. The customer</h3><p data-xi18n="rl.2d">Scans and pays from the phone. The shop does not see the address. The change comes back.</p><a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener" data-xi18n="rl.2g">Open the wallet →</a></div><div class="x-card n-role reveal"><img src="/img/check.webp" alt="The page that checks a payment shows Proved" loading="lazy" decoding="async"><h3 data-xi18n="rl.3t">3. The accountant</h3><p data-xi18n="rl.3d">Checks one payment, if the customer agrees. Cannot spend the money.</p><a href="https://latheon-pay.netlify.app/check.html" target="_blank" rel="noopener" data-xi18n="rl.3g">Check a payment →</a></div></div>
-  <p class="n-tip reveal"><b data-xi18n="rl.tipT">A new wallet is empty.</b> <span data-xi18n="rl.tip1">Get test coins from the</span> <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener" data-xi18n="rl.tipF">faucet</a><span data-xi18n="rl.tip2">, deposit them in the</span> <a href="/demo/" target="_blank" rel="noopener" data-xi18n="rl.tipM">demo</a><span data-xi18n="rl.tip3"> and add the key from the demo to the wallet.</span></p>
 </div></section>
 <section class="block n-alt" id="today"><div class="wrap">
   <div class="head reveal"><div class="eyebrow" data-xi18n="fc.eyebrow">Today</div><h2 data-xi18n="fc.h2">What there is right now</h2></div>
-  <div class="x-cards"><div class="x-card n-fact reveal"><b style="color:var(--teal)" data-xi18n="fc.1n">≈≈ 4 s</b><p data-xi18n="fc.1d">from Pay to Paid: one note, one phone, measured on 26 December 2026</p></div><div class="x-card n-fact reveal"><b style="color:var(--violet)" data-xi18n="fc.2n">44</b><p data-xi18n="fc.2d">current pools on our own test network: 100, 50, 10 and 1 LTH</p></div><div class="x-card n-fact reveal"><b style="color:var(--gold)" data-xi18n="fc.3n">00</b><p data-xi18n="fc.3d">independent audits. Do not use it with real money</p></div></div>
+  <div class="x-cards"><div class="x-card n-fact reveal"><b style="color:var(--teal)" data-xi18n="fc.1n">≈ 4 s</b><p data-xi18n="fc.1d">from Pay to Paid: one note, one phone, measured on 26 December 2026</p></div><div class="x-card n-fact reveal"><b style="color:var(--violet)" data-xi18n="fc.2n">4</b><p data-xi18n="fc.2d">current pools on our own test network: 100, 50, 10 and 1 LTH</p></div><div class="x-card n-fact reveal"><b style="color:var(--gold)" data-xi18n="fc.3n">0</b><p data-xi18n="fc.3d">independent audits. Do not use it with real money</p></div></div>
 </div></section>
 <!-- x-end -->
 <!-- x-begin -->
@@ -535,17 +540,17 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 <section class="block" id="why">
   <div class="wrap">
     <div class="head reveal">
-      <div class="eyebrow" data-xi18n="why.eyebrow">WWhy it matters</div>
-      <h2 data-xi18n="why.h2">PPrivacy and proof, at the same time</h2>
-      <p data-xi18n="why.p">PPublic chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.</p>
+      <div class="eyebrow" data-xi18n="why.eyebrow">Why it matters</div>
+      <h2 data-xi18n="why.h2">Privacy and proof, at the same time</h2>
+      <p data-xi18n="why.p">Public chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.</p>
     </div>
     <div class="x-cmp reveal" role="table" aria-label="Comparison">
-      <div class="x-row x-hdr" role="row"><div role="columnheader"></div><div role="columnheader" data-xi18n="why.c1">PPublic ledger</div><div role="columnheader" data-xi18n="why.c2">PPrivacy-only pool</div><div class="x-us" role="columnheader">Latheon</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r1">LLink between deposit and withdrawal</div><div class="x-no" data-xi18n="why.r1a">VVisible to everyone</div><div class="x-yes" data-xi18n="why.r1b">HHidden</div><div class="x-us x-yes" data-xi18n="why.r1c">HHidden</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r2">PProve one deposit to one chosen auditor</div><div class="x-mid" data-xi18n="why.r2a">OOnly because it is public to all</div><div class="x-no" data-xi18n="why.r2b">OOnly by sharing the secret</div><div class="x-us x-yes" data-xi18n="why.r2c">WWith a zero-knowledge proof</div></div>
-      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r3">WWhat the auditor can do with it</div><div data-xi18n="why.r3a">——</div><div class="x-no" data-xi18n="why.r3b">TThe secret also lets them spend</div><div class="x-us x-yes" data-xi18n="why.r3c">VVerify, nothing more</div></div>
+      <div class="x-row x-hdr" role="row"><div role="columnheader"></div><div role="columnheader" data-xi18n="why.c1">Public ledger</div><div role="columnheader" data-xi18n="why.c2">Privacy-only pool</div><div class="x-us" role="columnheader">Latheon</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r1">Link between deposit and withdrawal</div><div class="x-no" data-xi18n="why.r1a">Visible to everyone</div><div class="x-yes" data-xi18n="why.r1b">Hidden</div><div class="x-us x-yes" data-xi18n="why.r1c">Hidden</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r2">Prove one deposit to one chosen auditor</div><div class="x-mid" data-xi18n="why.r2a">Only because it is public to all</div><div class="x-no" data-xi18n="why.r2b">Only by sharing the secret</div><div class="x-us x-yes" data-xi18n="why.r2c">With a zero-knowledge proof</div></div>
+      <div class="x-row" role="row"><div role="rowheader" data-xi18n="why.r3">What the auditor can do with it</div><div data-xi18n="why.r3a">—</div><div class="x-no" data-xi18n="why.r3b">The secret also lets them spend</div><div class="x-us x-yes" data-xi18n="why.r3c">Verify, nothing more</div></div>
     </div>
-    <p class="x-fine" data-xi18n="why.fine">GGeneral categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.</p>
+    <p class="x-fine" data-xi18n="why.fine">General categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.</p>
   </div>
 </section>
 <div class="x-divider" aria-hidden="true"></div>
@@ -592,7 +597,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       <p data-i18n="status.p">Click a line for details and the source.</p>
     </div>
     <div class="cols" id="cols"></div>
-    <!-- x-begin --><div class="x-more"><a class="btn btn-ghost" href="/security/" data-xi18n="pg.sec">FFull security model →</a><a class="btn btn-ghost" href="/roadmap/" data-xi18n="pg.road">RRoadmap →</a></div><!-- x-end -->
+    <!-- x-begin --><div class="x-more"><a class="btn btn-ghost" href="/security/" data-xi18n="pg.sec">Full security model →</a><a class="btn btn-ghost" href="/roadmap/" data-xi18n="pg.road">Roadmap →</a></div><!-- x-end -->
   </div>
 </section>
 
@@ -601,17 +606,19 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 <section class="block x-verify" id="verify">
   <div class="wrap">
     <div class="head reveal">
-      <div class="eyebrow" data-xi18n="vf.eyebrow">VVerify it yourself</div>
-      <h2 data-xi18n="vf.h2">DDon't trust the page. Check the chain.</h2>
-      <p data-xi18n="vf.p">LLive numbers read directly from each network's pool contracts, plus the code and the status document.</p>
+      <div class="eyebrow" data-xi18n="vf.eyebrow">Verify it yourself</div>
+      <h2 data-xi18n="vf.h2">Don't trust the page. Check the chain.</h2>
+      <p data-xi18n="vf.p">Read just now from the contracts of our test network. Many of these deposits were made by our own load tests, not by customers.</p>
     </div>
-    <div class="x-cards n-one" id="xNets">
-      <div class="x-card x-net reveal" data-net="latheon-testnet"><b>Latheon Testnet</b><span class="x-num">—</span><small data-xi18n="vf.deps">ddeposits in the pools</small></div>
+    <div class="x-cards" id="xNets">
+      <div class="x-card x-net reveal" data-net="latheon-testnet"><b data-xi18n="vf.all">All our pools</b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
+      <div class="x-card x-net reveal" data-net="v8"><b data-xi18n="vf.v8">Current pools, V8</b><span class="x-num">—</span><small data-xi18n="vf.deps">deposits in the pools</small></div>
+      <div class="x-card x-net reveal" data-net="block"><b data-xi18n="vf.blk">Latest block</b><span class="x-num">—</span><small data-xi18n="vf.blks">on the Latheon test network</small></div>
     </div>
     <div class="x-links reveal">
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener" data-xi18n="vf.code">SSource code ↗</a>
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/STATUS.md" target="_blank" rel="noopener" data-xi18n="vf.status">SSTATUS.md ↗</a>
-      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/THREAT-MODEL.md" target="_blank" rel="noopener" data-xi18n="vf.threat">TThreat model ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener" data-xi18n="vf.code">Source code ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/STATUS.md" target="_blank" rel="noopener" data-xi18n="vf.status">STATUS.md ↗</a>
+      <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/THREAT-MODEL.md" target="_blank" rel="noopener" data-xi18n="vf.threat">Threat model ↗</a>
     </div>
   </div>
 </section>
@@ -620,26 +627,26 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 <section class="block" id="news" style="padding-bottom:40px"><div class="wrap">
   <div class="head reveal"><div class="eyebrow" data-xi18n="nw.eyebrow">Latest updates</div><h2 data-xi18n="nw.h2">What changed recently</h2><p data-xi18n="nw.p">The main milestones. The full history is on the roadmap.</p></div>
   <ol class="x-news reveal">
-    <li class="x-new"><time datetime="2026-12-26">26 Dec 2026</time><b data-xi18n="nw.15t">Private QR payments</b><p data-xi18n="nw.15d">Built at the ETHChiangmai hackathon: exact price, change back to the customer, and a proof of one payment. Second place in the Privacy & Data Sovereignty track. The amount is public. Checked with real payments on the test network; not reviewed.</p></li>
+    <li class="x-new"><time datetime="2026-12-26">26 Dec 2026</time><b data-xi18n="nw.15t">Private QR payments</b><p data-xi18n="nw.15d">Built at the ETHChiangmai hackathon: exact price, change back to the customer, and a proof of one payment. Second place in the Privacy &amp; Data Sovereignty track. The amount is public. Checked with real payments on the test network; not reviewed.</p></li>
     <li><time datetime="2026-12-22">22 Dec 2026</time><b data-xi18n="nw.16t">The next version: no trusted setup</b><p data-xi18n="nw.16d">Decision: no real money on the proof system used today (Groth16 over BN254). The next version is planned on STARK proofs. It is in research.</p></li>
     <li><time datetime="2026-11-24">24 Nov 2026</time><b data-xi18n="nw.12t">V8 pools on the test chain</b><p data-xi18n="nw.12d">The current pools. A proof fits only one pool, one recipient and one network, and withdrawals cannot be paused. Development keys, not reviewed.</p></li>
   </ol>
-  <div class="x-more"><a class="btn btn-ghost" href="/roadmap/" data-xi18n="nw.all">FFull roadmap →</a></div>
+  <div class="x-more"><a class="btn btn-ghost" href="/roadmap/" data-xi18n="nw.all">Full roadmap →</a></div>
 </div></section>
 <!-- x-end -->
 <!-- x-begin -->
 <section class="block" id="founder" style="padding-top:40px">
   <div class="wrap">
     <div class="head reveal" style="margin-bottom:40px">
-      <div class="eyebrow" data-xi18n="fd.eyebrow">FFounder</div>
-      <h2 data-xi18n="fd.h2">WWho builds Latheon</h2>
+      <div class="eyebrow" data-xi18n="fd.eyebrow">Founder</div>
+      <h2 data-xi18n="fd.h2">Who builds Latheon</h2>
     </div>
     <div class="x-card x-founder reveal">
       <div class="x-photo"><img src="/founder.jpg" alt="Vladimir Smirnov" width="400" height="400" loading="lazy" decoding="async"></div>
       <div>
-        <h3 data-xi18n="fd.name">VVladimir Smirnov, founder of Latheon</h3>
-        <p data-xi18n="fd.p1">CCrypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.</p>
-        <p data-xi18n="fd.p2">LLatheon is a privacy protocol on Ethereum, built and maintained by me alone. It is live on testnets only, and the long-term goal is a Layer 2 where privacy is the default. Before this I worked as a lead auditor in a control and audit department and studied public administration. That background shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.</p>
+        <h3 data-xi18n="fd.name">Vladimir Smirnov, founder of Latheon</h3>
+        <p data-xi18n="fd.p1">Crypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.</p>
+        <p data-xi18n="fd.p2">I build and maintain Latheon alone. It works on a test network only; the long-term goal is a network where privacy is the default. Before this I was a financial auditor for ten years. That shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.</p>
         <a class="x-x" href="https://x.com/ExPlurUm" target="_blank" rel="noopener">X: @ExPlurUm ↗</a>
       </div>
     </div>
@@ -650,19 +657,19 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 <section class="block" id="community" style="padding-top:40px">
   <div class="wrap">
     <div class="head reveal" style="margin-bottom:40px">
-      <div class="eyebrow" data-xi18n="cm.eyebrow">FFollow the build</div>
-      <h2 data-xi18n="cm.h2">UUpdates, as they happen</h2>
-      <p data-xi18n="cm.p">PProgress, measurements and fixes are posted on X and in Telegram.</p>
+      <div class="eyebrow" data-xi18n="cm.eyebrow">Follow the build</div>
+      <h2 data-xi18n="cm.h2">Updates, as they happen</h2>
+      <p data-xi18n="cm.p">Progress, measurements and fixes are posted on X and in Telegram.</p>
     </div>
     <div class="x-community">
       <a class="x-card x-follow x-tw reveal" href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">
         <span class="x-badge" aria-hidden="true">X</span>
-        <span><b data-xi18n="cm.xT">LLatheon on X</b><span class="x-h">@Latheon_xyz</span><small data-xi18n="cm.xD">PProject updates and measured numbers.</small></span>
+        <span><b data-xi18n="cm.xT">Latheon on X</b><span class="x-h">@Latheon_xyz</span><small data-xi18n="cm.xD">Project updates and measured numbers.</small></span>
         <span class="x-go" aria-hidden="true">→</span>
       </a>
       <a class="x-card x-follow x-tg reveal" href="https://t.me/Latheon" target="_blank" rel="noopener">
         <span class="x-badge" aria-hidden="true">TG</span>
-        <span><b data-xi18n="cm.tT">LLatheon on Telegram</b><span class="x-h">t.me/Latheon</span><small data-xi18n="cm.tD">AAnnouncements and questions.</small></span>
+        <span><b data-xi18n="cm.tT">Latheon on Telegram</b><span class="x-h">t.me/Latheon</span><small data-xi18n="cm.tD">Announcements and questions.</small></span>
         <span class="x-go" aria-hidden="true">→</span>
       </a>
     </div>
@@ -683,8 +690,8 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
 </section>
 
 <footer>
-  <!-- x-begin --><nav class="x-pages" aria-label="Pages"><div class="wrap"><a href="/security/" data-xi18n="pg.n.sec">SSecurity</a><a href="/developers/" data-xi18n="pg.n.dev">DDevelopers</a><a href="/roadmap/" data-xi18n="pg.n.road">RRoadmap</a><span><a href="/tokenomics/" data-xi18n="pg.n.tok">TTokenomics</a></span><span><a href="/partners/" data-xi18n="pg.n.par">PPartners</a></span><span><a href="/genesis/" data-xi18n="pg.n.gen">Take part</a></span></div></nav><!-- x-end -->
-  <!-- x-begin --><div class="x-sup"><div class="wrap"><span data-xi18n="sup.t">SSupported by the Quicknode Startup Program</span><a href="https://www.quicknode.com" target="_blank" rel="noopener" aria-label="Quicknode"><img src="/brand/quicknode-logo-white.svg" alt="Quicknode" width="102" height="16" loading="lazy" decoding="async"></a></div></div><!-- x-end -->
+  <!-- x-begin --><nav class="x-pages" aria-label="Pages"><div class="wrap"><a href="/security/" data-xi18n="pg.n.sec">Security</a><a href="/developers/" data-xi18n="pg.n.dev">Developers</a><a href="/roadmap/" data-xi18n="pg.n.road">Roadmap</a><span><a href="/tokenomics/" data-xi18n="pg.n.tok">Tokenomics</a></span><span><a href="/partners/" data-xi18n="pg.n.par">Partners and investors</a></span><span><a href="/genesis/" data-xi18n="pg.n.gen">Take part</a></span></div></nav><!-- x-end -->
+  <!-- x-begin --><div class="x-sup"><div class="wrap"><span data-xi18n="sup.t">Supported by the Quicknode Startup Program</span><a href="https://www.quicknode.com" target="_blank" rel="noopener" aria-label="Quicknode"><img src="/brand/quicknode-logo-white.svg" alt="Quicknode" width="102" height="16" loading="lazy" decoding="async"></a></div></div><!-- x-end -->
   <div class="wrap foot">
     <span data-i18n="footer.text">Latheon · solo project, built with AI-assisted development</span>
     <span><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X</a><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></span>
@@ -710,7 +717,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'hero.eyebrow': 'Private by default · Verifiable on demand',
       'hero.h1': "Private payments.<br>You can <span class=\"t\">prove</span> them.",
       'hero.lede': "The shop gets the exact price and does not see your address. When you need to, you prove one payment to an accountant, and only that one.",
-      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': "<span class=\"dot\"></span>Open the full demo", 'hero.ctaPay': "Try a QR payment",
+      'hero.ctaHow': 'See how it works', 'hero.ctaDemo': "<span class=\"dot\"></span>Deposit coins in the demo", 'hero.ctaPay': "Try a QR payment",
       'hero.fine': "<b>●</b> Test network · test money · no independent audit yet", 'hero.scroll': "MORE ↓",
       'how.eyebrow': 'How it works', 'how.h2': 'Three steps. Try them.', 'how.p': 'A small simulation of one pool. Nothing touches a chain.',
       'how.note': 'simulation · illustrative hashes, not Poseidon · real V8 pools hold up to 1,048,576 deposits',
@@ -751,7 +758,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'hero.eyebrow': 'Приватность по умолчанию · Проверка по запросу',
       'hero.h1': "Приватная оплата.<br>Её можно <span class=\"t\">доказать</span>.",
       'hero.lede': "Магазин получает точную цену и не видит ваш адрес. Когда нужно, вы доказываете бухгалтеру один платёж, и только его.",
-      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': "<span class=\"dot\"></span>Открыть полное демо", 'hero.ctaPay': "Попробовать оплату по QR",
+      'hero.ctaHow': 'Как это работает', 'hero.ctaDemo': "<span class=\"dot\"></span>Внести монеты в демо", 'hero.ctaPay': "Попробовать оплату по QR",
       'hero.fine': "<b>●</b> Тестовая сеть · тестовые деньги · независимого аудита пока нет", 'hero.scroll': "ДАЛЬШЕ ↓",
       'how.eyebrow': 'Как это работает', 'how.h2': 'Три шага. Попробуйте.', 'how.p': 'Небольшая симуляция одного пула. В блокчейн ничего не уходит.',
       'how.note': 'симуляция · условные хеши, не Poseidon · настоящий пул V8 вмещает до 1 048 576 депозитов',
@@ -792,7 +799,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'hero.eyebrow': '默认隐私 · 按需验证',
       'hero.h1': "隐私支付。<br>而且<span class=\"t\">可以证明</span>。",
       'hero.lede': "商家收到准确的金额，但看不到您的地址。需要时，您可以向会计证明某一笔付款，且仅限这一笔。",
-      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': "<span class=\"dot\"></span>打开完整演示", 'hero.ctaPay': "试用扫码支付",
+      'hero.ctaHow': '了解工作原理', 'hero.ctaDemo': "<span class=\"dot\"></span>在演示中存入测试币", 'hero.ctaPay': "试用扫码支付",
       'hero.fine': "<b>●</b> 测试网络 · 测试币 · 尚无独立审计", 'hero.scroll': "更多 ↓",
       'how.eyebrow': '工作原理', 'how.h2': '三个步骤，亲自试试。', 'how.p': '一个资金池的小型模拟，不涉及任何链上操作。',
       'how.note': '模拟 · 示意哈希，非 Poseidon · 真实 V8 资金池最多可容纳 1,048,576 笔存款',
@@ -1031,7 +1038,8 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
   var REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var X = {
     en: {
-      'dr.eyebrow': "Start here", 'dr.h2': "What brings you here?", 'dr.1t': "I want to try it", 'dr.1d': "Pay a shop by QR code or check a payment. Test money, nothing to install.", 'dr.1g': "See how to try →", 'dr.2t': "I am a developer", 'dr.2d': "Addresses of the current pools, the SDK and how to connect to the test network.", 'dr.2g': "For developers →", 'dr.3t': "Partner or investor", 'dr.3d': "What works, what is missing, the plan and a contact, on one page.", 'dr.3g': "Open the overview →", 'rl.eyebrow': "QR payment", 'rl.h2': "Three roles, one payment", 'rl.p': "Open each role in its own tab or on another phone.", 'rl.1t': "1. The shop", 'rl.1d': "Enters the price and shows a QR code. The price cannot be changed.", 'rl.1g': "Open the shop →", 'rl.2t': "2. The customer", 'rl.2d': "Scans and pays from the phone. The shop does not see the address. The change comes back.", 'rl.2g': "Open the wallet →", 'rl.3t': "3. The accountant", 'rl.3d': "Checks one payment, if the customer agrees. Cannot spend the money.", 'rl.3g': "Check a payment →", 'rl.tipT': "A new wallet is empty.", 'rl.tip1': "Get test coins from the", 'rl.tipF': "faucet", 'rl.tip2': ", deposit them in the", 'rl.tipM': "demo", 'rl.tip3': " and add the key from the demo to the wallet.", 'fc.eyebrow': "Today", 'fc.h2': "What there is right now", 'fc.1n': "≈ 4 s", 'fc.1d': "from Pay to Paid: one note, one phone, measured on 26 December 2026", 'fc.2n': "4", 'fc.2d': "current pools on our own test network: 100, 50, 10 and 1 LTH", 'fc.3n': "0", 'fc.3d': "independent audits. Do not use it with real money", 'nw.16t': "The next version: no trusted setup", 'nw.16d': "Decision: no real money on the proof system used today (Groth16 over BN254). The next version is planned on STARK proofs. It is in research.",
+      'dr.eyebrow': "Start here", 'dr.h2': "What brings you here?", 'dr.1t': "I want to try it", 'dr.1d': "Get test coins, put them into a private pool and pay a shop by QR code.", 'dr.1g': "Four steps →", 'dr.2t': "I am a developer", 'dr.2d': "Addresses of the current pools, the SDK and how to connect to the test network.", 'dr.2g': "For developers →", 'dr.3t': "Partner or investor", 'dr.3d': "What works, what is missing, the plan and a contact, on one page.", 'dr.3g': "Open the overview →", 'rl.eyebrow': "QR payment", 'rl.h2': "Three roles, one payment", 'rl.p': "Open each role in its own tab or on another phone.", 'rl.1t': "1. The shop", 'rl.1d': "Enters the price and shows a QR code. The price cannot be changed.", 'rl.1g': "Open the shop →", 'rl.2t': "2. The customer", 'rl.2d': "Scans and pays from the phone. The shop does not see the address. The change comes back.", 'rl.2g': "Open the wallet →", 'rl.3t': "3. The accountant", 'rl.3d': "Checks one payment, if the customer agrees. Cannot spend the money.", 'rl.3g': "Check a payment →", 'rl.tipT': "A new wallet is empty.", 'rl.tip1': "Get test coins from the", 'rl.tipF': "faucet", 'rl.tip2': ", deposit them in the", 'rl.tipM': "demo", 'rl.tip3': " and add the key from the demo to the wallet.", 'fc.eyebrow': "Today", 'fc.h2': "What there is right now", 'fc.1n': "≈ 4 s", 'fc.1d': "from Pay to Paid: one note, one phone, measured on 26 December 2026", 'fc.2n': "4", 'fc.2d': "current pools on our own test network: 100, 50, 10 and 1 LTH", 'fc.3n': "0", 'fc.3d': "independent audits. Do not use it with real money", 'nw.16t': "The next version: no trusted setup", 'nw.16d': "Decision: no real money on the proof system used today (Groth16 over BN254). The next version is planned on STARK proofs. It is in research.",
+      'n.demo': "Demo", 'n.dep': "Deposit in the demo", 'tr.eyebrow': "How to try", 'tr.h2': "Four steps to a private payment", 'tr.p': "For the deposit you need a browser wallet such as MetaMask. After that, a phone is enough.", 'tr.1t': "Get test coins", 'tr.1d': "Paste your wallet address into the faucet. 300 LTH a day, free.", 'tr.1g': "Open the faucet →", 'tr.2t': "Put them into a pool", 'tr.2d': "Deposit in the demo and save your master key. It is the key to your private money.", 'tr.2g': "Open the demo →", 'tr.3t': "Add the key to the wallet", 'tr.3d': "Open the payment wallet on your phone and paste the master key.", 'tr.3g': "Open the wallet →", 'tr.4t': "Pay the shop", 'tr.4d': "Set a price in the shop on another screen, scan the QR code and pay.", 'tr.4g': "Open the shop →", 'vf.all': "All our pools", 'vf.v8': "Current pools, V8", 'vf.blk': "Latest block", 'vf.blks': "on the Latheon test network",
       'why.eyebrow': 'Why it matters', 'why.h2': 'Privacy and proof, at the same time',
       'why.p': 'Public chains show everything to everyone. Privacy-only pools hide everything, so proving anything means giving up control. Latheon is built for the space in between.',
       'why.c1': 'Public ledger', 'why.c2': 'Privacy-only pool',
@@ -1040,7 +1048,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'why.r3': 'What the auditor can do with it', 'why.r3a': '—', 'why.r3b': 'The secret also lets them spend', 'why.r3c': 'Verify, nothing more',
       'why.fine': 'General categories, not specific products. Latheon is a testnet prototype; the Status section lists what is not done yet.',
       'vf.eyebrow': 'Verify it yourself', 'vf.h2': 'Don\'t trust the page. Check the chain.',
-      'vf.p': "The number of deposits is read directly from the pool contracts of our test chain. The code and the status document are open.",
+      'vf.p': "Read just now from the contracts of our test network. Many of these deposits were made by our own load tests, not by customers.",
       'fd.eyebrow': 'Founder', 'fd.h2': 'Who builds Latheon', 'fd.name': 'Vladimir Smirnov, founder of Latheon',
       'fd.p1': 'Crypto lacks privacy. When every transaction is public, people and organizations can be exposed, and their data can end up in the hands of scammers. I knew a way to reduce that risk, so I started building it.',
       'fd.p2': "I build and maintain Latheon alone. It works on a test network only; the long-term goal is a network where privacy is the default. Before this I was a financial auditor for ten years. That shaped my approach: privacy should hold up under verification. The code and tests are open, the numbers are measured, and I say plainly what is not done yet, including that there is no independent audit.",
@@ -1056,7 +1064,8 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'sup.t': 'Supported by the Quicknode Startup Program', 'pg.n.sec': 'Security', 'pg.n.dev': 'Developers', 'pg.n.road': 'Roadmap', 'pg.n.tok': 'Tokenomics', 'pg.n.gen': "Take part", 'pg.n.par': "Partners and investors"
     },
     ru: {
-      'dr.eyebrow': "Начните здесь", 'dr.h2': "Зачем вы пришли?", 'dr.1t': "Хочу попробовать", 'dr.1d': "Оплатить в магазине по QR или проверить платёж. Деньги тестовые, устанавливать ничего не нужно.", 'dr.1g': "Как попробовать →", 'dr.2t': "Я разработчик", 'dr.2d': "Адреса текущих пулов, SDK и подключение к тестовой сети.", 'dr.2g': "Разработчикам →", 'dr.3t': "Партнёр или инвестор", 'dr.3d': "Что работает, чего ещё нет, план и контакт на одной странице.", 'dr.3g': "Открыть обзор →", 'rl.eyebrow': "Оплата по QR", 'rl.h2': "Три роли, один платёж", 'rl.p': "Откройте каждую роль в своей вкладке или на другом телефоне.", 'rl.1t': "1. Магазин", 'rl.1d': "Вводит цену и показывает QR-код. Изменить цену нельзя.", 'rl.1g': "Открыть магазин →", 'rl.2t': "2. Покупатель", 'rl.2d': "Сканирует и платит с телефона. Магазин не видит адрес. Сдача возвращается.", 'rl.2g': "Открыть кошелёк →", 'rl.3t': "3. Бухгалтер", 'rl.3d': "Проверяет один платёж, если покупатель согласен. Потратить деньги не может.", 'rl.3g': "Проверить платёж →", 'rl.tipT': "Новый кошелёк пуст.", 'rl.tip1': "Возьмите тестовые монеты в", 'rl.tipF': "кране", 'rl.tip2': ", внесите их в", 'rl.tipM': "демо", 'rl.tip3': " и добавьте ключ из демо в кошелёк.", 'fc.eyebrow': "Сегодня", 'fc.h2': "Что есть прямо сейчас", 'fc.1n': "≈ 4 с", 'fc.1d': "от «Оплатить» до «Оплачено»: одна нота, один телефон, замер 26 декабря 2026", 'fc.2n': "4", 'fc.2d': "текущих пула в нашей тестовой сети: 100, 50, 10 и 1 LTH", 'fc.3n': "0", 'fc.3d': "независимых аудитов. Настоящие деньги использовать нельзя", 'nw.16t': "Следующая версия: без доверенной настройки", 'nw.16d': "Решение: не работать с настоящими деньгами на сегодняшней системе доказательств (Groth16 на BN254). Следующая версия планируется на доказательствах STARK. Она в исследовании.",
+      'dr.eyebrow': "Начните здесь", 'dr.h2': "Зачем вы пришли?", 'dr.1t': "Хочу попробовать", 'dr.1d': "Получить тестовые монеты, внести их в приватный пул и оплатить в магазине по QR.", 'dr.1g': "Четыре шага →", 'dr.2t': "Я разработчик", 'dr.2d': "Адреса текущих пулов, SDK и подключение к тестовой сети.", 'dr.2g': "Разработчикам →", 'dr.3t': "Партнёр или инвестор", 'dr.3d': "Что работает, чего ещё нет, план и контакт на одной странице.", 'dr.3g': "Открыть обзор →", 'rl.eyebrow': "Оплата по QR", 'rl.h2': "Три роли, один платёж", 'rl.p': "Откройте каждую роль в своей вкладке или на другом телефоне.", 'rl.1t': "1. Магазин", 'rl.1d': "Вводит цену и показывает QR-код. Изменить цену нельзя.", 'rl.1g': "Открыть магазин →", 'rl.2t': "2. Покупатель", 'rl.2d': "Сканирует и платит с телефона. Магазин не видит адрес. Сдача возвращается.", 'rl.2g': "Открыть кошелёк →", 'rl.3t': "3. Бухгалтер", 'rl.3d': "Проверяет один платёж, если покупатель согласен. Потратить деньги не может.", 'rl.3g': "Проверить платёж →", 'rl.tipT': "Новый кошелёк пуст.", 'rl.tip1': "Возьмите тестовые монеты в", 'rl.tipF': "кране", 'rl.tip2': ", внесите их в", 'rl.tipM': "демо", 'rl.tip3': " и добавьте ключ из демо в кошелёк.", 'fc.eyebrow': "Сегодня", 'fc.h2': "Что есть прямо сейчас", 'fc.1n': "≈ 4 с", 'fc.1d': "от «Оплатить» до «Оплачено»: одна нота, один телефон, замер 26 декабря 2026", 'fc.2n': "4", 'fc.2d': "текущих пула в нашей тестовой сети: 100, 50, 10 и 1 LTH", 'fc.3n': "0", 'fc.3d': "независимых аудитов. Настоящие деньги использовать нельзя", 'nw.16t': "Следующая версия: без доверенной настройки", 'nw.16d': "Решение: не работать с настоящими деньгами на сегодняшней системе доказательств (Groth16 на BN254). Следующая версия планируется на доказательствах STARK. Она в исследовании.",
+      'n.demo': "Демо", 'n.dep': "Внести в демо", 'tr.eyebrow': "Как попробовать", 'tr.h2': "Четыре шага до приватной оплаты", 'tr.p': "Для депозита нужен кошелёк в браузере, например MetaMask. Дальше достаточно телефона.", 'tr.1t': "Получите монеты", 'tr.1d': "Вставьте адрес кошелька в кран. 300 LTH в сутки, бесплатно.", 'tr.1g': "Открыть кран →", 'tr.2t': "Внесите их в пул", 'tr.2d': "Сделайте депозит в демо и сохраните мастер-ключ. Это ключ от ваших приватных денег.", 'tr.2g': "Открыть демо →", 'tr.3t': "Добавьте ключ в кошелёк", 'tr.3d': "Откройте платёжный кошелёк на телефоне и вставьте мастер-ключ.", 'tr.3g': "Открыть кошелёк →", 'tr.4t': "Оплатите в магазине", 'tr.4d': "На другом экране укажите цену в магазине, отсканируйте QR и заплатите.", 'tr.4g': "Открыть магазин →", 'vf.all': "Все наши пулы", 'vf.v8': "Текущие пулы, V8", 'vf.blk': "Последний блок", 'vf.blks': "в тестовой сети Latheon",
       'why.eyebrow': 'Зачем это нужно', 'why.h2': 'Приватность и доказательство одновременно',
       'why.p': 'Публичные блокчейны показывают всё всем. Пулы «только приватность» скрывают всё, и чтобы что-то доказать, приходится отдавать контроль. Latheon сделан для пространства между ними.',
       'why.c1': 'Публичный реестр', 'why.c2': 'Пул «только приватность»',
@@ -1065,7 +1074,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'why.r3': 'Что аудитор может с этим сделать', 'why.r3a': '—', 'why.r3b': 'Секрет позволяет ему и потратить', 'why.r3c': 'Только проверить',
       'why.fine': 'Это общие категории, а не конкретные продукты. Latheon — прототип в тестовых сетях; что ещё не сделано, перечислено в разделе «Статус».',
       'vf.eyebrow': 'Проверьте сами', 'vf.h2': 'Не верьте странице. Проверьте блокчейн.',
-      'vf.p': "Число депозитов читается прямо из контрактов пулов нашей тестовой сети. Код и документ о статусе открыты.",
+      'vf.p': "Прочитано только что из контрактов нашей тестовой сети. Многие из этих депозитов сделаны нашими нагрузочными тестами, а не покупателями.",
       'fd.eyebrow': 'Основатель', 'fd.h2': 'Кто создаёт Latheon', 'fd.name': 'Владимир Смирнов, основатель Latheon',
       'fd.p1': 'В крипто-индустрии не хватает приватности. Когда все операции открыты, люди и организации могут быть скомпрометированы, а их данные могут попасть к мошенникам. Я знал, как снизить этот риск, и решил это сделать.',
       'fd.p2': "Я создаю и поддерживаю Latheon один. Он работает только в тестовой сети; долгосрочная цель — сеть, где приватность включена по умолчанию. До этого я десять лет работал ревизором. Отсюда мой подход: приватность должна выдерживать проверку. Код и тесты открыты, цифры измерены, и я прямо говорю, чего ещё нет, в том числе независимого аудита.",
@@ -1081,7 +1090,8 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'sup.t': 'При поддержке Quicknode Startup Program', 'pg.n.sec': 'Безопасность', 'pg.n.dev': 'Разработчикам', 'pg.n.road': 'Роадмап', 'pg.n.tok': 'Токеномика', 'pg.n.gen': "Участвовать", 'pg.n.par': "Партнёрам и инвесторам"
     },
     zh: {
-      'dr.eyebrow': "从这里开始", 'dr.h2': "您想做什么？", 'dr.1t': "我想试用", 'dr.1d': "扫码向商家付款，或核查一笔付款。使用测试币，无需安装。", 'dr.1g': "查看试用方法 →", 'dr.2t': "我是开发者", 'dr.2d': "当前资金池地址、SDK，以及如何连接测试网络。", 'dr.2g': "开发者页面 →", 'dr.3t': "合作伙伴或投资者", 'dr.3d': "已实现的功能、尚缺的部分、计划和联系方式，都在一页上。", 'dr.3g': "打开概览 →", 'rl.eyebrow': "扫码支付", 'rl.h2': "三个角色，一笔付款", 'rl.p': "可在不同标签页或另一部手机上分别打开每个角色。", 'rl.1t': "1. 商家", 'rl.1d': "输入价格并显示二维码。价格无法更改。", 'rl.1g': "打开商家页面 →", 'rl.2t': "2. 顾客", 'rl.2d': "用手机扫码付款。商家看不到顾客的地址。找零会退回。", 'rl.2g': "打开钱包 →", 'rl.3t': "3. 会计", 'rl.3d': "在顾客同意后核查一笔付款。无法动用资金。", 'rl.3g': "核查付款 →", 'rl.tipT': "新钱包是空的。", 'rl.tip1': "从", 'rl.tipF': "水龙头", 'rl.tip2': "领取测试币，在", 'rl.tipM': "演示", 'rl.tip3': "中存入，然后把演示中的密钥添加到钱包。", 'fc.eyebrow': "现状", 'fc.h2': "目前已有的内容", 'fc.1n': "≈ 4 秒", 'fc.1d': "从点击付款到付款完成：一张凭证、一部手机，2026 年 12 月 26 日实测", 'fc.2n': "4", 'fc.2d': "个当前资金池，位于我们自己的测试网络：100、50、10 和 1 LTH", 'fc.3n': "0", 'fc.3d': "次独立审计。请勿用于真实资金", 'nw.16t': "下一版本：无需可信设置", 'nw.16d': "决定：不在目前使用的证明系统（基于 BN254 的 Groth16）上处理真实资金。下一版本计划采用 STARK 证明，目前处于研究阶段。",
+      'dr.eyebrow': "从这里开始", 'dr.h2': "您想做什么？", 'dr.1t': "我想试用", 'dr.1d': "领取测试币，存入隐私资金池，然后向商家扫码付款。", 'dr.1g': "四个步骤 →", 'dr.2t': "我是开发者", 'dr.2d': "当前资金池地址、SDK，以及如何连接测试网络。", 'dr.2g': "开发者页面 →", 'dr.3t': "合作伙伴或投资者", 'dr.3d': "已实现的功能、尚缺的部分、计划和联系方式，都在一页上。", 'dr.3g': "打开概览 →", 'rl.eyebrow': "扫码支付", 'rl.h2': "三个角色，一笔付款", 'rl.p': "可在不同标签页或另一部手机上分别打开每个角色。", 'rl.1t': "1. 商家", 'rl.1d': "输入价格并显示二维码。价格无法更改。", 'rl.1g': "打开商家页面 →", 'rl.2t': "2. 顾客", 'rl.2d': "用手机扫码付款。商家看不到顾客的地址。找零会退回。", 'rl.2g': "打开钱包 →", 'rl.3t': "3. 会计", 'rl.3d': "在顾客同意后核查一笔付款。无法动用资金。", 'rl.3g': "核查付款 →", 'rl.tipT': "新钱包是空的。", 'rl.tip1': "从", 'rl.tipF': "水龙头", 'rl.tip2': "领取测试币，在", 'rl.tipM': "演示", 'rl.tip3': "中存入，然后把演示中的密钥添加到钱包。", 'fc.eyebrow': "现状", 'fc.h2': "目前已有的内容", 'fc.1n': "≈ 4 秒", 'fc.1d': "从点击付款到付款完成：一张凭证、一部手机，2026 年 12 月 26 日实测", 'fc.2n': "4", 'fc.2d': "个当前资金池，位于我们自己的测试网络：100、50、10 和 1 LTH", 'fc.3n': "0", 'fc.3d': "次独立审计。请勿用于真实资金", 'nw.16t': "下一版本：无需可信设置", 'nw.16d': "决定：不在目前使用的证明系统（基于 BN254 的 Groth16）上处理真实资金。下一版本计划采用 STARK 证明，目前处于研究阶段。",
+      'n.demo': "演示", 'n.dep': "在演示中存入", 'tr.eyebrow': "如何试用", 'tr.h2': "四步完成隐私付款", 'tr.p': "存款需要浏览器钱包，例如 MetaMask。之后只需一部手机。", 'tr.1t': "领取测试币", 'tr.1d': "把钱包地址粘贴到水龙头。每天 300 LTH，免费。", 'tr.1g': "打开水龙头 →", 'tr.2t': "存入资金池", 'tr.2d': "在演示中存款并保存主密钥。它是您隐私资金的钥匙。", 'tr.2g': "打开演示 →", 'tr.3t': "把密钥添加到钱包", 'tr.3d': "在手机上打开支付钱包并粘贴主密钥。", 'tr.3g': "打开钱包 →", 'tr.4t': "向商家付款", 'tr.4d': "在另一个屏幕的商家页面设置价格，扫描二维码并付款。", 'tr.4g': "打开商家页面 →", 'vf.all': "我们的全部资金池", 'vf.v8': "当前资金池 V8", 'vf.blk': "最新区块", 'vf.blks': "Latheon 测试网络",
       'why.eyebrow': '为什么重要', 'why.h2': '隐私与证明，兼而有之',
       'why.p': '公链把一切展示给所有人。纯隐私资金池隐藏一切，想证明任何事都得交出控制权。Latheon 正是为两者之间的空间而设计。',
       'why.c1': '公开账本', 'why.c2': '纯隐私资金池',
@@ -1090,7 +1100,7 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       'why.r3': '审计方能用它做什么', 'why.r3a': '—', 'why.r3b': '密钥也让对方能动用资金', 'why.r3c': '只能验证',
       'why.fine': '这是通用类别，不指具体产品。Latheon 是测试网原型；尚未完成的事项见“状态”部分。',
       'vf.eyebrow': '亲自验证', 'vf.h2': '别只信页面，去查链上数据。',
-      'vf.p': "存款数量直接从我们测试链的资金池合约读取。代码和状态文档均公开。",
+      'vf.p': "刚刚从我们测试网络的合约中读取。其中许多存款来自我们自己的负载测试，而非顾客。",
       'fd.eyebrow': '创始人', 'fd.h2': '谁在构建 Latheon', 'fd.name': 'Vladimir Smirnov，Latheon 创始人',
       'fd.p1': '加密行业缺少隐私。当所有交易都公开时，个人和机构可能被暴露，他们的数据也可能落入诈骗者手中。我知道如何降低这种风险，所以决定动手去做。',
       'fd.p2': "Latheon 由我一人构建和维护。它目前只在测试网络上运行；长期目标是一个默认保护隐私的网络。此前我做了十年财务审计。这决定了我的方法：隐私必须经得起核查。代码和测试是公开的，数据是实测的，我也会明确说明尚未完成的部分，包括还没有独立审计。",
@@ -1143,13 +1153,13 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
   function renderCounts() {
     document.querySelectorAll('#xNets [data-net]').forEach(function (card) {
       var n = card.getAttribute('data-net'), num = card.querySelector('.x-num'), sm = card.querySelector('small');
-      if (counts[n] != null) { num.textContent = counts[n].toLocaleString('en-US'); sm.textContent = tx('vf.deps'); }
+      if (counts[n] != null) { num.textContent = counts[n].toLocaleString('en-US'); sm.textContent = tx(n === 'block' ? 'vf.blks' : 'vf.deps'); }
       else if (failed[n]) { num.textContent = '—'; sm.innerHTML = '<a href="' + failed[n] + '" target="_blank" rel="noopener">' + tx('vf.na') + '</a>'; }
     });
   }
-  function nextIndex(rpcUrl, address, tries) {
+  function nextIndex(rpcUrl, address, tries) {   /* without an address: the number of the latest block */
     return fetch(rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: address, data: '0xfc7e9c6f' }, 'latest'] }) })   /* nextIndex() */
+      body: JSON.stringify(address ? { jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: address, data: '0xfc7e9c6f' }, 'latest'] } : { jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }) })   /* nextIndex() */
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) { if (!j.result || j.result === '0x') throw new Error('no result'); return parseInt(j.result, 16); })
       .catch(function (e) { if (tries > 1) return new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return nextIndex(rpcUrl, address, tries - 1); }); throw e; });
@@ -1159,8 +1169,9 @@ html:not([lang="en"]) .display, html:not([lang="en"]) .hero h1 { font-family: 'I
       var net = cfg.networks[n], pools = cfg.pools.filter(function (p) { return p.network === n && (p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native'); });
       if (!net.rpcUrl || !pools.length) return;
       Promise.all(pools.map(function (p) { return nextIndex(net.rpcUrl, p.address, 3); }))
-        .then(function (arr) { counts[n] = arr.reduce(function (a, b) { return a + b; }, 0); renderCounts(); })
-        .catch(function () { failed[n] = net.explorerUrl + '/address/' + pools[0].address; renderCounts(); });
+        .then(function (arr) { counts[n] = arr.reduce(function (a, b) { return a + b; }, 0); counts.v8 = arr.reduce(function (a, b, i) { return a + (pools[i].version === 'v8-native' ? b : 0); }, 0); renderCounts(); })
+        .catch(function () { failed[n] = failed.v8 = net.explorerUrl + '/address/' + pools[pools.length - 1].address; renderCounts(); });
+      nextIndex(net.rpcUrl, null, 3).then(function (b) { counts.block = b; renderCounts(); }).catch(function () { failed.block = net.explorerUrl; renderCounts(); });
     });
   }).catch(function () {});
 
