@@ -8,6 +8,8 @@ Private QR payment on Latheon's V8 pools. Testnet only: LTH has no value, the ke
 - **Contract** (`../contracts/LatheonPayRouter.sol`): pays the shop exactly the price and returns the change as new private notes, in one transaction.
 - **Sender** (`src/sender.js`, a Netlify function, built from `src/function.mjs`): puts the payment on chain, so the buyer needs no coins and no visible address. It cannot change the shop, the price or the change.
 
+**One-time payer key (V2, `contracts/LatheonPayRouterV2.sol`, 27 December 2026; not deployed yet):** the wallet makes a new key for each payment from the master key and the order, and its address is bound into every proof. "I paid this" is then one signature: 131 characters for any number of notes, so it always fits one QR code, and the checker does not learn which deposits paid. It is used when `payRouterV2` and `payRouterV2Block` are set in `config.json`; payments made through the first contract keep their longer proof.
+
 What stays visible: the price, the time, the size of the notes used and the change; the sender sees the buyer's IP address. The buyer's keys are kept in the browser.
 
 ```

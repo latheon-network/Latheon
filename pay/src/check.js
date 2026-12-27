@@ -9,12 +9,12 @@ async function run(text) {
   const p = proofFrom(text); if (!p) { say($('c-err'), 'This is not a proof of a payment.'); return; }
   stopCamera(); say($('r-title'), 'Checking…'); $('r-ok').hidden = true; $('r-card').hidden = true; say($('r-text'), ''); $('r-text').className = 'soft'; show('result');
   try {
-    const { side, payment: x, notes } = await check({ text: p, code: store.get('check-code'), provider: env.provider, router: env.router, payRouter: env.payRouter, fromBlock: env.cfg.payRouterBlock });
+    const { side, payment: x, notes } = await check({ text: p, code: store.get('check-code'), provider: env.provider, router: env.router, payRouters: env.payRouters });
     say($('r-title'), 'Proved'); $('r-ok').hidden = false; $('r-card').hidden = false;
     say($('r-text'), side === 'shop' ? 'The person who gave you this proof received this payment.' : 'The person who gave you this proof made this payment.');
     $('r-price').textContent = x.price + ' LTH'; say($('r-time'), '{0}', new Date(x.time * 1000)); $('r-shop').textContent = short(x.shop); $('r-shop').href = env.explorer + '/address/' + x.shop; $('r-order').textContent = short(x.orderRef); $('r-tx').href = env.explorer + '/tx/' + x.tx;
-    $('r-notes-row').hidden = side === 'shop'; if (notes) say($('r-notes'), '{0} LTH, change {1} LTH', notes.map((n) => n.amount).join(' + '), x.change);
-    say($('r-limit'), side === 'shop' ? 'You see this order only. Other orders of the shop are not shown.' : 'You also learn which deposits paid it. You cannot spend, and you do not get the keys or other payments.');
+    $('r-notes-row').hidden = side !== 'buyer'; if (notes) say($('r-notes'), '{0} LTH, change {1} LTH', notes.map((n) => n.amount).join(' + '), x.change);
+    say($('r-limit'), side === 'shop' ? 'You see this order only. Other orders of the shop are not shown.' : side === 'payer' ? 'You see this payment only. You cannot spend, and you do not learn which deposits paid it.' : 'You also learn which deposits paid it. You cannot spend, and you do not get the keys or other payments.');
   } catch (e) { say($('r-title'), 'Not proved'); $('r-text').className = 'red'; say($('r-text'), e.shortMessage || e.message); }
 }
 function route() {

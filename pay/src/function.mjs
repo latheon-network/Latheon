@@ -9,7 +9,7 @@ export default async (req) => {
   try {
     if (!process.env.SENDER_KEY) return json([503, { error: 'The sender has no key (SENDER_KEY)' }]);
     const net = deployments.networks[config_.networkId];
-    sender = sender || senderModule.makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouter: config_.payRouter, privateKey: process.env.SENDER_KEY });
+    sender = sender || senderModule.makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouter: config_.payRouter, payRouterV2: config_.payRouterV2, privateKey: process.env.SENDER_KEY });
     if (req.method === 'GET') return json(await sender.status());
     if (req.method !== 'POST') return json([405, { error: 'Use POST' }]);
     return json(await sender.handle(await req.json().catch(() => null)));

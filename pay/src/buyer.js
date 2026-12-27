@@ -1,9 +1,9 @@
 'use strict';
-const { Contract } = require('ethers');
+const { Contract, Wallet } = require('ethers');
 const snarkjs = require('snarkjs');
 const { parseMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { CIRCUITS } = require('../../sdk/src/constants');
-const { proveBuyer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList, drawQr, page } = require('./prove-ui');
+const { proveBuyer, provePayer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList, drawQr, page } = require('./prove-ui');
 const { say, initLanguage } = require('./i18n');
 const O = require('./order'), W = require('./wallet'), { $, show, short, store, setup } = require('./page');
 
@@ -54,7 +54,7 @@ async function openOrder() {
   busy = false; $('o-amount').textContent = O.priceOf(order); $('o-shop').textContent = short(order.merchant); say($('o-msg'), 'Checking…'); $('o-msg').className = 'soft'; $('pay').disabled = true; $('o-plan').hidden = true; show('order');
   const o = order; loadArtifacts().catch(() => {});
   try {
-    const [paid, s] = await Promise.all([new Contract(env.payRouter, O.PAY_ABI, env.provider).paidOrders(O.orderRefOf(o)), scan()]); if (order !== o) return;
+    const [paid, s] = await Promise.all([Promise.all(env.payRouters.map((r) => new Contract(r.address, O.abiOf(r.v), env.provider).paidOrders(O.orderRefOf(o)))).then((l) => l.some(Boolean)), scan()]); if (order !== o) return;
     if (paid) { say($('o-msg'), 'This order is already paid.'); $('o-msg').className = 'gold'; return; }
     const pick = W.chooseNotes(s.unspent, O.priceOf(o));
     if (!pick) { $('n-price').textContent = O.priceOf(o) + ' LTH'; $('n-have').textContent = s.balance + ' LTH'; return show('low'); }
@@ -69,7 +69,7 @@ async function pay() {
     const key = keys().find(isMasterKey), reserved = store.get('change', {}), art = await loadArtifacts();
     const make = async () => {
       const index = Math.max(state.nextChange[key], reserved[key] || 0);   // never use the same change notes for two payments
-      const p = await W.buildPayment({ provider: env.provider, router: env.router, payRouter: env.payRouter, order: o, state, key, changeIndex: index, snarkjs, artifacts: art, onProof: (i, n) => { $('g-bar').max = n + 1; $('g-bar').value = i; } });
+      const p = await W.buildPayment({ provider: env.provider, router: env.router, payRouter: env.payRouter, v: env.v, order: o, state, key, changeIndex: index, snarkjs, artifacts: art, onProof: (i, n) => { $('g-bar').max = n + 1; $('g-bar').value = i; } });
       if (p.change) { reserved[key] = index + 1; store.set('change', reserved); } return p;
     };
     const p = await make(), t1 = performance.now();
@@ -81,7 +81,7 @@ async function pay() {
     const t2 = performance.now();
     $('d-amount').textContent = O.priceOf(o); $('d-change').textContent = p.change + ' LTH'; $('d-shop').textContent = short(o.merchant); $('d-tx').href = env.explorer + '/tx/' + sent;
     say($('d-time'), '{0} s (proof {1} s)', ((t2 - t0) / 1000).toFixed(1), ((t1 - t0) / 1000).toFixed(1)); show('done');
-    store.set('receipts', [{ time: Date.now(), price: O.priceOf(o), shop: o.merchant, tx: sent, orderRef: O.orderRefOf(o), notes: p.used.map((n) => n.note) }, ...store.get('receipts', [])].slice(0, 50));
+    store.set('receipts', [{ time: Date.now(), price: O.priceOf(o), shop: o.merchant, tx: sent, orderRef: O.orderRefOf(o), payRouter: env.payRouter, payerKey: p.payerKey, notes: p.used.map((n) => n.note) }, ...store.get('receipts', [])].slice(0, 50));
     history.replaceState(null, '', location.pathname); state = null; scan(rc.blockNumber).catch(() => {});
   } catch (e) {
     say($('f-text'), sent ? 'The payment was sent, but there is no answer yet. Do not pay again: look at the shop screen first.' : 'Nothing was paid. Your money is still private and yours.');
@@ -93,9 +93,10 @@ function scanOrder() {
   camera($('video'), (t) => { try { const o = O.orderFromLink(t); if (o) { order = o; openOrder(); return true; } say($('s-err'), 'This is not a Latheon order.'); } catch (e) { say($('s-err'), e.message); } return false; }, (m) => { say($('s-err'), m); });
 }
 // ---- payments of this browser, and proving one of them
+const payerOf = (x) => { const k = keys().filter(isMasterKey).map((m) => W.payerKeyFor(parseMasterKey(m).master, x.orderRef)).find((s) => new Wallet(s).address === x.payerKey); if (!k) throw new Error('The key that made this payment is not in this wallet'); return k; };
 function payments() {
   drawList($('r-items'), store.get('receipts', []).map((x) => ({ title: x.price + ' LTH', detail: ['{0}', new Date(x.time)], href: env.explorer + '/tx/' + x.tx,
-    onProve: () => { loadLink().catch(() => {}); startProof({ what: ['You paid {0} LTH, {1}', x.price, new Date(x.time)], knownCode: code, back: payments, make: async (c, onProof) => proveBuyer({ receipt: x, code: c, router: env.router, snarkjs, artifacts: await loadLink(), onProof: (i, n) => onProof(i - 1, n) }) }); code = null; } })), 'No payments in this browser yet.');
+    onProve: () => { if (!x.payerKey) loadLink().catch(() => {}); startProof({ what: ['You paid {0} LTH, {1}', x.price, new Date(x.time)], knownCode: code, back: payments, make: async (c, onProof) => x.payerKey ? provePayer({ privateKey: payerOf(x), orderRef: x.orderRef, code: c, router: env.router, payRouter: x.payRouter }) : proveBuyer({ receipt: x, code: c, router: env.router, snarkjs, artifacts: await loadLink(), onProof: (i, n) => onProof(i - 1, n) }) }); code = null; } })), 'No payments in this browser yet.');
   $('r-hint').hidden = !code; show('receipt-list');
 }
 function route() { if (busy) return; stopCamera(); const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return payments(); } const k = keyFrom(location.hash); if (k) { history.replaceState(null, '', location.pathname); if (okKey(k)) return openGift(k); say($('fatal'), 'This QR code has a wrong key'); return show('error'); } try { order = O.orderFromLink(location.hash); } catch (e) { say($('fatal'), e.message); return show('error'); } if (order) openOrder(); else home(); }

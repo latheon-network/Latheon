@@ -24,6 +24,6 @@ module.exports = { serve };
 if (require.main === module) {
   const c = require('./config.json'), net = require('../sdk/deployments.json').networks[c.networkId];
   if (!process.env.SENDER_KEY) { console.error('Set SENDER_KEY (a throwaway testnet key)'); process.exit(1); }
-  const sender = makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouter: c.payRouter, privateKey: process.env.SENDER_KEY });
+  const sender = makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouter: c.payRouter, payRouterV2: c.payRouterV2, privateKey: process.env.SENDER_KEY });
   serve({ port: 8090, sender }).then(() => console.log('Buyer: http://127.0.0.1:8090/   Shop: http://127.0.0.1:8090/shop.html   Sender: ' + sender.address));
 }

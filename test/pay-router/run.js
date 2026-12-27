@@ -3,7 +3,7 @@
  * Tests for contracts/LatheonPayRouter.sol: private payment of an exact price with change, with REAL withdraw_v6 proofs
  * (committed development keys) on a local EVM (ganache). Written at ETHChiangmai, 26 December 2026.
  *
- *   cd test/native-v8 && npm ci && cd ../pay-router && npm test
+ *   cd test/native-v8 && npm ci && cd ../pay-router && npm test          (V1 and V2; node run.js v2 for V2 only)
  *
  * Internal tests, not an audit. Exit code 0 means every check passed.
  */
@@ -18,6 +18,7 @@ const { canonicalSplit } = require('../../sdk/distribution.js');
 
 const P = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
 const E18 = 10n ** 18n, D = [100n, 50n, 10n, 1n].map((x) => x * E18), LEVELS = 20, Z = ethers.ZeroAddress;
+const V2 = process.argv[2] === 'v2', NAME = V2 ? 'LatheonPayRouterV2' : 'LatheonPayRouter';   // V2 adds the one-time payer key
 const abi = ethers.AbiCoder.defaultAbiCoder();
 const rnd = () => BigInt('0x' + crypto.randomBytes(31).toString('hex'));
 const salt = () => ethers.hexlify(crypto.randomBytes(32));
@@ -47,13 +48,13 @@ async function main() {
   const out = JSON.parse(solc.compile(JSON.stringify({
     language: 'Solidity',
     sources: { 'contracts/ILatheonV8.sol': src('ILatheonV8.sol'), 'contracts/Pool.sol': src('LatheonShieldedPoolV8Native.sol'), 'contracts/Dist.sol': src('LatheonDistributionPoolV8Native.sol'),
-      'contracts/PoseidonT3.sol': src('PoseidonT3.sol'), 'contracts/Ver.sol': src('WithdrawVerifierV6.sol'), 'contracts/Pay.sol': src('LatheonPayRouter.sol'), 'contracts/Doubles.sol': { content: DOUBLES } },
+      'contracts/PoseidonT3.sol': src('PoseidonT3.sol'), 'contracts/Ver.sol': src('WithdrawVerifierV6.sol'), 'contracts/Pay.sol': src(NAME + '.sol'), 'contracts/Doubles.sol': { content: DOUBLES } },
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.bytecode.linkReferences'] } } },
   })));
   const errors = (out.errors || []).filter((e) => e.severity === 'error');
   if (errors.length) { errors.forEach((e) => console.log(e.formattedMessage)); throw new Error('compilation failed'); }
   const warn = (out.errors || []).filter((e) => /contracts\/Pay\.sol/.test(e.formattedMessage));
-  rec('LatheonPayRouter compiles with solc 0.8.39 and no warnings', warn.length === 0, warn.map((w) => w.message).join('; '));
+  rec(NAME + ' compiles with solc 0.8.39 and no warnings', warn.length === 0, warn.map((w) => w.message).join('; '));
   const K = (f, n) => out.contracts['contracts/' + f][n];
 
   const gp = ganache.provider({ logging: { quiet: true }, chain: { hardfork: 'shanghai', chainId: 60531373273 }, wallet: { deterministic: true, totalAccounts: 4, defaultBalance: 1_000_000 }, miner: { blockGasLimit: 32000000 } });
@@ -70,7 +71,7 @@ async function main() {
   const ver = await deploy(K('Ver.sol', 'WithdrawVerifierV6'));
   const pools = []; for (const d of D) pools.push(await deploy(K('Pool.sol', 'LatheonShieldedPoolV8Native'), [ver.target, d, Z], { PoseidonT3 }));
   const dist = await deploy(K('Dist.sol', 'LatheonDistributionPoolV8Native'), [pools.map((p) => p.target)]);
-  const pay = await deploy(K('Pay.sol', 'LatheonPayRouter'), [dist.target]);
+  const pay = await deploy(K('Pay.sol', NAME), [dist.target]);
   rec('constructor: the router reads the four pools of the V8 distribution router', (await Promise.all([0, 1, 2, 3].map((i) => pay.pools(i)))).every((a, i) => a === pools[i].target), '');
 
   // ---- notes and proofs
@@ -100,9 +101,10 @@ async function main() {
     const change = o.change || changeNotes(Number((total - order.price) / E18));
     const commitments = change.map((n) => n.commitment);
     const orderRef = ethers.keccak256(abi.encode(['address', 'uint256', 'bytes32'], [order.merchant, order.price, order.salt]));
-    const ref = ethers.keccak256(abi.encode(['bytes32', 'uint256', 'uint256[]'], [orderRef, total, commitments]));
+    const payer = V2 ? (o.payer || newAddr()) : null, more = V2 ? [payer] : [];
+    const ref = ethers.keccak256(abi.encode(['bytes32', 'uint256', 'uint256[]', ...(V2 ? ['address'] : [])], [orderRef, total, commitments, ...more]));
     const items = []; for (const n of notes) items.push(await prove(n, pay.target, ref));
-    return { items, order, total, commitments, change, orderRef, ref, args: () => [items.map((i) => [i.pool, i.proof, i.root, i.nullifierHash]), [order.merchant, order.price, order.salt], total, commitments] };
+    return { items, order, total, commitments, change, orderRef, ref, payer, more, args: () => [items.map((i) => [i.pool, i.proof, i.root, i.nullifierHash]), [order.merchant, order.price, order.salt], total, commitments, ...more] };
   }
   const GAS = { gasLimit: 30_000_000 };
   const send = async (args) => record(await (await pay.connect(sender).pay(...args, GAS)).wait());
@@ -117,7 +119,7 @@ async function main() {
   // ---- the main case: a 100 note, price 76, change 24
   const [n100] = await fund(100);
   const p1 = await build([n100], 76);
-  rec('orderRefOf() and instructionsHash() equal the reference formulas', (await pay.orderRefOf(p1.args()[1])) === p1.orderRef && (await pay.instructionsHash(p1.args()[1], p1.total, p1.commitments)) === p1.ref, '');
+  rec('orderRefOf() and instructionsHash() equal the reference formulas', (await pay.orderRefOf(p1.args()[1])) === p1.orderRef && (await pay.instructionsHash(p1.args()[1], p1.total, p1.commitments, ...p1.more)) === p1.ref, '');
 
   // tampering, before the honest payment
   const A = p1.args(), alt = (i, v) => A.map((x, j) => (j === i ? v : x)), ord = A[1];
@@ -127,6 +129,10 @@ async function main() {
   r = await refused(alt(1, [ord[0], ord[1], salt()]), 'Invalid proof'); rec('another order is refused', r.ok, r.note);
   r = await refused(alt(3, changeNotes(24).map((n) => n.commitment)), 'Invalid proof'); rec('somebody else\'s change notes are refused', r.ok, r.note);
   r = await refused(alt(2, 76n * E18), 'Invalid proof'); rec('another total is refused', r.ok, r.note);
+  if (V2) {
+    r = await refused(alt(4, newAddr()), 'Invalid proof'); rec('V2: another payer key is refused, so the sender cannot take over the proof of payment', r.ok, r.note);
+    r = await refused(alt(4, Z), 'No payer key'); rec('V2: a payment without a payer key is refused', r.ok, r.note);
+  }
   const it = p1.items[0]; let msg = '';
   try { await pools[0].connect(stranger).withdraw.staticCall(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS); } catch (e) { msg = e.message; }
   let direct = false; try { direct = (await (await pools[0].connect(stranger).withdraw(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS)).wait()).status === 0; } catch { direct = true; }
@@ -135,7 +141,7 @@ async function main() {
   const rc1 = await send(p1.args()), ev = paidEvent(rc1);
   rec('note 100, price 76: the shop gets exactly 76', (await bal(p1.order.merchant)) === 76n * E18, 'gas ' + rc1.gasUsed);
   rec('the change 24 is in the pools as 2x10 + 4x1; the router holds nothing', p1.commitments.length === 6 && p1.change.every((n) => leaves[n.pool].includes(n.commitment)) && (await bal(pay.target)) === 0n, '');
-  rec('event Paid carries the order, shop, price and change', ev && ev.args.orderRef === p1.orderRef && ev.args.merchant === p1.order.merchant && ev.args.price === 76n * E18 && ev.args.change === 24n * E18, '');
+  rec('event Paid carries the order, shop, price and change', ev && ev.args.orderRef === p1.orderRef && ev.args.merchant === p1.order.merchant && ev.args.price === 76n * E18 && ev.args.change === 24n * E18 && (!V2 || ev.args.payerKey === p1.payer), '');
   rec('no address of the buyer in the logs: only pools, routers and the shop', !JSON.stringify(rc1.logs.map((l) => [l.address, l.topics, l.data])).toLowerCase().includes((await deployer.getAddress()).slice(2).toLowerCase()), '');
   r = await refused(p1.args(), 'Order already paid'); rec('the same payment twice is refused', r.ok, r.note);
   const [m100] = await fund(100); const again = await build([m100], 76, { merchant: p1.order.merchant, salt: p1.order.salt });
@@ -158,19 +164,19 @@ async function main() {
   const lie = await build([f50], 76, { total: 100n * E18 });
   r = await refused(lie.args(), 'Notes do not match the total'); rec('a false total is refused', r.ok && !(await spent(lie.items[0])), r.note);
   const f60 = [...(await fund(100)), ...(await fund(10))]; const part = await build(f60, 76); const pa = part.args();
-  r = await refused([[pa[0][0]], pa[1], pa[2], pa[3]], 'Notes do not match the total'); rec('sending only some of the buyer\'s notes is refused', r.ok && !(await spent(part.items[0])), r.note);
+  r = await refused([[pa[0][0]], ...pa.slice(1)], 'Notes do not match the total'); rec('sending only some of the buyer\'s notes is refused', r.ok && !(await spent(part.items[0])), r.note);
   const wrong = await build([f60[0]], 76, { change: changeNotes(23) });
   r = await refused(wrong.args(), 'Wrong number of commitments'); rec('a wrong number of change notes is refused', r.ok && !(await spent(wrong.items[0])), r.note);
   const frac = await build([f60[0]], 76, { change: [] }); frac.order.price += 1n; // 76.000...1 LTH
   r = await refused(frac.args(), 'Invalid proof'); rec('a price changed by 1 wei is refused', r.ok, r.note);
-  r = await refused([[], pa[1], pa[2], pa[3]], 'Bad number of notes'); rec('no notes: refused', r.ok, r.note);
+  r = await refused([[], ...pa.slice(1)], 'Bad number of notes'); rec('no notes: refused', r.ok, r.note);
   const zero = await build([f60[0]], 76, { merchant: Z }); r = await refused(zero.args(), 'Bad merchant'); rec('zero shop address: refused', r.ok, r.note);
 
   // ---- hostile shops
   const refusing = await deploy(K('Doubles.sol', 'RefusingShop')); const p5 = await build([f60[0]], 76, { merchant: refusing.target });
   r = await refused(p5.args(), 'Shop payment failed'); rec('a shop that refuses the coin: everything reverts, the note stays unspent', r.ok && !(await spent(p5.items[0])), r.note);
   const re = await deploy(K('Doubles.sol', 'ReenteringShop')); const p6 = await build([f60[0]], 76, { merchant: re.target });
-  await (await re.arm(pay.target, pay.interface.encodeFunctionData('pay', [[], [newAddr(), E18, salt()], E18, []]))).wait(); await send(p6.args());
+  await (await re.arm(pay.target, pay.interface.encodeFunctionData('pay', [[], [newAddr(), E18, salt()], E18, [], ...(V2 ? [newAddr()] : [])]))).wait(); await send(p6.args());
   rec('a shop that calls pay() again while being paid is stopped and is paid once', (await re.tried()) && (await re.blocked()) && (await bal(re.target)) === 76n * E18, '');
   let plain = false; try { plain = (await (await stranger.sendTransaction({ to: pay.target, value: E18, gasLimit: 100000 })).wait()).status === 0; } catch { plain = true; }
   rec('a plain transfer to the router is refused; it holds nothing at the end', plain && (await bal(pay.target)) === 0n, '');

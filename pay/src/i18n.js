@@ -154,6 +154,8 @@ const D = {
   'Paid with': ['Чем оплачено', '付款票据'],
   '{0} LTH, change {1} LTH': ['{0} LTH, сдача {1} LTH', '{0} LTH，找零 {1} LTH'],
   'You see this order only. Other orders of the shop are not shown.': ['Вы видите только этот заказ. Другие заказы магазина не показаны.', '您只能看到此订单，商家的其他订单不会显示。'],
+  'The key that made this payment is not in this wallet': ['Ключа, которым сделан этот платёж, нет в кошельке', '该钱包中没有用于这笔付款的密钥'],
+  'You see this payment only. You cannot spend, and you do not learn which deposits paid it.': ['Вы видите только эту оплату. Потратить деньги вы не можете и не узнаёте, какими депозитами платили.', '您只能看到这一笔付款。您无法动用资金，也不会得知由哪些存款支付。'],
   'You also learn which deposits paid it. You cannot spend, and you do not get the keys or other payments.': ['Вы также узнаёте, какими депозитами оплачено. Потратить деньги вы не можете, ключей и других оплат не получаете.', '您还会得知由哪些存款支付。您无法动用资金，也不会获得密钥或其他付款信息。'],
   'Check another payment': ['Проверить другую оплату', '核验另一笔付款'],
   'There is no code yet. Show your code first, then ask for a new proof.': ['Кода ещё нет. Сначала покажите свой код, затем попросите новое доказательство.', '尚无代码。请先出示您的代码，再索取新的证明。'],

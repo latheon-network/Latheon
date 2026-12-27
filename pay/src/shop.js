@@ -21,12 +21,12 @@ function create() {
 async function poll(o) {
   if (order !== o) return;
   try {
-    const c = new Contract(env.payRouter, O.PAY_ABI, env.provider), ref = O.orderRefOf(o);
+    const c = new Contract(env.payRouter, O.abiOf(env.v), env.provider), ref = O.orderRefOf(o);
     if (await c.paidOrders(ref)) {
       if (order !== o) return;
       $('p-amount').textContent = O.priceOf(o); $('p-order').textContent = short(ref); $('p-time').textContent = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       $('p-address').textContent = short(o.merchant); $('p-address').href = env.explorer + '/address/' + o.merchant; $('p-tx').hidden = true; show('paid');
-      const logs = await c.queryFilter(c.filters.Paid(ref), env.cfg.payRouterBlock || 0).catch(() => []);
+      const logs = await c.queryFilter(c.filters.Paid(ref), env.payRouters[env.payRouters.length - 1].block).catch(() => []);
       if (logs.length) { $('p-tx').hidden = false; $('p-tx').href = env.explorer + '/tx/' + logs[0].transactionHash; }
       return;
     }
@@ -40,9 +40,9 @@ async function sales() {
   order = null; clearTimeout(timer); drawList($('l-items'), [], 'Reading the chain…'); $('l-hint').hidden = !code; show('sales');
   try {
     const n = store.get('shop-count', 0), addresses = Array.from({ length: n }, (_, i) => new Wallet(keyOf(i)).address);
-    const list = await salesOf({ provider: env.provider, payRouter: env.payRouter, fromBlock: env.cfg.payRouterBlock, addresses });
+    const list = await salesOf({ provider: env.provider, payRouters: env.payRouters, addresses });
     drawList($('l-items'), list.map((x) => ({ title: x.price + ' LTH', detail: ['Order {0}', short(x.orderRef)], href: env.explorer + '/tx/' + x.tx,
-      onProve: () => { startProof({ what: ['The shop received {0} LTH, order {1}', x.price, short(x.orderRef)], knownCode: code, back: sales, make: (c) => proveShop({ privateKey: keyOf(x.n), orderRef: x.orderRef, code: c, router: env.router, payRouter: env.payRouter }) }); code = null; } })), 'No paid orders yet.');
+      onProve: () => { startProof({ what: ['The shop received {0} LTH, order {1}', x.price, short(x.orderRef)], knownCode: code, back: sales, make: (c) => proveShop({ privateKey: keyOf(x.n), orderRef: x.orderRef, code: c, router: env.router, payRouter: x.payRouter }) }); code = null; } })), 'No paid orders yet.');
   } catch (e) { drawList($('l-items'), [], 'Could not read the network: {0}', e.shortMessage || e.message); }
 }
 initLanguage();

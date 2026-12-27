@@ -1,13 +1,13 @@
 'use strict';
 // The buyer's side: find private notes, choose them for a price, make the change notes and the proofs.
-const { Contract, Interface, keccak256, AbiCoder, toBeHex } = require('ethers');
+const { Contract, Interface, Wallet, keccak256, AbiCoder, toBeHex } = require('ethers');
 const { findNotes, planDeposit } = require('../../sdk/src/router');
 const { deriveNotes, parseMasterKey, formatMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
 const { fetchDeposits, fetchSpent, buildTreeLevels, getMerklePath } = require('../../sdk/src/merkleTree');
 const { buildWithdrawInput, checkWithdrawBinding } = require('../../sdk/src/prove');
 const { computeZeroCascade, contextOf, commitmentFor, nullifierFor, FIELD } = Object.assign({ FIELD: require('../../sdk/src/constants').FIELD_SIZE }, require('../../sdk/src/poseidon'));
 const { POOL_ABI } = require('../../sdk/src/constants');
-const { PAY_ABI, instructionsHash } = require('./order');
+const { PAY_ABI, abiOf, orderRefOf, instructionsHash } = require('./order');
 
 const abi = AbiCoder.defaultAbiCoder(), LTH = 10n ** 18n;
 const MAX_IN = 16, CHANGE_GAP = 20;
@@ -15,6 +15,10 @@ const payInterface = new Interface(PAY_ABI);
 
 /** Master key number k for change, made from the wallet's own key, so the original key alone recovers all change. */
 const changeMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD;
+
+/** The one-time key of one payment (V2): made from the master key and the order, so it is new for every order, links nothing,
+ *  and the master key alone can make it again. */
+const payerKeyFor = (master, orderRef) => keccak256(abi.encode(['string', 'uint256', 'bytes32'], ['latheon.pay.payer', master, orderRef]));
 
 /** All notes of the wallet's keys, with their change. keys: texts of master keys and of single notes. */
 async function scan(provider, router, keys, opts = {}) {
@@ -65,7 +69,7 @@ function chooseNotes(unspent, price) {
 }
 
 /** Everything pay() needs, with proofs. artifacts: { wasm, zkey } bytes of withdraw_v6. */
-async function buildPayment({ provider, router, payRouter, order, state, key, changeIndex, snarkjs, artifacts, onProof }) {
+async function buildPayment({ provider, router, payRouter, v = 1, order, state, key, changeIndex, snarkjs, artifacts, onProof }) {
   const price = Number(order.price / LTH), pick = chooseNotes(state.unspent, price);
   if (!pick) throw new Error('Not enough private money for this price');
   const total = BigInt(pick.sum) * LTH, zeros = computeZeroCascade(router.levels);
@@ -74,7 +78,8 @@ async function buildPayment({ provider, router, payRouter, order, state, key, ch
     const master = changeMaster(parseMasterKey(key).master, changeIndex), plan = planDeposit(router, BigInt(pick.change) * LTH);
     commitments = deriveNotes(master, router.net.chainId, plan.total, router.version).map((n) => n.commitment);
   }
-  const paymentRef = instructionsHash(order, total, commitments), trees = {}, items = [];
+  const payerKey = v === 2 ? new Wallet(payerKeyFor(parseMasterKey(key).master, orderRefOf(order))).address : null;
+  const paymentRef = instructionsHash(order, total, commitments, payerKey), trees = {}, items = [];
   for (const n of pick.notes) {
     const pi = n.poolIndex;
     if (!trees[pi]) { const leaves = []; for (const d of state.deposits[pi]) leaves[d.leafIndex] = d.commitment; trees[pi] = buildTreeLevels(leaves, zeros); }
@@ -87,7 +92,7 @@ async function buildPayment({ provider, router, payRouter, order, state, key, ch
     items.push([pi, [pA, pB, pC], pub[0], pub[1]]);
     if (onProof) onProof(items.length, pick.notes.length);
   }
-  const data = payInterface.encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments]);
-  return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments };
+  const data = new Interface(abiOf(v)).encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments, ...(payerKey ? [payerKey] : [])]);
+  return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments, payerKey };
 }
-module.exports = { scan, chooseNotes, buildPayment, changeMaster, payInterface };
+module.exports = { scan, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };

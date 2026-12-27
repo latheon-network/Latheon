@@ -18,7 +18,8 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   const c = await startChain(8546), { provider, router, payRouter } = c;
   const key = (await depositAny(c.signer, router, parseEther('100'))).masterKey, key2 = (await depositAny(c.signer, router, parseEther('99'))).masterKey;
   const sw = Wallet.createRandom(); await (await c.signer.sendTransaction({ to: sw.address, value: parseEther('10') })).wait();
-  const sender = makeSender({ rpcUrl: c.rpcUrl, privateKey: sw.privateKey, payRouter, chainId: router.net.chainId });
+  const sender = makeSender({ rpcUrl: c.rpcUrl, privateKey: sw.privateKey, payRouter, payRouterV2: c.payRouterV2, chainId: router.net.chainId });
+  const routers = O.routersOf({ payRouter, payRouterV2: c.payRouterV2 });
   const balance = (a) => provider.getBalance(a);
   const payOnce = async (keys, price, o = {}) => {
     const shop = Wallet.createRandom(), order = O.orderFromLink('https://x/' + O.orderToHash(O.newOrder(shop.address, price))), state = await W.scan(provider, router, keys);
@@ -47,7 +48,7 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   rec('a changed price is refused before anything is sent (no gas spent)', low.code === 422 && !low.paid && low.got === 0n && before === await balance(sw.address), low.res.error);
   // ---- proving one payment to a checker, from both sides
   const L = path.join(ROOT, 'circuits', 'build', 'disclose_link', 'disclose_link'), link = { wasm: new Uint8Array(fs.readFileSync(L + '.wasm')), zkey: new Uint8Array(fs.readFileSync(L + '_final.zkey')) };
-  const code = R.newCode(), other = R.newCode(), chk = (text, cd = code) => R.check({ text, code: cd, provider, router, payRouter }).then((x) => x, (e) => ({ err: e.message }));
+  const code = R.newCode(), other = R.newCode(), chk = (text, cd = code) => R.check({ text, code: cd, provider, router, payRouters: routers }).then((x) => x, (e) => ({ err: e.message }));
   const rcpt = (x) => ({ tx: x.res.txHash, notes: x.p.used.map((n) => n.note) }), pb = await R.proveBuyer({ receipt: rcpt(b), code, router, snarkjs, artifacts: link }), okB = await chk(pb);
   rec('buyer proof of a payment with two notes is accepted; price, shop and change come from the chain', okB.side === 'buyer' && okB.payment.price === 15 && okB.payment.change === 5 && okB.payment.shop === b.order.merchant && okB.notes.length === 2, okB.err || pb.length + ' characters');
   const wrongTx = await R.proveBuyer({ receipt: { tx: a.res.txHash, notes: rcpt(b).notes }, code, router, snarkjs, artifacts: link }), half = await R.proveBuyer({ receipt: { tx: b.res.txHash, notes: rcpt(b).notes.slice(0, 1) }, code, router, snarkjs, artifacts: link });
@@ -58,8 +59,28 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   const f1 = await chk(ps, other), f2 = await chk(await R.proveShop({ privateKey: b.shopKey, orderRef: O.orderRefOf(a.order), code, router, payRouter })), f3 = await chk(await R.proveShop({ privateKey: a.shopKey, orderRef: '0x' + '11'.repeat(32), code, router, payRouter }));
   rec('shop proof is refused for another code, another shop or an order that is not paid', f1.err && f2.err && f3.err, [f1, f2, f3].map((e) => e.err).join(' | '));
   rec('a proof carries no key', !rcpt(b).notes.some((t) => t.split(':').slice(3).some((k) => Buffer.from(pb.slice(1), 'base64url').toString('hex').includes(BigInt(k).toString(16)))));
-  const sales = await R.salesOf({ provider, payRouter, addresses: [b.order.merchant, a.order.merchant] }); rec('the shop finds its paid orders on the chain', sales.length === 2 && sales[1].price === 76 && sales[1].n === 1);
+  const sales = await R.salesOf({ provider, payRouters: routers, addresses: [b.order.merchant, a.order.merchant] }); rec('the shop finds its paid orders on the chain', sales.length === 2 && sales[1].price === 76 && sales[1].n === 1);
   rec('codes and proofs are read from links', R.codeFrom('https://x/check.html#code=' + code) === code && R.codeFrom(code) === code && R.codeFrom('hello') === null && R.proofFrom('https://x/check.html#proof=' + pb) === pb);
+
+  // ---- V2: the one-time payer key. The proof is one signature, whatever the number of notes.
+  const keyM = (await depositAny(c.signer, router, parseEther('99'))).masterKey, at2 = { address: c.payRouterV2, v: 2 };
+  const pay2 = async (price, shop = Wallet.createRandom()) => {
+    const order = O.newOrder(shop.address, price), state = await W.scan(provider, router, [keyM]);
+    const p = await W.buildPayment({ provider, router, payRouter: at2.address, v: 2, order, state, key: keyM, changeIndex: state.nextChange[keyM], snarkjs, artifacts });
+    const [st, res] = await sender.handle({ data: p.data }); if (st === 200) await provider.waitForTransaction(res.txHash);
+    return { order, shop, p, st, res, ref: O.orderRefOf(order), got: await balance(order.merchant) };
+  };
+  const m1 = await pay2(95), m2 = await pay2(1), secret = (x) => W.payerKeyFor(parseMasterKey(keyM).master, x.ref);
+  rec('V2: 95 paid with many notes through the sender', m1.st === 200 && m1.got === parseEther('95') && m1.p.used.length > 3 && await c.pay2.paidOrders(m1.ref), m1.res.error || m1.p.used.length + ' notes');
+  const pp = await R.provePayer({ privateKey: secret(m1), orderRef: m1.ref, code, router, payRouter: at2.address }), okP = await chk(pp);
+  rec('V2: the payer proof is accepted and has a fixed short length (fits one QR code)', okP.side === 'payer' && okP.payment.price === 95 && okP.payment.tx === m1.res.txHash && !okP.notes && pp.length < 140, okP.err || pp.length + ' characters');
+  const mk = (o) => R.provePayer({ privateKey: secret(m1), orderRef: m1.ref, code, router, payRouter: at2.address, ...o });
+  const g = [await chk(pp, other), await chk(await mk({ privateKey: secret(m2) })), await chk(await mk({ orderRef: m2.ref })), await chk(await mk({ privateKey: m1.shop.privateKey })), await chk(await mk({ payRouter })), await chk('S' + pp.slice(1)), await chk(await mk({ orderRef: O.orderRefOf(a.order) }))];
+  rec('V2: refused for another code, key, payment, contract, by the shop, as a shop proof, and for a V1 payment', g.every((x) => x.err), [...new Set(g.map((x) => x.err))].join(' | '));
+  rec('V2: every payment has a new payer key; the master key alone makes it again', m1.p.payerKey !== m2.p.payerKey && new Wallet(secret(m1)).address === m1.p.payerKey);
+  const ps2 = await chk(await R.proveShop({ privateKey: m1.shop.privateKey, orderRef: m1.ref, code, router, payRouter: at2.address })), sales2 = await R.salesOf({ provider, payRouters: routers, addresses: [a.order.merchant, m1.order.merchant] });
+  rec('V2: the shop proof works too; the shop finds payments of both contracts', ps2.side === 'shop' && sales2.length === 2 && sales2[0].payRouter === at2.address && sales2[1].payRouter === payRouter, ps2.err);
+  const oldWay = await chk(await R.proveBuyer({ receipt: { tx: m2.res.txHash, notes: m2.p.used.map((n) => n.note) }, code, router, snarkjs, artifacts: link })); rec('V2: the long proof with the notes still works as before', oldWay.side === 'buyer', oldWay.err);
 
   let msg = ''; try { await payOnce([key], 10); } catch (e) { msg = e.message; } rec('too little money: refused on the phone', msg.includes('Not enough'), msg);
   const bads = ['#m=0x12&p=5&s=0x00', O.orderToHash(a.order).replace('p=76', 'p=0'), O.orderToHash(a.order).replace('p=76', 'p=7.5'), O.orderToHash(a.order).slice(0, -2)];

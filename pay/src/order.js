@@ -11,6 +11,11 @@ const PAY_ABI = [
   'function pools(uint256) view returns (address)',
   'event Paid(bytes32 indexed orderRef, address indexed merchant, uint256 price, uint256 change)',
 ];
+// V2 has one more field: the buyer's one-time payer key (see payerKeyFor in wallet.js).
+const PAY_ABI_V2 = PAY_ABI.map((x) => x.replace('uint256[] changeCommitments)', 'uint256[] changeCommitments, address payerKey)').replace('uint256 change)', 'uint256 change, address payerKey)'));
+const abiOf = (v) => (v === 2 ? PAY_ABI_V2 : PAY_ABI);
+/** The payment contracts named in config.json, the one for new payments last. */
+const routersOf = (cfg) => [{ address: cfg.payRouter, block: cfg.payRouterBlock || 0, v: 1 }, ...(cfg.payRouterV2 ? [{ address: cfg.payRouterV2, block: cfg.payRouterV2Block || 0, v: 2 }] : [])];
 const MAX_PRICE = 1000;
 
 function newOrder(merchant, priceLth) {
@@ -19,7 +24,7 @@ function newOrder(merchant, priceLth) {
   return { merchant: getAddress(merchant), price: parseEther(String(p)), salt: hexlify(randomBytes(32)) };
 }
 const orderRefOf = (o) => keccak256(abi.encode(['address', 'uint256', 'bytes32'], [o.merchant, o.price, o.salt]));
-const instructionsHash = (o, total, commitments) => keccak256(abi.encode(['bytes32', 'uint256', 'uint256[]'], [orderRefOf(o), total, commitments]));
+const instructionsHash = (o, total, commitments, payerKey) => keccak256(abi.encode(['bytes32', 'uint256', 'uint256[]', ...(payerKey ? ['address'] : [])], [orderRefOf(o), total, commitments, ...(payerKey ? [payerKey] : [])]));
 const priceOf = (o) => Number(formatEther(o.price));
 
 function orderToHash(o) { return `#m=${o.merchant}&p=${priceOf(o)}&s=${o.salt}`; }
@@ -33,4 +38,4 @@ function orderFromLink(text) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(s || '')) throw new Error('This QR code has a wrong order number');
   return { merchant: getAddress(m), price: parseEther(p), salt: s.toLowerCase() };
 }
-module.exports = { PAY_ABI, MAX_PRICE, newOrder, orderRefOf, instructionsHash, priceOf, orderToHash, orderFromLink };
+module.exports = { PAY_ABI, PAY_ABI_V2, abiOf, routersOf, MAX_PRICE, newOrder, orderRefOf, instructionsHash, priceOf, orderToHash, orderFromLink };
