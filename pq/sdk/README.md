@@ -28,6 +28,12 @@ const info = await relayer.info();
 const w = await pool.proveWithdrawal(note, { recipient, relayer: info.address, fee: info.pools[0].minFee });
 await relayer.withdraw(w);                       // or pool.withdraw(w, signer)
 
+// Master key: one saved line for all notes on this chain (lpqm1-<chain>-<master>-<checksum>)
+const mk = sdk.newMasterKey(pool.chainId);
+const saved = sdk.masterKeyToString(prover, mk);  // save it first: it spends every note it finds
+const { notes, nextIndex } = await sdk.findNotes(prover, sdk.masterKeyFromString(prover, saved), [pool]);
+await pool.deposit(sdk.noteFromMaster(prover, mk, pool.address, nextIndex), signer);
+
 const d = pool.proveDisclosure(note, auditorCode); // or proveReceipt: deposit and withdrawal are one note
 await pool.checkDisclosure(d, { expectedNonce: auditorCode }); // what the auditor runs: eth_call, no gas
 ```
@@ -49,18 +55,21 @@ What it checks before a proof is made or a transaction sent:
 
 ```sh
 RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm32-unknown-unknown  # in pq/latheon-pq
-node test/unit.mjs                                   # no chain: 52 checks
+node test/unit.mjs                                   # no chain: 84 checks
 (cd ../pool && tools/build.sh)                       # the stage 2 programs
 docker run -d --name nitro-dev --network host mirror.gcr.io/offchainlabs/nitro-node:v3.13.0-b72783f \
   --dev --http.addr 0.0.0.0 --http.port 8547 --http.api=net,web3,eth,debug,arb --http.vhosts='*' --http.corsdomain='*'
 python3 -I tools/deploy-local.py /tmp/pq-local.json  # verifier, registry, two pools
-node test/e2e.mjs /tmp/pq-local.json results/e2e-2026-12-22.jsonl   # 29 checks, with the relayer
+node test/e2e.mjs /tmp/pq-local.json results/e2e-2026-12-22.jsonl   # 29 checks on 22 December; 6 master-key checks added 27 December, not yet run on a chain
 ```
 
 `test/unit.mjs` checks ctx and extDataHash against the stage 1 vectors (made with eth-abi), commitment,
 nullifier and root against the statement vectors, the empty tree against the pool's `ZEROS`, every selector
 against the pool's constants, a real withdrawal proof's public values, notes and their checksum, and the dev
-signer's address.
+signer's address. Master keys: the derivation inputs against eth-abi (`vectors/encodings.json`), the keys and
+commitments against the Rust vectors (`vectors/master.json`), the text form and its checksum, and
+`findNotes` against two stand-in pools (notes in both, a spent one, the gap rule, another master key, another
+chain).
 
 `test/e2e.mjs` on the local chain: three deposits (leaf indices, tree and root against the pool), a
 withdrawal from a wallet, one through the relayer with no fee (sent from the relayer's address, recipient
@@ -85,8 +94,10 @@ changed tag (refused), and a receipt that shows whether the note was withdrawn.
 
 - Not run in a real browser or on a phone yet: this environment has no browser. The demo's own script was
   run in Node with a stand-in for the page (`pq/demo/test/page-smoke.mjs`).
-- No master key: a note is two random digests, and a lost note is a lost deposit. V8's master keys and note
-  scan (`findNotes`) are not carried over yet.
+- Master keys (27 December 2026): tested without a chain only; the end-to-end steps in `test/e2e.mjs` still
+  have to be run on a local Nitro chain. `findNotes` stops after `MASTER_GAP` (20) indices in a row with no
+  deposit, so a wallet should take the next index from `findNotes` and not skip ahead. The demo does not use
+  master keys yet. A master key on the page is as sensitive as all its notes together.
 - `devKeySigner` is plain BigInt secp256k1 for local chains; a relayer on a real network needs a proper signer.
 - Proving runs on the page's main thread (about a second); a Web Worker would keep the page responsive.
 - The tree is rebuilt from all events on each sync; fine for a test, slow for a large pool.

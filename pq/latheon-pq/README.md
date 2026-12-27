@@ -17,7 +17,10 @@ node wasm/prove.mjs target/wasm32-unknown-unknown/release/latheon_pq.wasm
 ```
 
 Since stage 3 the wasm build also exports `prove_lpq1` (the on-chain format), `hash_digests`, `keccak` and
-`keccak_limbs`, which `pq/sdk` uses.
+`keccak_limbs`, which `pq/sdk` uses. `src/keys.rs` (27 December 2026) derives the notes of a master key with
+`TAG_KEY` = 6, wallet side only: no statement, circuit or contract uses it, and `hash_digests` accepts it only
+so that the SDK can derive keys. Vectors: `vectors/master.json`; the inputs also in `vectors/encodings.json`
+(`noteKeyInput`, from eth-abi).
 
 Plonky3 is pinned to `0d80373`. `sample` uses fixed seeds; real keys and proof seeds come from the operating
 system's generator (`crypto.getRandomValues` in the browser).

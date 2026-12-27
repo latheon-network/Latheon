@@ -5,7 +5,8 @@
 export const P = 2130706433; // KoalaBear: 2^31 - 2^24 + 1
 export const D = 9; // field elements per digest
 export const DEPTH = 20;
-export const TAG = { NK: 1, NULL: 2, COMMIT: 3, NODE: 4, DISC: 5 };
+// KEY (6) is wallet side only: notes from a master key (pq/latheon-pq/src/keys.rs), never inside a statement.
+export const TAG = { NK: 1, NULL: 2, COMMIT: 3, NODE: 4, DISC: 5, KEY: 6 };
 export const STATEMENT = { WITHDRAW: 1, DISCLOSE: 2, RECEIPT: 3 };
 const PUBLIC_DIGESTS = { 1: 4, 2: 3, 3: 5 };
 

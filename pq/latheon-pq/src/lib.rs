@@ -3,6 +3,7 @@ pub mod air;
 pub mod codec;
 pub mod encode;
 pub mod inner;
+pub mod keys;
 pub mod sample;
 pub mod witness;
 #[cfg(target_arch = "wasm32")]
