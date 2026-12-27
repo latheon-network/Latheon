@@ -146,6 +146,25 @@ check('receipt of a withdrawn note verifies and shows it withdrawn', rcCheck.ok 
 const rc2 = await poolA.checkDisclosure(poolA.proveReceipt(notes[4]));
 check('receipt of an unspent note shows it not withdrawn', rc2.ok && rc2.withdrawn === false);
 
+// Master key: notes derived from one saved line, deposited in both pools, found again, one withdrawn.
+const mk = sdk.newMasterKey(poolA.chainId);
+const mkBack = sdk.masterKeyFromString(prover, sdk.masterKeyToString(prover, mk));
+let scan = await sdk.findNotes(prover, mkBack, [poolA, poolB]);
+check('master: a new master key has no notes', scan.notes.length === 0 && scan.nextIndex === 0);
+await poolA.deposit(sdk.noteFromMaster(prover, mk, poolA.address, 0), dev);
+await poolB.deposit(sdk.noteFromMaster(prover, mk, poolB.address, 1), dev);
+await poolA.deposit(sdk.noteFromMaster(prover, mk, poolA.address, 2), dev);
+scan = await sdk.findNotes(prover, mkBack, [poolA, poolB]);
+check('master: three notes found from the text form', JSON.stringify(scan.notes.map((x) => [x.index, x.pool, x.spent])) === JSON.stringify([[0, poolA.address, false], [1, poolB.address, false], [2, poolA.address, false]]));
+check('master: next index 3', scan.nextIndex === 3);
+const rm = randomAddress();
+const wm = await poolA.proveWithdrawal(scan.notes[2].note, { recipient: rm });
+await poolA.withdraw(wm, dev);
+check('master: a derived note withdraws', (await balance(rm)) === poolA.denomination);
+scan = await sdk.findNotes(prover, mkBack, [poolA, poolB]);
+check('master: the withdrawn note shows spent, the others not', scan.notes.map((x) => x.spent).join() === 'false,false,true');
+await refused('master: the same index again in the same pool', () => poolA.deposit(sdk.noteFromMaster(prover, mk, poolA.address, 0), dev), 'already in the pool');
+
 await relayer.close();
 if (out) writeFileSync(out, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
 console.log(`${rows.filter((r) => r.check).length - failed} checks passed, ${failed} failed`);

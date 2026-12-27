@@ -21,6 +21,7 @@ def addr(n: int) -> str:
     return "0x" + n.to_bytes(20, "big").hex()
 
 
+cases_note = [(1, 0, 1), (60531373273, 0, 1), (60531373273, 0, 2), (60531373273, 31, 1), (2**63 - 1, 2**32 - 1, 2)]
 cases_ctx = [(1, 0), (412346, 0x5FbDB2315678afecb367f032d93F642f64180aa3), (2**63 - 1, 2**160 - 1)]
 cases_ext = [
     (0, 0, 0, b"\x00" * 32, 1),
@@ -35,6 +36,11 @@ out = {
          "keccak": "0x" + keccak(encode(["string", "uint256", "address"], ["latheon.pq.ctx", c, addr(p)])).hex(),
          "limbs": limbs(keccak(encode(["string", "uint256", "address"], ["latheon.pq.ctx", c, addr(p)])))}
         for c, p in cases_ctx
+    ],
+    "noteKeyInput": [
+        {"chainId": c, "index": i, "role": r,
+         "limbs": limbs(keccak(encode(["string", "uint256", "uint256", "uint256"], ["latheon.pq.note", c, i, r])))}
+        for c, i, r in cases_note
     ],
     "extDataHash": [
         {"recipient": addr(r), "relayer": addr(l), "fee": f, "paymentRef": "0x" + ref.hex(), "destChainId": d,

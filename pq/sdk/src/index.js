@@ -97,6 +97,95 @@ export const commitmentOf = (prover, note) => prover.hash(TAG.COMMIT, note.spend
 export const nullifierOf = (prover, note, ctx) => prover.hash(TAG.NULL, prover.hash(TAG.NK, note.spend, note.view), ctx);
 export const disclosureTagOf = (prover, note, nonce) => prover.hash(TAG.DISC, note.view, nonce);
 
+// ---------------------------------------------------------------- master keys
+
+/**
+ * A master key stands for all the notes a wallet makes on one chain, so that one saved line is enough to find
+ * them again (as V8's latheon-master keys). Note i has
+ *   spendKey = H(KEY, master, limbs(keccak256(abi.encode("latheon.pq.note", chainId, i, 1))))
+ *   viewKey  = H(KEY, master, limbs(keccak256(abi.encode("latheon.pq.note", chainId, i, 2))))
+ * (pq/latheon-pq/src/keys.rs). The pool and the circuits see an ordinary note. Text form:
+ * lpqm1-<chainId>-<master>-<check>, with the same 4-byte checksum as notes. Whoever has it can spend every note.
+ */
+export const MASTER_GAP = 20; // indices in a row without a deposit after which a scan stops
+export const MASTER_MAX = 1 << 16; // highest index a scan looks at
+const NOTE_TAG = new TextEncoder().encode('latheon.pq.note');
+
+export function newMasterKey(chainId) {
+  return { chainId: BigInt(chainId), master: randomDigest() };
+}
+
+function checksum(prover, body) {
+  return hex(prover.keccak(new TextEncoder().encode(body)).slice(0, 4)).slice(2);
+}
+
+export function masterKeyToString(prover, mk) {
+  checkDigest(mk.master, 'master key');
+  const body = `lpqm1-${BigInt(mk.chainId)}-${digestHex(mk.master)}`;
+  return `${body}-${checksum(prover, body)}`;
+}
+
+export function masterKeyFromString(prover, text) {
+  const t = String(text).trim();
+  if (t.startsWith('lpq1-')) throw new Error('this is a single note, not a master key');
+  const m = /^lpqm1-(\d{1,20})-([0-9a-f]{72})-([0-9a-f]{8})$/.exec(t);
+  if (!m) throw new Error('not a post-quantum Latheon master key');
+  if (checksum(prover, `lpqm1-${m[1]}-${m[2]}`) !== m[3]) throw new Error('master key checksum does not match (typing error?)');
+  return { chainId: BigInt(m[1]), master: digestFromHex(m[2]) };
+}
+
+/** limbs(keccak256(abi.encode("latheon.pq.note", chainId, index, role))). */
+export function noteKeyInput(prover, chainId, index, role) {
+  const s = new Uint8Array(32);
+  s.set(NOTE_TAG);
+  return prover.keccakLimbs(concat(wordUint(0x80), wordUint(chainId), wordUint(index), wordUint(role), wordUint(NOTE_TAG.length), s));
+}
+
+/** The note number `index` of a master key, for `pool` (an address on the master key's chain). */
+export function noteFromMaster(prover, mk, pool, index) {
+  if (!Number.isInteger(index) || index < 0 || index >= 2 ** 32) throw new Error('note index out of range');
+  if (!isAddress(pool)) throw new Error('pool address');
+  const chainId = BigInt(mk.chainId);
+  return {
+    chainId,
+    pool: pool.toLowerCase(),
+    spend: prover.hash(TAG.KEY, mk.master, noteKeyInput(prover, chainId, index, 1)),
+    view: prover.hash(TAG.KEY, mk.master, noteKeyInput(prover, chainId, index, 2)),
+    index,
+  };
+}
+
+/**
+ * Finds the notes of a master key in `pools` (connected PqPool objects on its chain): each pool's tree is
+ * synced and checked against the pool first, then indices 0, 1, 2, ... are looked up until `gap` indices in a
+ * row have no deposit in any pool. Returns { notes: [{ index, pool, leafIndex, spent, note }], nextIndex }.
+ * Use `nextIndex` for the next deposit: an index already used in one pool must not be used in another.
+ */
+export async function findNotes(prover, mk, pools, { gap = MASTER_GAP, max = MASTER_MAX } = {}) {
+  if (!Array.isArray(pools) || pools.length === 0) throw new Error('no pools to search');
+  const leaves = [];
+  for (const pool of pools) {
+    if (pool.chainId !== BigInt(mk.chainId)) throw new Error(`pool ${pool.address} is on chain ${pool.chainId}, the master key is for chain ${mk.chainId}`);
+    const tree = await pool.sync();
+    leaves.push(new Map(tree.levels[0].map((leaf, i) => [digestHex(leaf), i])));
+  }
+  const notes = [];
+  let last = -1;
+  for (let i = 0; i < max && i - last <= gap; i++) {
+    const probe = noteFromMaster(prover, mk, pools[0].address, i);
+    const c = digestHex(commitmentOf(prover, probe));
+    for (let k = 0; k < pools.length; k++) {
+      const leafIndex = leaves[k].get(c);
+      if (leafIndex === undefined) continue;
+      const note = { ...probe, pool: pools[k].address };
+      const spent = !!(await pools[k].callUint('isSpent(uint32[9])', [encodeDigest(nullifierOf(prover, note, pools[k].ctx))]));
+      notes.push({ index: i, pool: pools[k].address, leafIndex, spent, note });
+      last = i;
+    }
+  }
+  return { notes, nextIndex: last + 1 };
+}
+
 // ---------------------------------------------------------------- encodings shared with the pool
 
 /** The pool's ctx: limbs(keccak256(abi.encode("latheon.pq.ctx", chainId, pool))). */

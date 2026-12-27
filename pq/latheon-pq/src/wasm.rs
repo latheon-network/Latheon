@@ -79,9 +79,11 @@ pub extern "C" fn prove_lpq1(statement: u8, witness_words: usize) -> usize {
 
 /// H(tag, a, b) with the statements' Poseidon2 hash. In: a then b, nine u32 LE each. Out: the digest, nine
 /// u32 LE, at the start of the buffer. Returns 0 (and writes nothing) for an unknown tag or a value not below p.
+/// Tags: NK=1 NULL=2 COMMIT=3 NODE=4 DISC=5, and KEY=6 (wallet side only, see keys.rs).
 #[unsafe(no_mangle)]
 pub extern "C" fn hash_digests(tag: u32) -> u32 {
-    if !(TAG_NK..=TAG_DISC).contains(&tag) {
+    // The statements' tags, and TAG_KEY for deriving notes from a master key (keys.rs).
+    if !(TAG_NK..=TAG_DISC).contains(&tag) && tag != keys::TAG_KEY {
         return 0;
     }
     let ok = BUF.with_borrow(|b| {
