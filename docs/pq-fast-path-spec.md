@@ -102,8 +102,14 @@ Path A (`withdraw`) is unchanged apart from §3.
 
 ## 7. Parameters
 
-Written by the deployment transaction (W, D, C, B in slots 96-99, M in slot 102) and never changed by the pool
-itself; with W = 0 the fast path is off. Counters: relayers slot 100, batches slot 101.
+`W` and `D` are written by the pool's deployment transaction (slots 96-97) and never change: shortening them
+would weaken safety directly. With W = 0 the fast path is off. Counters: relayers slot 100, batches slot 101.
+
+The bonds `C`, `B` and `M` live in the hybrid registry (slots 36-38, kinds 4-6) and change only through its
+timelock of 7-14 days, like the modes (decision of 28 December 2026), so they can follow the parent chain's data
+price. After every change `M <= C < B` must hold. A batch keeps the `B` it locked and a challenge the bond it was
+paid with, so a change never touches claims already running. The risk is the admin's: a large `C` would make
+watching expensive, which is why the change is public for at least 7 days before it applies.
 
 | Parameter | Test chain | Why |
 |---|---|---|

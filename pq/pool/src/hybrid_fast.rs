@@ -3,7 +3,8 @@
 //!
 //! Storage (besides `hybrid.rs`): nullifier keys (tags 7, 8) shared with path A; roots by deposit index (tag 9);
 //! relayers (tags 10, 11, slot 100); batches (tag 12, slot 101); claim states (tag 13); parameters W, D, C, B in
-//! slots 96-99 and M in slot 102, written by the deployment transaction (slots 16-55 and 64-83 hold the trees' filled nodes).
+//! W and D in slots 96-97, written by the deployment transaction; the bonds C, B and M come from the
+//! registry (timelocked changes), and every batch and challenge keeps the bonds it started with (slots 16-55 and 64-83 hold the trees' filled nodes).
 //! With W = 0 the fast path is off.
 //!
 //! Not reviewed, not audited, not deployed, not for real funds.
@@ -16,12 +17,8 @@ use alloc::vec::Vec;
 
 pub const SLOT_W: u64 = 96;
 pub const SLOT_D: u64 = 97;
-pub const SLOT_C: u64 = 98;
-pub const SLOT_B: u64 = 99;
 const SLOT_RELAYER_COUNT: u64 = 100;
 const SLOT_BATCH_COUNT: u64 = 101;
-/// Bond for a challenge over a missing proof: about the cost of posting a defence (spec §8).
-pub const SLOT_M: u64 = 102;
 const TAG_RELAYER: u8 = 10;
 const TAG_RELAYER_OF: u8 = 11;
 const TAG_BATCH: u8 = 12;
@@ -185,22 +182,45 @@ impl<H: Host> Pool<'_, H> {
         u128::from_be_bytes(take(&self.h.load(key), 16))
     }
 
-    fn params(&mut self) -> (u64, u64, u128, u128) {
-        let w = self.word_at_u64(SLOT_W);
-        let d = self.word_at_u64(SLOT_D);
-        let c = u128::from_be_bytes(take(&self.h.load(&slot(SLOT_C)), 16));
-        let b = u128::from_be_bytes(take(&self.h.load(&slot(SLOT_B)), 16));
-        (w, d, c, b)
+    fn windows(&mut self) -> (u64, u64) {
+        (self.word_at_u64(SLOT_W), self.word_at_u64(SLOT_D))
     }
-    fn bond_of(&mut self, kind: u8) -> u128 {
-        let s = if kind == KIND_MISSING { SLOT_M } else { SLOT_C };
-        u128::from_be_bytes(take(&self.h.load(&slot(s)), 16))
-    }
-    fn fast_path_on(&mut self) -> Result<(u64, u64, u128, u128), Vec<u8>> {
-        let p = self.params();
+    fn fast_path_on(&mut self) -> Result<(u64, u64), Vec<u8>> {
+        let p = self.windows();
         require(p.0 > 0, "Fast path off")?;
         Ok(p)
     }
+    /// (C, B, M) from the registry.
+    fn bonds(&mut self) -> Result<(u128, u128, u128), Vec<u8>> {
+        let registry = self.load_address(SLOT_REGISTRY);
+        let ret = self
+            .h
+            .static_call(&registry, &crate::hybrid_registry::sel::BONDS)
+            .filter(|r| r.len() == 96)
+            .ok_or_else(|| error("Registry call failed"))?;
+        let r = Args { data: &ret };
+        let get = |i: usize| r.word(i).and_then(|w| u128_of(&w)).unwrap_or(0);
+        Ok((get(0), get(1), get(2)))
+    }
+    fn bond_of(&mut self, kind: u8) -> Result<u128, Vec<u8>> {
+        let (c, _, m) = self.bonds()?;
+        Ok(if kind == KIND_MISSING { m } else { c })
+    }
+    /// The bond a challenge was paid with.
+    fn paid_bond(&mut self, b: u64, k: u8) -> u128 {
+        let key = self.tagged(&[&[TAG_CLAIM], &b.to_be_bytes(), &[k, 1]]);
+        self.u128_at(&key)
+    }
+    fn set_paid_bond(&mut self, b: u64, k: u8, v: u128) {
+        let key = self.tagged(&[&[TAG_CLAIM], &b.to_be_bytes(), &[k, 1]]);
+        self.h.store(&key, &word_u128(v));
+    }
+    /// The stake per claim a batch locked.
+    fn batch_bond(&mut self, b: u64) -> u128 {
+        let key = self.batch_key(b, 2);
+        self.u128_at(&key)
+    }
+
     fn denom128(&mut self) -> Result<u128, Vec<u8>> {
         u128_of(&self.denomination()).ok_or_else(|| error("Denomination too large"))
     }
@@ -358,7 +378,9 @@ impl<H: Host> Pool<'_, H> {
     }
 
     fn claim_batch(&mut self, a: &Args) -> R {
-        let (_, _, _, bond) = self.fast_path_on()?;
+        self.fast_path_on()?;
+        let (_, bond, _) = self.bonds()?;
+        require(bond > 0, "Fast path off")?;
         let claims = a.bytes(0).filter(|_| a.u64(0) == Some(0x40)).ok_or_else(bad)?;
         let fronted = a.bool(1).ok_or_else(bad)?;
         let n = claims.len() / CLAIM_BYTES;
@@ -421,6 +443,8 @@ impl<H: Host> Pool<'_, H> {
         let time = self.h.timestamp();
         let batch = Batch { relayer: me, time, mode: s.mode, fronted, count: n as u8, open: 0, done: false };
         self.store_batch(b, &batch);
+        let bk = self.batch_key(b, 2);
+        self.h.store(&bk, &word_u128(bond));
         self.log_funds(me);
         let mut data = Vec::with_capacity(96 + claims.len() + 32);
         data.extend(word_bool(fronted));
@@ -452,7 +476,7 @@ impl<H: Host> Pool<'_, H> {
     }
 
     fn challenge(&mut self, a: &Args) -> R {
-        let (w, _, _, _) = self.fast_path_on()?;
+        let (w, _) = self.fast_path_on()?;
         // uint256 b, bytes claims, uint256 k, uint8 kind
         let b = a.u64(0).ok_or_else(bad)?;
         let k = a.u64(2).ok_or_else(bad)?;
@@ -462,7 +486,7 @@ impl<H: Host> Pool<'_, H> {
         require(kind == KIND_INVALID as u64 || kind == KIND_MISSING as u64, "Unknown kind of challenge")?;
         let (k, kind) = (k as u8, kind as u8);
         let mut batch = self.batch_claims(b, claims)?;
-        let bond = self.bond_of(kind);
+        let bond = self.bond_of(kind)?;
         require(bond > 0, "Challenge kind off")?;
         require(self.h.value() == word_u128(bond), "Wrong challenge bond")?;
         require((k as usize) < batch.count as usize, "No such claim")?;
@@ -472,6 +496,7 @@ impl<H: Host> Pool<'_, H> {
         let me = self.h.sender();
         let now = self.h.timestamp();
         self.set_claim_state(b, k, &me, now, CLAIM_CHALLENGED, kind);
+        self.set_paid_bond(b, k, bond);
         batch.open += 1;
         self.store_batch(b, &batch);
         let topics = [self.h.keccak(EVENT_CHALLENGED), word_u64(b), word_address(&me)];
@@ -480,7 +505,7 @@ impl<H: Host> Pool<'_, H> {
     }
 
     fn defend(&mut self, a: &Args) -> R {
-        let (_, window_d, _, _) = self.fast_path_on()?;
+        let (_, window_d) = self.fast_path_on()?;
         // uint256 b, uint256 k, uint256 cRoot, uint256 cNull, uint32[9] root, uint32[9] nullifier,
         // uint256[8] cProof, bytes claims, bytes proof
         const W_ROOT: usize = 4;
@@ -534,7 +559,7 @@ impl<H: Host> Pool<'_, H> {
             let n = self.relayer_field(r, F_MISSING);
             self.set_relayer_field(r, F_MISSING, n + 1);
         }
-        let bond = self.bond_of(kind);
+        let bond = self.paid_bond(b, k);
         let topics = [self.h.keccak(EVENT_DEFENDED), word_u64(b), word_address(&me)];
         self.h.log(&topics, &word_u64(k as u64));
         self.h.flush();
@@ -544,14 +569,15 @@ impl<H: Host> Pool<'_, H> {
     }
 
     fn expire(&mut self, a: &Args) -> R {
-        let (_, window_d, _, bond_b) = self.fast_path_on()?;
+        let (_, window_d) = self.fast_path_on()?;
         let (b, claims, k) = Self::batch_claim_args(a)?;
         let mut batch = self.batch_claims(b, claims)?;
         require((k as usize) < batch.count as usize, "No such claim")?;
         let (challenger, time, state, kind) = self.claim_state(b, k);
         require(state == CLAIM_CHALLENGED, "Claim not challenged")?;
         require(self.h.timestamp() >= time + window_d, "Defence window not over")?;
-        let bond_c = self.bond_of(kind);
+        let bond_c = self.paid_bond(b, k);
+        let bond_b = self.batch_bond(b);
         let c = parse_claim(&claims[CLAIM_BYTES * k as usize..]);
         // The note was never paid from the pool: its keys are free again.
         if batch.mode != MODE_PQ {
@@ -579,7 +605,7 @@ impl<H: Host> Pool<'_, H> {
     }
 
     fn finalize(&mut self, a: &Args) -> R {
-        let (w, _, _, bond_b) = self.fast_path_on()?;
+        let (w, _) = self.fast_path_on()?;
         let b = a.u64(0).ok_or_else(bad)?;
         let claims = a.bytes(1).filter(|_| a.u64(1) == Some(0x40)).ok_or_else(bad)?;
         let mut batch = self.batch_claims(b, claims)?;
@@ -587,6 +613,7 @@ impl<H: Host> Pool<'_, H> {
         require(self.h.timestamp() >= batch.time + w, "Challenge window not over")?;
         require(batch.open == 0, "Open challenges")?;
         let denom = self.denom128()?;
+        let bond_b = self.batch_bond(b);
         let mut paid = Vec::with_capacity(batch.count as usize);
         for k in 0..batch.count {
             let (_, _, state, _) = self.claim_state(b, k);
@@ -666,10 +693,10 @@ impl<H: Host> Pool<'_, H> {
                     Ok([word_address(&who), word_u64(time), word_u64(state as u64), word_u64(kind as u64)].concat())
                 })
             }
-            sel::FAST_PATH_PARAMS => require(a.len_is(0), "Bad calldata").map(|_| {
-                let (w, d, c, b) = self.params();
-                let m = self.bond_of(KIND_MISSING);
-                [word_u64(w), word_u64(d), word_u128(c), word_u128(b), word_u128(m)].concat()
+            sel::FAST_PATH_PARAMS => require(a.len_is(0), "Bad calldata").and_then(|_| {
+                let (w, d) = self.windows();
+                let (c, b, m) = self.bonds()?;
+                Ok([word_u64(w), word_u64(d), word_u128(c), word_u128(b), word_u128(m)].concat())
             }),
             sel::ROOTS_HASH => one(a).map(|i| self.roots_hash(i).to_vec()),
             sel::CLAIM_EXT_DATA_HASH => {
