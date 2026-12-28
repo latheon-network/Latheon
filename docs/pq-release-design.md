@@ -172,7 +172,7 @@ So that at least one honest watcher is always there:
 
 | # | Work | Estimate | Depends on |
 |---|---|---|---|
-| 0 | STARK timing on phones (28 December: 0.77-3.55 s a note; 4 notes at once 0.78 s on the S25 FE, 4.61 s on the Infinix) | done | — |
+| 0 | STARK timing on phones (28 December: 0.40-5.91 s a note; 4 notes at once 0.78 s on the S25 FE, 4.61 s on the Infinix) | done | — |
 | 1 | Hybrid pool and registry with modes (Stylus), BN254 tree, tests | 2-3 weeks | — |
 | 2 | Deposit router | 1 week | 1 |
 | 3 | Path C: claims, front vault, disputes through path A, finalization; watcher | 3-4 weeks | 1 |
@@ -199,6 +199,9 @@ steps 0 and 1.
   payment on the Infinix is estimated at about 8-10 s of proving instead of about 26 s; to be measured once
   the hybrid prover exists. Redmi 10C (4 GB): one note 2.80 s, 4 at once 2.91 s. OnePlus 8T (Chrome 144): one note 5.91 s, 4 at once
   6.71 s, slower than its chip suggests (power saving or heat not ruled out). Redmi 15C not yet measured in parallel.
+  iPhone 15 (Safari, power saving off): one note 0.40 s, 4 at once 0.78 s; so the earlier 0.81 s was most
+  likely with power saving on, which on iPhone costs about half. iPhone 11 (Safari, iOS 18.6): one note 0.71 s,
+  4 at once 2.40 s; parallel proving gains little on this phone, so the wallet must show progress per note.
 - Cost of a hybrid withdrawal on path A on the test chain itself (estimate: about 100 times V8's data, so about
   0.6-0.8 LTH at 0.1 gwei); to be measured on the local chain with the test chain's pricing.
 - BN254 tree in Stylus: call `PoseidonT3.sol` or port it; measure both.
