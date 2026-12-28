@@ -303,3 +303,45 @@ Checked on chain:
   one is not.
 
 Nothing found that does not match the specification.
+
+### Results of 28 December 2026, two kinds of challenge (local Nitro dev chain, `results/e2e-hybrid-fast-kinds-2026-12-28.jsonl`)
+
+The same script, updated for `challenge(uint256,bytes,uint256,uint8)`, on a fresh local nitro-node v3.13.0-b72783f
+`--dev`; nothing touched the test chain, its server or a live contract. Pool F has the fast path in slots 96-99 and
+102: `W = D = 64,800` s, `C = 1` coin, `B = 2` coins, `M = 0.8` coin; pool E1 has slots 96-99 only (`M = 0`). Real
+proofs wherever a proof is checked, as above. 185 checks, all passed.
+
+Build from this branch (rustc 1.100.1): hybrid pool 61,607 bytes wasm / 22,488 brotli. `cargo test --release`: 64
+tests, all passed.
+
+| Step | Kind 1 (invalid proof, bond `C`) | Kind 2 (missing proof, bond `M`) | Calldata |
+|---|---|---|---|
+| `challenge`, claim in an 8-claim batch (claims 3 and 4) | 122,739 | 124,844 | 804 bytes |
+| `challenge`, claim in a 2-claim batch (claims 0 and 1) | 115,593 | 117,710 | 324 bytes |
+| `defend`, mode BOTH, the two claims of the 8-claim batch | 2,456,627 | 2,467,490 | 61,668 / 60,900 bytes |
+| `expire`, the two claims of the 2-claim batch | 126,938 | 129,055 | 292 bytes |
+
+L2 gas, `gasUsed - gasUsedForL1`. The two defences carry STARK proofs of different lengths (calldata 61,668 and
+60,900 bytes), so their difference is not the count alone. Other steps of the same run: `challenge` kind 1 in mode
+PQ (1-claim batch) 114,333; `defend` in mode PQ 2,234,567; `claimBatch` of the 2 false claims 283,853 (260 bytes);
+`finalize` of that batch after both expired 107,655; `claimBatch` of 32, 52,698 a claim unfronted and 89,598
+fronted, 81 bytes a claim; `finalize` of 32, 1,726,316 unfronted and 542,954 fronted; path A withdrawal in mode
+BOTH 2,491,587; deposit into an empty pool 2,407,912-2,407,924, into a pool holding notes 1,261,105-1,304,783.
+
+Checked on chain, besides everything in the run above:
+- `fastPathParams()` returns five words (W, D, C, B, M); on E1 the fifth is 0; `relayer(1)` returns five words, the
+  fifth (the count of defended missing-proof challenges) starts at 0; `claimState` returns four words, the fourth
+  the kind;
+- refused: kinds 0 and 3 ("Unknown kind of challenge"); kind 1 with `C - 1` wei or with `M`, kind 2 with `C`
+  ("Wrong challenge bond"); a claim already challenged, with the other kind ("Claim already challenged"); on E1,
+  kind 2 ("Challenge kind off"), while kind 1 with `C` is accepted there (`eth_call`);
+- every challenge emits `Challenged(b, watcher)` with data (k, kind) and records the kind;
+- honest claims 3 and 4 of the 8-claim batch, challenged with kinds 1 and 2 and defended by a third party with real
+  Groth16 and STARK proofs: the defender receives `C` and `M`; the kind stays in `claimState`; the count stays 0
+  after the kind-1 defence and goes from 0 to 1 after the kind-2 one;
+- false claims 0 and 1 of a 2-claim batch (keys of no note), challenged with kinds 1 and 2 and not defended: after
+  `D`, `expire` pays the watcher `B + C` (3 coins) and `B + M` (2.8 coins) and takes `B` from the relayer's stake
+  each time; the count stays 1; the watcher ends with `-C - M + 2B` against its start, gas aside;
+- after finalization the relayer has nothing locked, stake 166 coins (170 less two `B`), count 1.
+
+Nothing found that does not match the specification.

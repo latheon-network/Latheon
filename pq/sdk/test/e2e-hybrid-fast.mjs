@@ -2,10 +2,12 @@
 // (nitro-node v3.13.0 --dev), with REAL proofs of both kinds wherever a proof is checked: V8 classic parts (sdk/:
 // withdraw_v6, committed development keys, WithdrawVerifierV6) and pq/sdk post-quantum parts (stage 2 verifier).
 // The pool hashes its classic tree with a deployed contracts/PoseidonT3.sol (slot 10) and has the fast-path
-// parameters in slots 96-99: W = D = 18 hours, C = 1 coin, B = 2 coins; denomination 1 coin.
+// parameters in slots 96-99 and 102: W = D = 18 hours, C = 1 coin, B = 2 coins, M = 0.8 coin; denomination 1 coin.
 //
 // Runs: relayer registration, stake and fund; claimBatch of 1, 8 and 32 claims, fronted and not; a pending note
-// refused on path A; challenge and defence of an honest claim; challenge and expiry of a false claim;
+// refused on path A; both kinds of challenge (1: invalid proof, bond C; 2: missing proof, bond M), each on an honest
+// claim that is defended (kind 2 raises the relayer's public count, the fifth word of relayer(i)) and on a false
+// claim that expires (the watcher gets B plus its bond); a kind whose bond is 0 refused on a pool without slot 102;
 // finalization after the window; a claim in mode PQ (challenged, defended with the STARK proof alone, finalized).
 // Records L2 gas and calldata of each step, and deposit gas into empty pools and pools holding notes.
 //
@@ -39,7 +41,8 @@ const OUT = process.argv[2];
 const BUILD = path.join(ROOT, 'pq', 'pool', 'build');
 const COIN = 10n ** 18n;
 const DENOM = COIN;
-const W = 18 * 3600, DWIN = 18 * 3600, C = COIN, B = 2n * COIN;
+const W = 18 * 3600, DWIN = 18 * 3600, C = COIN, B = 2n * COIN, M = (8n * COIN) / 10n;
+const KIND = { INVALID: 1, MISSING: 2 };
 const WEEK = 7 * 24 * 3600;
 const MODE = { BOTH: 1, PQ: 2, CLASSIC: 3 };
 const ZERO = ethers.ZeroAddress;
@@ -154,7 +157,8 @@ const { r: hr } = await send(dev, null, compile('PoseidonT3.sol', 'PoseidonT3'),
 const hasher = ethers.getAddress(hr.contractAddress);
 const registry = await deployStylus('hybrid-registry', { 0: BigInt(pqVerifier), 1: BigInt(classicVerifier), 2: MODE.BOTH, 3: BigInt(ME), 4: WEEK }, 'hybrid registry');
 const baseSlots = { 0: DENOM, 1: BigInt(registry), 2: BigInt(ME), 3: CHAIN, 10: BigInt(hasher) };
-const fastSlots = { ...baseSlots, 96: W, 97: DWIN, 98: C, 99: B };
+const fastSlotsNoM = { ...baseSlots, 96: W, 97: DWIN, 98: C, 99: B };
+const fastSlots = { ...fastSlotsNoM, 102: M };
 const cZeros = v8.computeZeroCascade(20);
 
 async function newPool(label, slots) {
@@ -165,12 +169,14 @@ async function newPool(label, slots) {
   return p;
 }
 const F = await newPool('hybrid pool F (fast path on)', fastSlots);
-const E1 = await newPool('hybrid pool E1 (fast path on)', fastSlots);
+const E1 = await newPool('hybrid pool E1 (fast path on, no slot 102)', fastSlotsNoM);
 const E2 = await newPool('hybrid pool E2 (fast path off)', baseSlots);
 console.log({ pqVerifier, classicVerifier, hasher, registry, pool: F.address });
 
 const fp = await call(F.address, sel('fastPathParams()'));
-check('fastPathParams() = (W 64,800 s, D 64,800 s, C 1 coin, B 2 coins)', uintAt(fp, 0) === BigInt(W) && uintAt(fp, 1) === BigInt(DWIN) && uintAt(fp, 2) === C && uintAt(fp, 3) === B);
+check('fastPathParams() = (W 64,800 s, D 64,800 s, C 1 coin, B 2 coins, M 0.8 coin)', (fp.length - 2) / 64 === 5 &&
+  uintAt(fp, 0) === BigInt(W) && uintAt(fp, 1) === BigInt(DWIN) && uintAt(fp, 2) === C && uintAt(fp, 3) === B && uintAt(fp, 4) === M);
+check('pool E1 without slot 102: fastPathParams() fifth word M = 0', uintAt(await call(E1.address, sel('fastPathParams()')), 4) === 0n);
 check('pool F: classicHasher() names the deployed PoseidonT3', uintAt(await call(F.address, sel('classicHasher()'))) === BigInt(hasher));
 await refused('a pool without slots 96-99 refuses a relayer ("Fast path off")', E2.address, sel('registerRelayer(string)') + enc(['string'], ['x']), 'Fast path off');
 
@@ -218,11 +224,11 @@ let RELAYER_INDEX = 0;
 const feeOf = (units) => (DENOM * BigInt(units)) / 1_000_000n;
 
 /** One 78-byte claim (spec §2) and the ext its proofs are made for. */
-function claimFor(n, { mode = MODE.BOTH, feeUnits = 0, recipient = randomAddress(), keys } = {}) {
+function claimFor(n, { mode = MODE.BOTH, feeUnits = 0, recipient = randomAddress(), keys, index = LAST, relayer = RELAYER_INDEX } = {}) {
   const ref = ethers.hexlify(ethers.randomBytes(16));
   const pk = keys?.pq ?? (mode === MODE.CLASSIC ? ZERO16 : keyPq(n));
   const ck = keys?.classic ?? (mode === MODE.PQ ? ZERO16 : keyClassic(n));
-  const bytes = ethers.concat([pk, ck, ethers.toBeHex(LAST, 4), recipient, ethers.toBeHex(feeUnits, 4), ethers.toBeHex(RELAYER_INDEX, 2), ref]);
+  const bytes = ethers.concat([pk, ck, ethers.toBeHex(index, 4), recipient, ethers.toBeHex(feeUnits, 4), ethers.toBeHex(relayer, 2), ref]);
   const ext = { recipient, relayer: relayerW.address, fee: feeOf(feeUnits), paymentRef: ethers.concat([ref, ZERO16]), destChainId: CHAIN };
   return { note: n, bytes, ext, recipient, feeUnits };
 }
@@ -252,7 +258,25 @@ function withdrawData(c, p, ext) {
 
 const concatClaims = (cs) => ethers.concat(cs.map((c) => c.bytes));
 const claimBatchData = (cs, fronted) => sel('claimBatch(bytes,bool)') + enc(['bytes', 'bool'], [concatClaims(cs), fronted]);
-const challengeData = (b, cs, k) => sel('challenge(uint256,bytes,uint256)') + enc(['uint256', 'bytes', 'uint256'], [b, concatClaims(cs), k]);
+const challengeData = (b, cs, k, kind) => sel('challenge(uint256,bytes,uint256,uint8)') + enc(['uint256', 'bytes', 'uint256', 'uint8'], [b, concatClaims(cs), k, kind]);
+const bondOf = (kind) => (kind === KIND.MISSING ? M : C);
+const claimState = async (b, k, pool = F.address) => {
+  const r = await call(pool, sel('claimState(uint256,uint256)') + word(b) + word(k));
+  return { who: uintAt(r, 0), time: uintAt(r, 1), state: Number(uintAt(r, 2)), kind: Number(uintAt(r, 3)), words: (r.length - 2) / 64 };
+};
+const challengeGas = [];
+const expireGas = [];
+async function challenge(x, k, kind, step) {
+  const { r, row, cost } = await send(watcherW, F.address, challengeData(x.b, x.cs, k, kind), bondOf(kind), step, { kind, batchClaims: x.cs.length });
+  challengeGas.push({ step, kind, batchClaims: x.cs.length, l2: row.l2, calldataBytes: row.calldataBytes });
+  const topic = ethers.id('Challenged(uint256,uint256,address,uint8)');
+  const log = r.logs.find((l) => l.topics[0] === topic);
+  check(`${step}: event Challenged(b, watcher) with data (k ${k}, kind ${kind})`, !!log && BigInt(log.topics[1]) === BigInt(x.b) &&
+    BigInt(log.topics[2]) === BigInt(watcherW.address) && uintAt(log.data, 0) === BigInt(k) && uintAt(log.data, 1) === BigInt(kind));
+  const st = await claimState(x.b, k);
+  check(`${step}: claimState = (watcher, time, CHALLENGED, kind ${kind}), four words`, st.words === 4 && st.who === BigInt(watcherW.address) && st.state === 1 && st.kind === kind);
+  return cost;
+}
 const expireData = (b, cs, k) => sel('expire(uint256,bytes,uint256)') + enc(['uint256', 'bytes', 'uint256'], [b, concatClaims(cs), k]);
 const finalizeData = (b, cs) => sel('finalize(uint256,bytes)') + enc(['uint256', 'bytes'], [b, concatClaims(cs)]);
 async function defendData(b, cs, k, mode = MODE.BOTH, ext) {
@@ -267,7 +291,7 @@ async function defendData(b, cs, k, mode = MODE.BOTH, ext) {
 }
 const relayerView = async () => {
   const r = await call(F.address, sel('relayer(uint256)') + word(RELAYER_INDEX));
-  return { address: uintAt(r, 0), stake: uintAt(r, 1), locked: uintAt(r, 2), vault: uintAt(r, 3) };
+  return { address: uintAt(r, 0), stake: uintAt(r, 1), locked: uintAt(r, 2), vault: uintAt(r, 3), missing: uintAt(r, 4), words: (r.length - 2) / 64 };
 };
 const batchView = async (b) => {
   const r = await call(F.address, sel('batch(uint256)') + word(b));
@@ -286,7 +310,8 @@ await refused('registerRelayer a second time', F.address, sel('registerRelayer(s
 await send(relayerW, F.address, sel('stake()'), 170n * COIN, 'stake (170 coins)');
 await send(relayerW, F.address, sel('fund()'), 60n * COIN, 'fund (60 coins)');
 let rv = await relayerView();
-check('relayer(1) = (relayer address, stake 170, locked 0, vault 60)', rv.address === BigInt(relayerW.address) && rv.stake === 170n * COIN && rv.locked === 0n && rv.vault === 60n * COIN);
+check('relayer(1) = (relayer address, stake 170, locked 0, vault 60, missing 0), five words', rv.words === 5 &&
+  rv.address === BigInt(relayerW.address) && rv.stake === 170n * COIN && rv.locked === 0n && rv.vault === 60n * COIN && rv.missing === 0n);
 await refused('a non-relayer cannot claim', F.address, claimBatchData([claimFor(F.notes[0])], false), 'Not a registered relayer', { from: watcherW.address });
 
 // ---------------------------------------------------------------- claims
@@ -342,45 +367,83 @@ await refused('claiming a note already pending (classic key)', F.address, claimB
   await refused('path A: a note pending in a claim is refused', F.address, withdrawData(await classicProof(c.note, ext), pqProof(c.note, ext), ext), 'Note pending in a fast-path claim');
 }
 
-// A false claim: keys of no note.
-const falseClaim = claimFor(null, { keys: { pq: ethers.hexlify(ethers.randomBytes(16)), classic: ethers.hexlify(ethers.randomBytes(16)) } });
-const { row: falseRow } = await send(relayerW, F.address, claimBatchData([falseClaim], false), 0n, 'claimBatch 1 false claim (keys of no note)', { claims: 1, fronted: false });
-const bFalse = { b: ++batchId, cs: [falseClaim] };
+// Two false claims in one batch: keys of no note.
+const falseKeys = () => ({ pq: ethers.hexlify(ethers.randomBytes(16)), classic: ethers.hexlify(ethers.randomBytes(16)) });
+const falseClaims = [claimFor(null, { keys: falseKeys() }), claimFor(null, { keys: falseKeys() })];
+const { row: falseRow } = await send(relayerW, F.address, claimBatchData(falseClaims, false), 0n, 'claimBatch 2 false claims (keys of no note)', { claims: 2, fronted: false });
+const bFalse = { b: ++batchId, cs: falseClaims };
+check('relayer: 84 pending claims lock 168 coins of stake', (await relayerView()).locked === 168n * COIN);
 
 // ---------------------------------------------------------------- disputes
 
 console.log('\ndisputes');
-await refused('challenge with a wrong bond', F.address, challengeData(bn8.b, bn8.cs, 3), 'Wrong challenge bond', { value: C - 1n, from: watcherW.address });
+for (const kind of [0, 3]) {
+  await refused(`challenge of unknown kind ${kind}`, F.address, challengeData(bn8.b, bn8.cs, 3, kind), 'Unknown kind of challenge', { value: C, from: watcherW.address });
+}
+await refused('challenge kind 1 with bond C - 1 wei', F.address, challengeData(bn8.b, bn8.cs, 3, KIND.INVALID), 'Wrong challenge bond', { value: C - 1n, from: watcherW.address });
+await refused('challenge kind 1 with bond M', F.address, challengeData(bn8.b, bn8.cs, 3, KIND.INVALID), 'Wrong challenge bond', { value: M, from: watcherW.address });
+await refused('challenge kind 2 with bond C', F.address, challengeData(bn8.b, bn8.cs, 4, KIND.MISSING), 'Wrong challenge bond', { value: C, from: watcherW.address });
 const wb0 = await balance(watcherW.address);
-const { cost: chCost1 } = await send(watcherW, F.address, challengeData(bn8.b, bn8.cs, 3), C, 'challenge honest claim (8 not fronted, claim 3)');
-await refused('the same claim challenged again', F.address, challengeData(bn8.b, bn8.cs, 3), 'Claim already challenged', { value: C, from: watcherW.address });
+const chCost1 = await challenge(bn8, 3, KIND.INVALID, 'challenge kind 1 honest claim (8 not fronted, claim 3)');
+const chCost2 = await challenge(bn8, 4, KIND.MISSING, 'challenge kind 2 honest claim (8 not fronted, claim 4)');
+await refused('the same claim challenged again with the other kind', F.address, challengeData(bn8.b, bn8.cs, 3, KIND.MISSING), 'Claim already challenged', { value: M, from: watcherW.address });
+check('batch of 8: two open challenges', (await batchView(bn8.b)).open === 2);
 await refused('finalize before the window', F.address, finalizeData(bn1.b, bn1.cs), 'Challenge window not over');
 {
   const wrong = { ...bn8.cs[3].ext, recipient: randomAddress() };
   await refused('defend with proofs for another recipient', F.address, await defendData(bn8.b, bn8.cs, 3, MODE.BOTH, wrong), 'Invalid classic proof');
 }
-const devB0 = await balance(ME);
-const { cost: defCost } = await send(dev, F.address, await defendData(bn8.b, bn8.cs, 3), 0n, 'defend honest claim (real Groth16 and STARK proofs)');
-check('defend: the defender received the challenge bond C', (await balance(ME)) === devB0 - defCost + C);
-check('defend: claim state DEFENDED, batch has no open challenge',
-  uintAt(await call(F.address, sel('claimState(uint256,uint256)') + word(bn8.b) + word(3)), 2) === 2n && (await batchView(bn8.b)).open === 0);
+let devB0 = await balance(ME);
+const { cost: defCost1 } = await send(dev, F.address, await defendData(bn8.b, bn8.cs, 3), 0n, 'defend kind 1 honest claim (real Groth16 and STARK proofs)');
+check('defend kind 1: the defender received the bond C (1 coin)', (await balance(ME)) === devB0 - defCost1 + C);
+let st = await claimState(bn8.b, 3);
+check('defend kind 1: claimState DEFENDED, kind 1 kept', st.state === 2 && st.kind === KIND.INVALID);
+check('defend kind 1: relayer(1) fifth word, the missing-proof count, stays 0', (await relayerView()).missing === 0n);
+devB0 = await balance(ME);
+const { cost: defCost2 } = await send(dev, F.address, await defendData(bn8.b, bn8.cs, 4), 0n, 'defend kind 2 honest claim (real Groth16 and STARK proofs)');
+check('defend kind 2: the defender received the bond M (0.8 coin)', (await balance(ME)) === devB0 - defCost2 + M);
+st = await claimState(bn8.b, 4);
+check('defend kind 2: claimState DEFENDED, kind 2 kept', st.state === 2 && st.kind === KIND.MISSING);
+check('defend kind 2: relayer(1) fifth word, the missing-proof count, went from 0 to 1', (await relayerView()).missing === 1n);
+check('batch of 8: no open challenge left', (await batchView(bn8.b)).open === 0);
 
-const { cost: chCost2 } = await send(watcherW, F.address, challengeData(bFalse.b, bFalse.cs, 0), C, 'challenge false claim');
+const chCost3 = await challenge(bFalse, 0, KIND.INVALID, 'challenge kind 1 false claim (batch of 2, claim 0)');
+const chCost4 = await challenge(bFalse, 1, KIND.MISSING, 'challenge kind 2 false claim (batch of 2, claim 1)');
 await refused('defend a false claim with another note\'s proofs', F.address,
-  await defendData(bFalse.b, [{ ...bn32.cs[0], bytes: falseClaim.bytes }], 0), 'nullifier does not match the claim');
-await refused('expire before the defence window', F.address, expireData(bFalse.b, bFalse.cs, 0), 'Defence window not over');
+  await defendData(bFalse.b, [{ ...bn32.cs[0], bytes: falseClaims[0].bytes }, falseClaims[1]], 0), 'nullifier does not match the claim');
+await refused('expire before the defence window (kind 2)', F.address, expireData(bFalse.b, bFalse.cs, 1), 'Defence window not over');
+
+// A pool without slot 102 has kind 2 off.
+await send(relayerW, E1.address, sel('registerRelayer(string)') + enc(['string'], ['https://relayer.local/e1']), 0n, 'registerRelayer on E1');
+await send(relayerW, E1.address, sel('stake()'), B, 'stake on E1 (2 coins)');
+const e1Claim = claimFor(null, { keys: falseKeys(), index: 0, relayer: 1 });
+await send(relayerW, E1.address, claimBatchData([e1Claim], false), 0n, 'claimBatch 1 on E1', { claims: 1, fronted: false });
+await refused('pool without slot 102: challenge kind 2 refused', E1.address, challengeData(1, [e1Claim], 0, KIND.MISSING), 'Challenge kind off', { value: 0n, from: watcherW.address });
+try {
+  await rpc.request({ method: 'eth_call', params: [{ from: watcherW.address, to: E1.address, data: challengeData(1, [e1Claim], 0, KIND.INVALID), value: ethers.toQuantity(C) }, 'latest'] });
+  check('pool without slot 102: challenge kind 1 with bond C still accepted (eth_call)', true);
+} catch (e) {
+  check('pool without slot 102: challenge kind 1 with bond C still accepted (eth_call)', false, e.reason ?? e.message);
+}
 
 // ---------------------------------------------------------------- after the window
 
 console.log('\nafter 18 hours');
 await advance(W);
 await refused('finalize a batch with an open challenge', F.address, finalizeData(bFalse.b, bFalse.cs), 'Open challenges');
-const wbBefore = await balance(watcherW.address);
-const stakeBefore = (await relayerView()).stake;
-await send(dev, F.address, expireData(bFalse.b, bFalse.cs, 0), 0n, 'expire false claim');
-check('expire: the challenger received B + C (3 coins)', (await balance(watcherW.address)) === wbBefore + B + C);
-check('expire: the relayer lost B of stake', (await relayerView()).stake === stakeBefore - B);
-check('watcher overall: lost C on the honest claim, gained B on the false one (gas aside)', (await balance(watcherW.address)) === wb0 - chCost1 - chCost2 - C - C + B + C);
+for (const [k, kind] of [[0, KIND.INVALID], [1, KIND.MISSING]]) {
+  const wbBefore = await balance(watcherW.address);
+  const stakeBefore = (await relayerView()).stake;
+  const { row } = await send(dev, F.address, expireData(bFalse.b, bFalse.cs, k), 0n, `expire kind ${kind} false claim (batch of 2, claim ${k})`, { kind, batchClaims: 2 });
+  expireGas.push({ kind, batchClaims: 2, l2: row.l2, calldataBytes: row.calldataBytes });
+  check(`expire kind ${kind}: the challenger received B + ${kind === KIND.MISSING ? 'M (2.8 coins)' : 'C (3 coins)'}`, (await balance(watcherW.address)) === wbBefore + B + bondOf(kind));
+  check(`expire kind ${kind}: the relayer lost B of stake`, (await relayerView()).stake === stakeBefore - B);
+  st = await claimState(bFalse.b, k);
+  check(`expire kind ${kind}: claimState CANCELLED, kind ${kind} kept`, st.state === 3 && st.kind === kind);
+}
+check('expiry does not touch the missing-proof count (still 1)', (await relayerView()).missing === 1n);
+check('watcher overall: lost C and M on the honest claims, gained 2B on the false ones (gas aside)',
+  (await balance(watcherW.address)) === wb0 - chCost1 - chCost2 - chCost3 - chCost4 - C - M - C - M + (B + C) + (B + M));
 await send(dev, F.address, finalizeData(bFalse.b, bFalse.cs), 0n, 'finalize false batch (0 paid)');
 
 const relayerB0 = await balance(relayerW.address);
@@ -406,8 +469,8 @@ for (const x of [bf1, bf8, bf32, bn1, bn8, bn32]) {
 }
 check('finalize: the relayer received the fees of the batches it did not front', (await balance(relayerW.address)) === relayerB0 + fees);
 rv = await relayerView();
-check('relayer after finalization: nothing locked; stake 168; vault back to 60 + fees kept on fronted claims',
-  rv.locked === 0n && rv.stake === 168n * COIN && rv.vault === 60n * COIN + [bf1, bf8, bf32].flatMap((x) => x.cs).reduce((s, c) => s + feeOf(c.feeUnits), 0n));
+check('relayer after finalization: nothing locked; stake 166 (two expiries); missing-proof count 1; vault back to 60 + fees kept on fronted claims',
+  rv.locked === 0n && rv.stake === 166n * COIN && rv.missing === 1n && rv.vault === 60n * COIN + [bf1, bf8, bf32].flatMap((x) => x.cs).reduce((s, c) => s + feeOf(c.feeUnits), 0n));
 await refused('finalize the same batch again', F.address, finalizeData(bf1.b, bf1.cs), 'Batch already finalized');
 {
   const c = bn1.cs[0], ext = { ...c.ext, recipient: randomAddress(), relayer: ZERO, fee: 0n };
@@ -433,7 +496,7 @@ const pqClaim = claimFor(pqNote, { mode: MODE.PQ, feeUnits: 5000 });
 const { row: pqRow } = await send(relayerW, F.address, claimBatchData([pqClaim], false), 0n, 'claimBatch 1 not fronted, mode PQ', { claims: 1, fronted: false });
 const bPq = { b: ++batchId, cs: [pqClaim] };
 check('mode PQ batch records mode 2', (await batchView(bPq.b)).mode === MODE.PQ);
-await send(watcherW, F.address, challengeData(bPq.b, bPq.cs, 0), C, 'challenge claim in mode PQ');
+await challenge(bPq, 0, KIND.INVALID, 'challenge kind 1 claim in mode PQ (batch of 1)');
 await send(dev, F.address, await defendData(bPq.b, bPq.cs, 0, MODE.PQ), 0n, 'defend claim in mode PQ (STARK proof only)');
 await advance(W);
 const rcp = await balance(pqClaim.recipient);
@@ -450,7 +513,8 @@ const summary = {
   summary: true, chainId: String(CHAIN), pool: F.address, registry, hasher,
   deposit: { emptyPool: stat(depositGas.empty), poolWithNotes: stat(depositGas.withNotes), firstThreeWithNotes: depositGas.withNotes.slice(0, 3) },
   claimBatch: claimGas, falseClaimBatch: { l2: falseRow.l2, calldataBytes: falseRow.calldataBytes }, pqClaimBatch: { l2: pqRow.l2, calldataBytes: pqRow.calldataBytes },
-  finalize: finGas,
+  finalize: finGas, challenge: challengeGas, expire: expireGas,
+  defend: rows.filter((r) => typeof r.step === 'string' && r.step.startsWith('defend ')).map((r) => ({ step: r.step, l2: r.l2, calldataBytes: r.calldataBytes })),
 };
 rows.push(summary);
 console.log(JSON.stringify(summary));
