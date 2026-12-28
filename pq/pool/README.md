@@ -272,8 +272,8 @@ not the test chain's, so only L2 carries over.
 
 The deposit stores one more slot (the roots hash): the first three deposits into a pool holding notes took
 1,304,592 / 1,304,580 / 1,295,854 L2 gas against 1,276,584 / 1,276,584 / 1,267,849 in the run without it
-(`results/e2e-hybrid-hasher-2026-12-28.jsonl`), 28,0xx more each; the first deposit into an empty pool 2,407,7xx
-against 2,379,7xx. `challenge`, `expire` and `finalize` carry the whole batch's claims, so their calldata grows
+(`results/e2e-hybrid-hasher-2026-12-28.jsonl`), 27,996 to 28,008 more each; the first deposit into an empty pool
+2,407,721-2,407,733 against 2,379,713-2,379,725, 28,008 more. `challenge`, `expire` and `finalize` carry the whole batch's claims, so their calldata grows
 with the batch (78 bytes a claim).
 
 Checked on chain:
