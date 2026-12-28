@@ -226,7 +226,8 @@ shares the pool's nullifier state:
   posting a defence; a defended one adds to the relayer's public count, `relayer(i)`); `defend` by anyone with both proofs within `D` (path A's verifiers, the
   batch's mode); `expire` cancels an undefended claim (its keys become free, the relayer's `B` goes to the
   challenger); `finalize` after `W` with no open challenge;
-- parameters in slots 96-99 and 102 (`M`), with `W = 0` the fast path is off.
+- windows `W` and `D` in slots 96-97 (fixed, `W = 0` turns the fast path off); the bonds `C`, `B` and `M` in the
+  hybrid registry (`bonds()`, kinds 4-6, timelocked, `M <= C < B`); each batch and challenge keeps its own bonds.
 
 Native tests (11 more in `tests/hybrid.rs`): fronted and unfronted batches; path A refused while pending and
 after finalization; every refusal of `claimBatch` (registration, relayer, length, count, duplicates, deposit,

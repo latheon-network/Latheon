@@ -321,6 +321,7 @@ fn selectors_match_their_signatures() {
         ("execute(uint8)", hr::sel::EXECUTE),
         ("cancel(uint8)", hr::sel::CANCEL),
         ("singleModesUsed()", hr::sel::SINGLE_MODES_USED),
+        ("bonds()", hr::sel::BONDS),
     ];
     for (sig, s) in pool {
         assert_eq!(sel(sig), s.to_vec(), "{sig}");
@@ -760,7 +761,7 @@ fn registry_rules() {
         )),
         "Not a contract"
     );
-    assert_eq!(err(propose(&mut w, 4, word_u64(1))), "Unknown setting");
+    assert_eq!(err(propose(&mut w, 7, word_u64(1))), "Unknown setting");
     let mut high = word_address(&addr(CLASSIC_YES));
     high[0] = 1;
     assert_eq!(
@@ -1171,11 +1172,11 @@ fn fast_world() -> World {
     for (s, v) in [
         (fast::SLOT_W, word_u64(WIN)),
         (fast::SLOT_D, word_u64(WIN)),
-        (fast::SLOT_C, u128_word(BOND_C)),
-        (fast::SLOT_B, u128_word(BOND_B)),
-        (fast::SLOT_M, u128_word(BOND_M)),
     ] {
         w.s.storage.insert((addr(HPOOL), word_u64(s)), v);
+    }
+    for (s, v) in [(hr::SLOT_BOND_C, BOND_C), (hr::SLOT_BOND_B, BOND_B), (hr::SLOT_BOND_M, BOND_M)] {
+        w.s.storage.insert((addr(HREG), word_u64(s)), u128_word(v));
     }
     for who in [RELAYER, WATCHER, OTHER_RELAYER] {
         w.fund(&addr(who), 1000 * DENOM);
@@ -1630,8 +1631,46 @@ fn a_challenge_over_a_missing_proof_pays_only_the_posting_and_is_counted() {
 #[test]
 fn a_kind_of_challenge_without_its_bond_is_off() {
     let (mut w, _, xs) = ready(0);
-    w.s.storage.insert((addr(HPOOL), word_u64(fast::SLOT_M)), [0; 32]);
+    w.s.storage.insert((addr(HREG), word_u64(hr::SLOT_BOND_M)), [0; 32]);
     let claims = claim(&xs[0], 1, 0, MODE_BOTH);
     let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
     assert_eq!(err(fcall(&mut w, WATCHER, 0, challenge_call(b, &claims, 0, fast::KIND_MISSING))), "Challenge kind off");
+}
+
+/// Bonds change through the registry's timelock (decision of 28 December 2026); M <= C < B always holds, and a
+/// batch or challenge keeps the bonds it started with.
+#[test]
+fn bonds_change_through_the_timelock_and_running_claims_keep_theirs() {
+    use latheon_pq_pool::hybrid_registry::{KIND_BOND_B, KIND_BOND_C, KIND_BOND_M};
+    let (mut w, _, xs) = ready(0);
+    let claims = claim(&xs[0], 1, 0, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    challenge(&mut w, b, &claims, 0).unwrap();
+    // Out of range, or breaking M <= C < B at execution.
+    assert_eq!(err(propose(&mut w, KIND_BOND_C, [0; 32])), "Bond out of range");
+    assert_eq!(err(propose(&mut w, KIND_BOND_B, [0xff; 32])), "Bond out of range");
+    assert_eq!(err(reg(&mut w, USER, "propose(uint8,uint256)", KIND_BOND_C, Some(u128_word(1)))), "Not the admin");
+    propose(&mut w, KIND_BOND_C, u128_word(BOND_B)).unwrap();
+    w.time += DELAY;
+    assert_eq!(err(execute(&mut w, KIND_BOND_C)), "Bonds must keep M <= C < B");
+    reg(&mut w, ADMIN, "cancel(uint8)", KIND_BOND_C, None).unwrap();
+    // B to 3, then C to 2, M to 2: each step keeps the rule.
+    change(&mut w, KIND_BOND_B, u128_word(3 * DENOM));
+    change(&mut w, KIND_BOND_C, u128_word(2 * DENOM));
+    change(&mut w, KIND_BOND_M, u128_word(2 * DENOM));
+    let out = w.call(addr(USER), addr(HREG), 0, &sel("bonds()")).unwrap();
+    assert_eq!(out, [u128_word(2 * DENOM), u128_word(3 * DENOM), u128_word(2 * DENOM)].concat());
+    let out = fcall(&mut w, USER, 0, sel("fastPathParams()")).unwrap();
+    assert_eq!(out[64..], [u128_word(2 * DENOM), u128_word(3 * DENOM), u128_word(2 * DENOM)].concat());
+    // The running challenge pays back its own bond, and the batch releases its own stake.
+    let before = w.balance(&addr(WATCHER));
+    expire(&mut w, b, &claims, 0).unwrap();
+    assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_C);
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 10 * DENOM));
+    // A new batch locks the new B and a new challenge takes the new C.
+    let b2 = claim_batch(&mut w, RELAYER, &claim(&xs[1], 1, 0, MODE_BOTH), false).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1).1, 3 * DENOM);
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID))), "Wrong challenge bond");
+    fcall(&mut w, WATCHER, 2 * DENOM, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID)).unwrap();
 }
