@@ -89,12 +89,21 @@ Design: `docs/pq-release-design.md` (PR #15). Separate programs; the stage-2 poo
   CLASSIC (one proof; the other part's fields must be zero). Each of the three is changed by propose, a
   timelock of 7 to 14 days, execute within 14 days; the admin can cancel. No pause and no "no proof" mode.
   Switching the mode is the way back if one proof system fails.
+- One way between the single modes: a withdrawal in mode PQ spends only the post-quantum nullifier, one in mode
+  CLASSIC only the classic one, so a note spent in one single mode could be paid in the other. The registry
+  remembers the single modes it has been in (`singleModesUsed()`) and refuses to propose or execute the other
+  one; BOTH stays allowed. Found by the local Nitro run of 28 December 2026 (PR #18).
 - Both proofs are bound to one call: the same keccak of `ext` gives the classic `extDataHash` (mod p, as V8.1)
   and the post-quantum one (limbs). The classic ctx is V8.1's (`latheon.v8.ctx`), the post-quantum one stage 2's.
-- `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust; `tools/classic-constants.mjs` writes
+- The classic tree's hash is a deployed `contracts/PoseidonT3.sol` (slot 10, written by the deployment
+  transaction; called with `hash(uint256[2])`). The same hash in Rust compiled to Stylus cost about 3 M L2 gas
+  per deposit on the local Nitro run (3.5 M a deposit against 0.49 M for the stage-2 pool), because WebAssembly
+  has no 64x64->128 multiply; the V8 pools pay roughly 0.7 M a note for the Solidity hash with storage. A hasher
+  that fails or answers something that is not a field element refuses the deposit.
+- `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust, now used by the tests and off chain; `tools/classic-constants.mjs` writes
   its constants and `tests/vectors/classic.json` from `poseidon-lite`, the hash the V8.1 SDK uses.
 
-Native tests (`cargo test --release --test hybrid`, 18, plus `--test classic`, 4) use real STARK proofs and a
+Native tests (`cargo test --release --test hybrid`, 21, plus `--test classic`, 4) use real STARK proofs and a
 stand-in Groth16 verifier that accepts only proofs made for the exact four public signals it is given, so the
 order and binding of the classic signals are checked, but not the circuit itself. They cover: both trees and
 their roots against an off-chain rebuild; repeated or out-of-range parts refused; each proof refused alone (other
@@ -105,3 +114,99 @@ return to BOTH; a refusing classic verifier left behind through the mode; the re
 
 Sizes (`tools/build.sh`, 28 Dec 2026): hybrid pool 41,789 bytes wasm, 20,943 brotli; hybrid registry 13,216 and
 5,185. Not yet run on a Nitro chain, gas not measured. Not reviewed, not audited, not for real funds.
+
+## V9 step 2: the deposit router (`src/hybrid_router.rs`)
+
+An amount becomes hybrid notes of four hybrid pools (descending denominations, each dividing the one before) in
+one transaction, with the V8 router's rules: the canonical greedy split (`split(uint256)`), at most 24 notes,
+`amount` equal to msg.value and to the sum of the notes (the router keeps nothing), no commitment twice in one
+deposit (per part), and any pool's refusal reverting the whole deposit with the pool's own reason. No
+`withdrawMany`: a hybrid withdrawal is one note per transaction (design §3.5). The four pool addresses are
+written by the deployment transaction; with no constructor, the router reads the denominations from the pools on
+every call and refuses pools out of order. The host gained one call (`call`, with value and revert data); the
+stage-2 programs do not use it.
+
+Native tests (7 more in `tests/hybrid.rs`, 25 in all there): selectors; the split (355 = 3×100 + 50 + 5×1);
+a 9-note deposit landing in the right pools in order, the router's balance zero; refusals (amount, count, more
+than 32 notes by split or by count, exactly 32 allowed, duplicates in either part, non-canonical calldata, a
+commitment already in its pool, a paused pool) leaving nothing deposited; pools out of order; a note deposited
+through the router withdrawn from its pool.
+
+Size: 20,221 bytes wasm, 8,006 brotli. Gas not measured. Open: a hybrid deposit does about twice the stage-2
+deposit's work (two trees), so 32 notes in one transaction may not fit the chain's per-transaction gas limit;
+the limit of 32 is to be set from measured gas on a Nitro chain.
+
+## Results of 28 December 2026 with the deployed classic hasher (local Nitro dev chain)
+
+Branch `wip/pq-classic-hasher` (PR #21, with #20 and #17). Local nitro-node v3.13.0-b72783f `--dev` only; nothing
+touched the test chain, its server or a live contract. Scripts: [`../sdk/test/e2e-hybrid.mjs`](../sdk/test/e2e-hybrid.mjs)
+(`results/e2e-hybrid-hasher-2026-12-28.jsonl`, 96 checks) and [`../sdk/test/e2e-hybrid-router.mjs`](../sdk/test/e2e-hybrid-router.mjs)
+(`results/e2e-hybrid-router-hasher-2026-12-28.jsonl`, 29 checks); all passed. Real proofs of both kinds: classic
+parts from the V8 SDK (`withdraw_v6`, development keys, `WithdrawVerifierV6`), post-quantum parts from `pq/sdk`.
+`contracts/PoseidonT3.sol` deployed once and written into slot 10 of every hybrid pool. The timelock (7 days) was
+passed by moving the machine's clock forward for one block (`WARP=1`, explained in the script).
+
+Build (rustc 1.100.1): hybrid pool 33,143 bytes wasm / 13,479 brotli, hybrid registry 13,733 / 5,360, router
+20,404 / 8,104. `cargo test --release`: 51 tests, all passed.
+
+L2 gas = `gasUsed - gasUsedForL1`; the dev chain's L1 price is not the test chain's, so only L2 carries over.
+
+| Step | L2 gas |
+|---|---|
+| Deposit into an empty pool (pools A, E1, E2, B) | 2,379,725 / 2,379,725 / 2,379,714 / 2,379,713 |
+| Deposit into a pool holding notes (14 deposits) | 1,259,105-1,276,584 |
+| Withdrawal, mode BOTH | 2,498,665 / 2,535,605 / 2,471,552 |
+| Withdrawal, mode PQ | 2,235,785 / 2,231,511 / 2,235,522 |
+| Withdrawal, mode CLASSIC | 401,032 / 401,006 / 401,044 |
+| Propose / execute a mode | 106,022 / 60,733-80,733 |
+
+A deposit into a pool holding notes took 3.48-3.50 M L2 gas with the hash in Rust (earlier run, PR #18) and
+1.26-1.28 M with the deployed PoseidonT3.
+
+Checked on chain, pool and registry:
+- a pool without slot 10 answers "Not initialised"; `classicHasher()` names the deployed PoseidonT3, whose
+  `hash([1, 2])` equals the V8 SDK's `hash2(1, 2)`;
+- after each of 18 deposits (pool A, the two extra empty pools, pool B), `classicRoot()` equals the V8 SDK tree
+  (empty leaf 0, circomlib Poseidon) and `currentRoot()` the `pq/sdk` tree;
+- `classicCtx()`, `classicExtDataHash()`, `ctx()`, `extDataHash()` equal both SDKs; Groth16 public signals are
+  `[classicRoot, nullifierHash, classicCtx, classicExtDataHash(ext)]`; pB in `exportSolidityCallData` order is
+  accepted and the raw `pi_b` order refused;
+- mode BOTH: honest withdrawal, replay "Note already spent (classic part)", Groth16 for another recipient "Invalid
+  classic proof", STARK for another recipient "Invalid proof", missing classic part "Unknown classic root", 10 %
+  relayer fee paid exactly; duplicate commitments and a wrong amount refused; the guardian's pause stops deposits
+  and not withdrawals;
+- registry A, BOTH → PQ: three withdrawals without a classic part (classic nullifiers stay unspent);
+  `singleModesUsed()` = 1; proposing CLASSIC refused "Not after the other single mode" in mode PQ and again after
+  the return to BOTH; back in BOTH, a note withdrawn in mode PQ is refused "Note already spent";
+- registry B (own pool), BOTH → CLASSIC: three withdrawals without a post-quantum part; `singleModesUsed()` = 2;
+  proposing PQ refused "Not after the other single mode" in mode CLASSIC and after the return to BOTH; back in
+  BOTH, a note withdrawn in mode CLASSIC is refused "Note already spent (classic part)";
+- each pool paid exactly one payout per withdrawn note (pool A 11 deposits, 7 payouts; pool B 5 and 4).
+
+Router over four pools of 100, 50, 10 and 1 units (one unit = 0.01 of the dev coin; gas does not depend on it).
+A deposit that `eth_estimateGas` refused was sent with a 100 M gas limit to measure the chain's own answer.
+
+| Deposit | Notes (100+50+10+1) | Empty pools touched | L2 gas | Result |
+|---|---|---|---|---|
+| 2,561 | 25+1+1+1 = 28 | 4 | 31,974,029 | refused, out of gas at the limit |
+| 2,461 | 24+1+1+1 = 27 | 4 | 31,586,183 | deposited: the most when all four pools are empty |
+| 2,961 | 29+1+1+1 = 32 | 0 | 31,937,963 | deposited: 32 is the router's own maximum |
+| 355 | 3+1+0+5 = 9 | 3 | 13,053,207 | deposited |
+| 161 | 1+1+1+1 = 4 | 1 | 6,380,368 | deposited |
+| 3,200, after 355 and 161 | 32+0+0+0 = 32 | 0 | 31,018,260 | deposited |
+| 3,200, 100-unit pool empty | 32+0+0+0 = 32 | 1 | 31,989,427 | refused, out of gas at the limit |
+
+- Largest number of notes in one transaction: **27** when the deposit reaches all four pools and all four are empty
+  (`eth_estimateGas`: 18, 25, 27 accepted; 28, 29 refused; then 28 sent and refused, 27 sent and deposited).
+  With the pools holding notes, every count up to the router's 32 fits (18, 25, 29, 31, 32 accepted; 32 sent
+  and deposited, 62,037 L2 gas under the limit).
+- 3,200 (32 notes) fits when the 100-unit pool already holds notes and does not when it is empty.
+- After each deposit that went through: each pool received exactly its notes' value, the router kept nothing, and
+  every pool's `classicRoot()` equals the V8 SDK tree and `currentRoot()` the `pq/sdk` tree.
+
+Found, not fixed: the router's limit of 32 notes still does not always fit. 32 notes into an empty 100-unit pool
+fail, and with all four pools empty the most is 27; 32 notes into pools that hold notes fit with 0.2 % to spare.
+
+Fixed the same day: the router's limit is now 24 notes (`MAX_NOTES`). With all four pools empty, 27 notes took
+31.59 M of the 32 M a transaction may use; 24 leaves about 4 M for later changes to the pool (estimate from the
+measured 1.26-1.28 M a note, not measured at 24).

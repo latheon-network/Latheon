@@ -5,7 +5,7 @@ use latheon_pq::{DEFAULT, Statement, Witness, codec, encode, prove_proof};
 use latheon_pq_pool::abi::{self, Args, error_text, word_address, word_u64};
 use latheon_pq_pool::hash::{D, DEPTH, Digest, TAG_NODE, ZEROS, hash};
 use latheon_pq_pool::host::{Address, Host, Word};
-use latheon_pq_pool::{hybrid, hybrid_registry, pool, registry};
+use latheon_pq_pool::{hybrid, hybrid_registry, hybrid_router, pool, registry};
 use p3_field::PrimeCharacteristicRing;
 use std::collections::HashMap;
 
@@ -29,9 +29,13 @@ pub enum Code {
     /// The hybrid pool and its registry (src/hybrid.rs, src/hybrid_registry.rs).
     Hybrid,
     HybridRegistry,
+    HybridRouter,
     /// Stand-in for the V8.1 Groth16 verifier: accepts exactly the proofs made by `classic_mock_proof` for the
     /// public signals it is given, so a wrong order or binding of the public signals is refused.
     ClassicVerifier,
+    /// Stand-in for a deployed `contracts/PoseidonT3.sol`: `hash(uint256[2])` by `src/bn254.rs`, which
+    /// `tests/classic.rs` checks against poseidon-lite (the e2e on Nitro uses the Solidity library itself).
+    ClassicHasher,
     /// A Groth16 verifier that says yes to everything: what a broken BN254 would mean.
     ClassicYes,
     /// A Groth16 verifier that refuses everything: a verifier that fails honest users.
@@ -146,7 +150,7 @@ impl World {
         let reentrant = self.stack.contains(&to);
         self.stack.push(to);
         let r = match code {
-            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry => {
+            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry | Code::HybridRouter => {
                 let mut ctx = Ctx {
                     w: self,
                     this: to,
@@ -158,12 +162,22 @@ impl World {
                     Code::Pool => pool::run(&mut ctx, data),
                     Code::Registry => registry::run(&mut ctx, data),
                     Code::Hybrid => hybrid::run(&mut ctx, data),
+                    Code::HybridRouter => hybrid_router::run(&mut ctx, data),
                     _ => hybrid_registry::run(&mut ctx, data),
                 }
             }
             Code::Verifier | Code::YesVerifier => {
                 let ok = matches!(code, Code::YesVerifier) || verify_abi(data);
                 Ok(abi::word_bool(ok).to_vec())
+            }
+            Code::ClassicHasher => {
+                let ok = data.len() == 68 && data[..4] == hybrid::sel::CLASSIC_HASH;
+                let a: [u8; 32] = data.get(4..36).and_then(|x| x.try_into().ok()).unwrap_or([0; 32]);
+                let b: [u8; 32] = data.get(36..68).and_then(|x| x.try_into().ok()).unwrap_or([0; 32]);
+                match latheon_pq_pool::bn254::poseidon2(&a, &b) {
+                    Some(h) if ok => Ok(h.to_vec()),
+                    _ => Err(vec![]),
+                }
             }
             Code::ClassicVerifier | Code::ClassicYes | Code::ClassicNo => {
                 let well_formed =
@@ -259,6 +273,9 @@ impl Host for Ctx<'_> {
     }
     fn static_call(&mut self, to: &Address, data: &[u8]) -> Option<Vec<u8>> {
         self.w.call(self.this, *to, 0, data).ok()
+    }
+    fn call(&mut self, to: &Address, value: &Word, data: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
+        self.w.call(self.this, *to, word_u128(value), data)
     }
 }
 

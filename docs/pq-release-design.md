@@ -81,6 +81,11 @@ proofs, withdrawals in mode BOTH stop until a mode change takes effect: funds ar
 - Events are watched and announced.
 - The registry cannot touch funds, nullifiers or trees.
 - Mode BOTH at launch.
+- One way only between the single modes. A withdrawal in mode PQ spends only the post-quantum nullifier, in mode
+  CLASSIC only the classic one, and nothing on chain links the two parts of a note. So once a registry has been
+  in mode PQ it never enters mode CLASSIC, and the other way round; mode BOTH stays allowed from either. Found
+  by the local Nitro run of 28 December 2026: without this rule a note withdrawn in mode PQ was paid again in
+  mode CLASSIC.
 
 ### 3.4 Deposit router
 
@@ -167,6 +172,9 @@ So that at least one honest watcher is always there:
 | Path C (watcher, vault, claim logic) | Stop fronting; path A for everything | Slower and dearer, nothing lost |
 | V9 as a whole before launch | Do not open deposits; V8 keeps running | Nothing |
 | ArbOS 61 | Cannot be undone, hence the full rehearsal on a local chain | Nothing if the rehearsal passes |
+
+The way back between the two proof systems works once and in one direction: after mode PQ the pool can return
+to BOTH but never use CLASSIC alone, and after CLASSIC never PQ alone (§3.3).
 
 ## 5. Order of work (estimates, one person with AI assistants)
 

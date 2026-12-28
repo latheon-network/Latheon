@@ -9,6 +9,12 @@
 //! its own pending proposal, so a verifier and a mode can be changed together. There is no pause, no way to set
 //! no verifier or no mode, and no way to change admin or delay: they are written by the deployment transaction.
 //! While a proposal waits, the current settings keep working, so whoever distrusts the change can leave first.
+//!
+//! One way only between the single modes. A withdrawal in mode PQ records only the note's post-quantum
+//! nullifier, and one in mode CLASSIC only its classic nullifier; nothing on chain links the two parts of a note
+//! (the proofs hide which note it is). So a note spent in one single mode could be paid again in the other. Once
+//! the registry has been in mode PQ it never enters mode CLASSIC, and the other way round; mode BOTH, which
+//! checks both nullifiers, stays allowed from either. (Found by the local Nitro run of 28 December 2026.)
 use crate::abi::*;
 use crate::host::{Address, Host, Word};
 use alloc::vec::Vec;
@@ -33,6 +39,10 @@ pub const SLOT_CLASSIC_VERIFIER: u64 = 1;
 pub const SLOT_MODE: u64 = 2;
 pub const SLOT_ADMIN: u64 = 3;
 pub const SLOT_DELAY: u64 = 4;
+/// Single modes this registry has been in: bit 1 PQ, bit 2 CLASSIC (with the current mode added on reading).
+pub const SLOT_SINGLE_MODES_USED: u64 = 5;
+pub const USED_PQ: u64 = 1;
+pub const USED_CLASSIC: u64 = 2;
 
 pub mod sel {
     pub const VERIFIERS: [u8; 4] = [0x26, 0x77, 0x97, 0x76]; // verifiers() returns (address pq, address classic, uint8 mode)
@@ -42,6 +52,7 @@ pub mod sel {
     pub const PROPOSE: [u8; 4] = [0xb9, 0x21, 0x9a, 0x54]; // propose(uint8,uint256)
     pub const EXECUTE: [u8; 4] = [0xfa, 0x64, 0x6c, 0x0f]; // execute(uint8)
     pub const CANCEL: [u8; 4] = [0x1e, 0xa2, 0x00, 0x83]; // cancel(uint8)
+    pub const SINGLE_MODES_USED: [u8; 4] = [0x89, 0x71, 0x55, 0x04]; // singleModesUsed() returns (uint8 bits)
 }
 
 pub const EVENT_PROPOSED: &[u8] = b"Proposed(uint8,uint256,uint256)";
@@ -84,6 +95,30 @@ fn kind_of(a: &Args) -> Result<u8, Vec<u8>> {
     }
 }
 
+fn bit(mode: u64) -> u64 {
+    match mode {
+        m if m == MODE_PQ as u64 => USED_PQ,
+        m if m == MODE_CLASSIC as u64 => USED_CLASSIC,
+        _ => 0,
+    }
+}
+
+/// The single modes this registry has been in, the current one included.
+fn single_modes_used<H: Host>(h: &mut H) -> u64 {
+    (load_u64(h, SLOT_SINGLE_MODES_USED) & (USED_PQ | USED_CLASSIC)) | bit(load_u64(h, SLOT_MODE))
+}
+
+/// Mode PQ after CLASSIC, or CLASSIC after PQ, would let a note be paid twice.
+fn mode_allowed<H: Host>(h: &mut H, mode: u64) -> Result<(), Vec<u8>> {
+    let used = single_modes_used(h);
+    let other = match mode {
+        m if m == MODE_PQ as u64 => USED_CLASSIC,
+        m if m == MODE_CLASSIC as u64 => USED_PQ,
+        _ => 0,
+    };
+    require(used & other == 0, "Not after the other single mode")
+}
+
 fn pending_slots(kind: u8) -> (u64, u64) {
     (8 + 2 * kind as u64, 9 + 2 * kind as u64)
 }
@@ -112,6 +147,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
             out
         }
         sel::ADMIN => word_address(&load_address(h, SLOT_ADMIN)).to_vec(),
+        sel::SINGLE_MODES_USED => word_u64(single_modes_used(h)).to_vec(),
         sel::DELAY => word_u64(load_u64(h, SLOT_DELAY)).to_vec(),
         sel::PENDING => {
             let (v, e) = pending_slots(kind_of(&a)?);
@@ -135,6 +171,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
                     .u32(1)
                     .filter(|m| (MODE_BOTH as u32..=MODE_CLASSIC as u32).contains(m));
                 require(m.is_some(), "Unknown mode")?;
+                mode_allowed(h, m.unwrap_or(0) as u64)?;
             } else {
                 let v = a.address(1).ok_or_else(|| error("Not a contract"))?;
                 require(v != [0; 20] && h.has_code(&v), "Not a contract")?;
@@ -160,6 +197,13 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
             require(now <= eta.saturating_add(GRACE_PERIOD), "Proposal expired")?;
             let value = h.load(&slot(vs));
             let old = h.load(&slot(kind as u64 - 1));
+            if kind == KIND_MODE {
+                // Checked again: a single mode may have been entered since the proposal.
+                let new = u64::from_be_bytes(take(&value, 24));
+                mode_allowed(h, new)?;
+                let used = single_modes_used(h) | bit(new);
+                h.store(&slot(SLOT_SINGLE_MODES_USED), &word_u64(used));
+            }
             h.store(&slot(kind as u64 - 1), &value);
             h.store(&slot(vs), &[0; 32]);
             h.store(&slot(es), &[0; 32]);
