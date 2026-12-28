@@ -1,11 +1,12 @@
 //! Stylus host calls and the program's entry point. Build with exactly one of the features `pool`, `registry`,
-//! `hybrid`, `hybrid-registry`.
+//! `hybrid`, `hybrid-registry`, `hybrid-router`.
 #[cfg(any(
-    all(feature = "pool", any(feature = "registry", feature = "hybrid", feature = "hybrid-registry")),
-    all(feature = "registry", any(feature = "hybrid", feature = "hybrid-registry")),
-    all(feature = "hybrid", feature = "hybrid-registry"),
+    all(feature = "pool", any(feature = "registry", feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")),
+    all(feature = "registry", any(feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")),
+    all(feature = "hybrid", any(feature = "hybrid-registry", feature = "hybrid-router")),
+    all(feature = "hybrid-registry", feature = "hybrid-router"),
 ))]
-compile_error!("build one program at a time: --features pool, registry, hybrid or hybrid-registry");
+compile_error!("build one program at a time: --features pool, registry, hybrid, hybrid-registry or hybrid-router");
 
 use crate::host::{Address, Host, Word};
 use alloc::vec;
@@ -131,6 +132,17 @@ impl Host for Chain {
         unsafe { read_return_data(out.as_mut_ptr(), 0, ret_len) };
         Some(out)
     }
+    fn call(&mut self, to: &Address, value: &Word, data: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
+        let mut ret_len = 0usize;
+        let status = unsafe {
+            call_contract(to.as_ptr(), data.as_ptr(), data.len(), value.as_ptr(), u64::MAX, &mut ret_len)
+        };
+        let mut out = vec![0u8; if ret_len > crate::host::MAX_RETURN { 0 } else { ret_len }];
+        if !out.is_empty() {
+            unsafe { read_return_data(out.as_mut_ptr(), 0, out.len()) };
+        }
+        if status == 0 { Ok(out) } else { Err(out) }
+    }
 }
 
 /// Bump allocator that never frees: one call allocates well under a megabyte.
@@ -185,6 +197,8 @@ pub extern "C" fn user_entrypoint(len: usize) -> i32 {
     let r = crate::hybrid::run(&mut Chain, &input);
     #[cfg(feature = "hybrid-registry")]
     let r = crate::hybrid_registry::run(&mut Chain, &input);
+    #[cfg(feature = "hybrid-router")]
+    let r = crate::hybrid_router::run(&mut Chain, &input);
     match r {
         Ok(out) => {
             unsafe { write_result(out.as_ptr(), out.len()) };

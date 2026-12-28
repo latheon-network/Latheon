@@ -15,6 +15,7 @@ pool = []
 registry = []
 hybrid = []
 hybrid-registry = []
+hybrid-router = []
 
 [dependencies]
 latheon-pq-verifier = { path = "../verifier", default-features = false }

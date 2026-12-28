@@ -909,3 +909,232 @@ fn execute_checks_the_rule_again() {
     assert_eq!(err(execute(&mut w, KIND_MODE)), "Not after the other single mode");
     assert_eq!(mode(&mut w), MODE_BOTH as u64);
 }
+
+// ---------- Deposit router (V9 step 2) ----------
+
+use latheon_pq_pool::hybrid_router;
+
+const ROUTER: u8 = 0x64;
+const UNIT: u128 = DENOM; // 1 LTH
+const ROUTER_POOLS: [u8; 4] = [0x60, 0x61, 0x62, 0x63];
+const ROUTER_DENOMS: [u128; 4] = [100 * UNIT, 50 * UNIT, 10 * UNIT, UNIT];
+
+fn router_world() -> World {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    let chain = w.chain_id;
+    for (at, d) in ROUTER_POOLS.iter().zip(ROUTER_DENOMS) {
+        w.deploy(
+            addr(*at),
+            Code::Hybrid,
+            &[
+                (hybrid::SLOT_DENOMINATION, u128_word(d)),
+                (hybrid::SLOT_REGISTRY, word_address(&addr(HREG))),
+                (hybrid::SLOT_GUARDIAN, word_address(&addr(GUARDIAN))),
+                (hybrid::SLOT_CHAIN_ID, word_u64(chain)),
+            ],
+        );
+    }
+    deploy_router(&mut w, ROUTER, ROUTER_POOLS);
+    w.fund(&addr(USER), 10_000 * UNIT);
+    w
+}
+
+fn deploy_router(w: &mut World, at: u8, pools: [u8; 4]) {
+    let slots: Vec<(u64, Word)> = pools.iter().enumerate().map(|(i, p)| (i as u64, word_address(&addr(*p)))).collect();
+    w.deploy(addr(at), Code::HybridRouter, &slots);
+}
+
+fn router_call(amount: u128, notes: &[HNote]) -> Vec<u8> {
+    let n = notes.len() as u64;
+    let mut v = sel("deposit(uint256,uint256[],uint32[9][])");
+    v.extend(u128_word(amount));
+    v.extend(word_u64(0x60));
+    v.extend(word_u64(0x60 + 32 * (1 + n)));
+    v.extend(word_u64(n));
+    for x in notes {
+        v.extend(x.classic);
+    }
+    v.extend(word_u64(n));
+    for x in notes {
+        v.extend(digest_words(&x.pq.commitment()));
+    }
+    v
+}
+
+fn route(w: &mut World, value: u128, amount: u128, notes: &[HNote]) -> Result<Vec<u8>, Vec<u8>> {
+    w.call(addr(USER), addr(ROUTER), value, &router_call(amount, notes))
+}
+
+fn split_of(w: &mut World, amount: u128) -> Result<Vec<u64>, Vec<u8>> {
+    let mut c = sel("split(uint256)");
+    c.extend(u128_word(amount));
+    let out = w.call(addr(USER), addr(ROUTER), 0, &c)?;
+    let a = Args { data: &out };
+    Ok((0..5).map(|i| a.u64(i).unwrap()).collect())
+}
+
+fn notes(seed: u64, n: usize) -> Vec<HNote> {
+    (0..n as u64).map(|i| hnote(seed + i)).collect()
+}
+
+fn next_index(w: &mut World, pool: u8) -> u64 {
+    Args { data: &w.call(addr(USER), addr(pool), 0, &sel("nextIndex()")).unwrap() }.u64(0).unwrap()
+}
+
+#[test]
+fn router_selectors() {
+    for (sig, s) in [
+        ("deposit(uint256,uint256[],uint32[9][])", hybrid_router::sel::DEPOSIT),
+        ("split(uint256)", hybrid_router::sel::SPLIT),
+        ("pools(uint256)", hybrid_router::sel::POOLS),
+        ("denominations(uint256)", hybrid_router::sel::DENOMINATIONS),
+        ("token()", hybrid_router::sel::TOKEN),
+    ] {
+        assert_eq!(sel(sig), s.to_vec(), "{sig}");
+    }
+}
+
+#[test]
+fn router_splits_like_v8() {
+    let mut w = router_world();
+    assert_eq!(split_of(&mut w, 355 * UNIT).unwrap(), vec![3, 1, 0, 5, 9]);
+    assert_eq!(split_of(&mut w, 161 * UNIT).unwrap(), vec![1, 1, 1, 1, 4]);
+    assert_eq!(split_of(&mut w, 7 * UNIT).unwrap(), vec![0, 0, 0, 7, 7]);
+    assert_eq!(err(split_of(&mut w, 0).map(|_| vec![])), "Zero amount");
+    assert_eq!(err(split_of(&mut w, UNIT / 2).map(|_| vec![])), "Amount is not a multiple of the smallest denomination");
+    let mut c = sel("denominations(uint256)");
+    c.extend(word_u64(1));
+    assert_eq!(w.call(addr(USER), addr(ROUTER), 0, &c).unwrap(), u128_word(50 * UNIT).to_vec());
+    let mut c = sel("pools(uint256)");
+    c.extend(word_u64(4));
+    assert_eq!(err(w.call(addr(USER), addr(ROUTER), 0, &c)), "Unknown pool");
+}
+
+#[test]
+fn router_deposits_an_amount_as_hybrid_notes() {
+    let mut w = router_world();
+    let ns = notes(500, 9);
+    let before = w.balance(&addr(USER));
+    route(&mut w, 355 * UNIT, 355 * UNIT, &ns).unwrap();
+    assert_eq!(w.balance(&addr(USER)), before - 355 * UNIT);
+    assert_eq!(w.balance(&addr(ROUTER)), 0);
+    let counts = [3u64, 1, 0, 5];
+    for (i, p) in ROUTER_POOLS.iter().enumerate() {
+        assert_eq!(next_index(&mut w, *p), counts[i]);
+        assert_eq!(w.balance(&addr(*p)), counts[i] as u128 * ROUTER_DENOMS[i]);
+    }
+    // Notes go in order: the first three to the 100 pool, the next to the 50 pool, the last five to the 1 pool.
+    let mut c = sel("classicCommitmentInPool(uint256)");
+    c.extend(ns[3].classic);
+    assert_eq!(w.call(addr(USER), addr(0x61), 0, &c).unwrap(), word_bool(true).to_vec());
+    let mut c = sel("commitmentInPool(uint32[9])");
+    c.extend(digest_words(&ns[8].pq.commitment()));
+    assert_eq!(w.call(addr(USER), addr(0x63), 0, &c).unwrap(), word_bool(true).to_vec());
+    let (from, topics, data) = w.s.logs.last().unwrap().clone();
+    assert_eq!(from, addr(ROUTER));
+    assert_eq!(topics, vec![keccak(hybrid_router::EVENT_DISTRIBUTED), word_address(&addr(USER))]);
+    assert_eq!(data, [u128_word(355 * UNIT), word_u64(9)].concat());
+}
+
+#[test]
+fn router_refuses_bad_deposits_as_a_whole() {
+    let mut w = router_world();
+    let ns = notes(600, 9);
+    let a = 355 * UNIT;
+    assert_eq!(err(route(&mut w, a - 1, a, &ns)), "msg.value must equal amount");
+    assert_eq!(err(route(&mut w, 0, 0, &[])), "Zero amount");
+    assert_eq!(err(route(&mut w, a, a, &ns[..8])), "Wrong number of commitments");
+    assert_eq!(err(route(&mut w, UNIT / 2, UNIT / 2, &ns[..1])), "Amount is not a multiple of the smallest denomination");
+    let many = notes(700, 33);
+    // 3300 is 33 notes of 100: refused with 33 commitments (too many to read) and with 32 (too many to split).
+    assert_eq!(err(route(&mut w, 3300 * UNIT, 3300 * UNIT, &many)), "Too many notes");
+    assert_eq!(err(route(&mut w, 3300 * UNIT, 3300 * UNIT, &many[..32])), "Too many notes");
+    // 3200 is exactly 32 notes: the limit itself is allowed.
+    w.fund(&addr(USER), 3200 * UNIT);
+    route(&mut w, 3200 * UNIT, 3200 * UNIT, &many[..32]).unwrap();
+    assert_eq!(next_index(&mut w, 0x60), 32);
+    let mut dup = ns.clone();
+    dup[5].classic = dup[1].classic;
+    assert_eq!(err(route(&mut w, a, a, &dup)), "Duplicate classic commitment");
+    let mut dup = ns.clone();
+    dup[5].pq = dup[1].pq.clone();
+    assert_eq!(err(route(&mut w, a, a, &dup)), "Duplicate commitment");
+    // Non-canonical calldata: wrong offset, trailing bytes, a second length that disagrees.
+    let good = router_call(a, &ns);
+    let mut c = good.clone();
+    c[4 + 32 + 31] = 0x40;
+    assert_eq!(err(w.call(addr(USER), addr(ROUTER), a, &c)), "Bad calldata");
+    let mut c = good.clone();
+    c.extend([0u8; 32]);
+    assert_eq!(err(w.call(addr(USER), addr(ROUTER), a, &c)), "Bad calldata");
+    let mut c = good.clone();
+    c[4 + 32 * (4 + 9) + 31] = 8;
+    assert_eq!(err(w.call(addr(USER), addr(ROUTER), a, &c)), "Wrong number of commitments");
+    // A commitment already in its pool: the pool's own reason, and nothing deposited anywhere.
+    deposit_direct(&mut w, 0x63, &ns[8]);
+    assert_eq!(err(route(&mut w, a, a, &ns)), "Classic commitment already in this pool");
+    assert_eq!(next_index(&mut w, 0x60), 32);
+    assert_eq!(next_index(&mut w, 0x61), 0);
+    assert_eq!(next_index(&mut w, 0x63), 1);
+    assert_eq!(w.balance(&addr(ROUTER)), 0);
+    // Not payable outside deposit.
+    assert_eq!(err(w.call(addr(USER), addr(ROUTER), 1, &sel("token()"))), "Not payable");
+}
+
+fn deposit_direct(w: &mut World, pool: u8, n: &HNote) {
+    w.call(addr(USER), addr(pool), UNIT, &deposit_call(&n.classic, &n.pq.commitment())).unwrap();
+}
+
+#[test]
+fn router_passes_on_a_paused_pool() {
+    let mut w = router_world();
+    let mut c = sel("setDepositsPaused(bool)");
+    c.extend(word_bool(true));
+    w.call(addr(GUARDIAN), addr(0x62), 0, &c).unwrap();
+    let before = w.balance(&addr(USER));
+    assert_eq!(err(route(&mut w, 161 * UNIT, 161 * UNIT, &notes(800, 4))), "Deposits paused");
+    assert_eq!(w.balance(&addr(USER)), before);
+    assert_eq!(next_index(&mut w, 0x60), 0);
+    // Amounts that skip the paused pool still go through.
+    route(&mut w, 151 * UNIT, 151 * UNIT, &notes(810, 3)).unwrap();
+}
+
+#[test]
+fn router_refuses_pools_that_do_not_fit() {
+    let mut w = router_world();
+    deploy_router(&mut w, 0x65, [0x61, 0x60, 0x62, 0x63]); // 50 before 100
+    let mut c = sel("split(uint256)");
+    c.extend(u128_word(UNIT));
+    assert_eq!(err(w.call(addr(USER), addr(0x65), 0, &c)), "Denominations must be descending and divide each other");
+    w.deploy(addr(0x66), Code::HybridRouter, &[]);
+    assert_eq!(err(w.call(addr(USER), addr(0x66), 0, &c)), "Not initialised");
+}
+
+#[test]
+fn a_routed_note_withdraws_from_its_pool() {
+    let mut w = router_world();
+    let ns = notes(900, 4);
+    route(&mut w, 161 * UNIT, 161 * UNIT, &ns).unwrap();
+    // ns[2] is the only note of the 10 pool.
+    let pool = 0x62;
+    let n = &ns[2];
+    let ext = to(RECIPIENT);
+    let pq = prove(&n.pq, &[n.pq.commitment()], 0, w.chain_id, &addr(pool), ext.clone());
+    let c_root = classic_root(&[n.classic]);
+    let ctx: Word = w.call(addr(USER), addr(pool), 0, &sel("classicCtx()")).unwrap().try_into().unwrap();
+    let mut c = sel("classicExtDataHash((address,address,uint256,bytes32,uint256))");
+    c.extend(ext.words());
+    let e: Word = w.call(addr(USER), addr(pool), 0, &c).unwrap().try_into().unwrap();
+    let x = HW {
+        c_root,
+        c_null: n.classic_null,
+        c_proof: classic_mock_proof(&[c_root, n.classic_null, ctx, e].concat()),
+        root: pq.root,
+        nullifier: pq.nullifier,
+        proof: pq.proof,
+        ext,
+    };
+    w.call(addr(RELAYER), addr(pool), 0, &withdraw_call(&x)).unwrap();
+    assert_eq!(w.balance(&addr(RECIPIENT)), 10 * UNIT);
+    assert_eq!(w.balance(&addr(pool)), 0);
+}
