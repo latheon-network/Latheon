@@ -172,7 +172,7 @@ So that at least one honest watcher is always there:
 
 | # | Work | Estimate | Depends on |
 |---|---|---|---|
-| 0 | STARK timing on phones (Samsung done on 28 December: 0.77 s; Infinix and iPhone to do) | days | — |
+| 0 | STARK timing on phones (4 phones on 28 December: 0.77-3.55 s a note); notes in parallel, to measure | days | — |
 | 1 | Hybrid pool and registry with modes (Stylus), BN254 tree, tests | 2-3 weeks | — |
 | 2 | Deposit router | 1 week | 1 |
 | 3 | Path C: claims, front vault, disputes through path A, finalization; watcher | 3-4 weeks | 1 |
@@ -188,11 +188,13 @@ steps 0 and 1.
 
 ## 6. Open points
 
-- Phones. STARK withdrawal proof on a Samsung phone (Android, 10 cores, 8 GB, inside the Claude app's web view,
-  wasm SIMD), measured on 28 December 2026 with the phone benchmark page: median 0.77 s (0.54-0.78 s over 5
-  runs), 57-58 KB; module load 1.3 s. Groth16 on the Galaxy S25 FE about 1 s (6 December), so a hybrid note
-  is about 1.8 s of proving and a 4-note payment about 7 s before its transactions. Still to measure: the
-  Infinix (Groth16 about 3 s there) and an iPhone.
+- Phones. STARK withdrawal proof, one note at a time, measured on 28 December 2026 with the phone benchmark page
+  (wasm SIMD on all; median of 5): Samsung (Android, 10 cores, in the Claude app) 0.77 s; iPhone 15 (Safari)
+  0.81 s; Redmi 15C (8 cores) 2.89 s; Infinix (8 cores, 4 GB) 3.55 s. Proofs 57-60 KB. With Groth16 (about
+  1 s on the Galaxy S25 FE, about 3 s on the Infinix, 6 December), a 4-note payment proved one note after
+  another takes about 7 s on the Samsung and about 26 s on the Infinix: too slow at a till on budget phones.
+  Proving the notes at once, one Web Worker each, took 1.2 s for 4 notes instead of 2.7 s in Node on 2 vCPU;
+  to be measured on the phones (page version 3).
 - Cost of a hybrid withdrawal on path A on the test chain itself (estimate: about 100 times V8's data, so about
   0.6-0.8 LTH at 0.1 gwei); to be measured on the local chain with the test chain's pricing.
 - BN254 tree in Stylus: call `PoseidonT3.sol` or port it; measure both.
