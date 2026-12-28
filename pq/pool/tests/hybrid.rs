@@ -317,6 +317,7 @@ fn selectors_match_their_signatures() {
         ("propose(uint8,uint256)", hr::sel::PROPOSE),
         ("execute(uint8)", hr::sel::EXECUTE),
         ("cancel(uint8)", hr::sel::CANCEL),
+        ("singleModesUsed()", hr::sel::SINGLE_MODES_USED),
     ];
     for (sig, s) in pool {
         assert_eq!(sel(sig), s.to_vec(), "{sig}");
@@ -845,4 +846,66 @@ fn pool_without_a_valid_mode_refuses_withdrawals() {
         word_u64(MODE_BOTH as u64),
     );
     withdraw(&mut w, &x).unwrap();
+}
+
+// ---------- One way between the single modes (finding of the local Nitro run, 28 December 2026) ----------
+
+fn used(w: &mut World) -> u64 {
+    Args { data: &w.call(addr(USER), addr(HREG), 0, &sel("singleModesUsed()")).unwrap() }.u64(0).unwrap()
+}
+
+/// The run's sequence: a note withdrawn in mode PQ, then mode CLASSIC. CLASSIC is now refused, so the note's
+/// classic part can never pay it again; the other notes still withdraw in mode BOTH.
+#[test]
+fn a_note_spent_in_mode_pq_cannot_be_paid_again_in_mode_classic() {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    let notes = vec![hnote(1), hnote(2)];
+    for n in &notes {
+        deposit(&mut w, USER, n).unwrap();
+    }
+    assert_eq!(used(&mut w), 0);
+    change(&mut w, KIND_MODE, word_u64(MODE_PQ as u64));
+    assert_eq!(used(&mut w), hr::USED_PQ);
+    let x = drop_classic(both(&mut w, &notes, 0, to(RECIPIENT)));
+    withdraw(&mut w, &x).unwrap();
+    // Straight to CLASSIC: refused.
+    assert_eq!(err(propose(&mut w, KIND_MODE, word_u64(MODE_CLASSIC as u64))), "Not after the other single mode");
+    // Through BOTH: still refused.
+    change(&mut w, KIND_MODE, word_u64(MODE_BOTH as u64));
+    assert_eq!(used(&mut w), hr::USED_PQ);
+    assert_eq!(err(propose(&mut w, KIND_MODE, word_u64(MODE_CLASSIC as u64))), "Not after the other single mode");
+    // What the run did, tried directly: the classic part of note 0 in mode BOTH is refused for its spent
+    // post-quantum part, and note 1 is paid.
+    let y = both(&mut w, &notes, 0, to(ATTACKER));
+    assert_eq!(err(withdraw(&mut w, &y)), "Note already spent");
+    let z = both(&mut w, &notes, 1, to(RECIPIENT));
+    withdraw(&mut w, &z).unwrap();
+    assert_eq!(w.balance(&addr(RECIPIENT)), 2 * DENOM);
+    // Back to PQ is fine: the same single mode again.
+    change(&mut w, KIND_MODE, word_u64(MODE_PQ as u64));
+}
+
+#[test]
+fn after_mode_classic_mode_pq_is_refused() {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    change(&mut w, KIND_MODE, word_u64(MODE_CLASSIC as u64));
+    assert_eq!(err(propose(&mut w, KIND_MODE, word_u64(MODE_PQ as u64))), "Not after the other single mode");
+    change(&mut w, KIND_MODE, word_u64(MODE_BOTH as u64));
+    assert_eq!(err(propose(&mut w, KIND_MODE, word_u64(MODE_PQ as u64))), "Not after the other single mode");
+    assert_eq!(used(&mut w), hr::USED_CLASSIC);
+    // A registry deployed in a single mode counts it as used.
+    let mut w = world(CLASSIC, MODE_CLASSIC);
+    assert_eq!(used(&mut w), hr::USED_CLASSIC);
+    assert_eq!(err(propose(&mut w, KIND_MODE, word_u64(MODE_PQ as u64))), "Not after the other single mode");
+}
+
+#[test]
+fn execute_checks_the_rule_again() {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    propose(&mut w, KIND_MODE, word_u64(MODE_CLASSIC as u64)).unwrap();
+    // As if mode PQ had been used since the proposal.
+    w.s.storage.insert((addr(HREG), word_u64(hr::SLOT_SINGLE_MODES_USED)), word_u64(hr::USED_PQ));
+    w.time += DELAY;
+    assert_eq!(err(execute(&mut w, KIND_MODE)), "Not after the other single mode");
+    assert_eq!(mode(&mut w), MODE_BOTH as u64);
 }

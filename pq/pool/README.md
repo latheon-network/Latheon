@@ -89,12 +89,16 @@ Design: `docs/pq-release-design.md` (PR #15). Separate programs; the stage-2 poo
   CLASSIC (one proof; the other part's fields must be zero). Each of the three is changed by propose, a
   timelock of 7 to 14 days, execute within 14 days; the admin can cancel. No pause and no "no proof" mode.
   Switching the mode is the way back if one proof system fails.
+- One way between the single modes: a withdrawal in mode PQ spends only the post-quantum nullifier, one in mode
+  CLASSIC only the classic one, so a note spent in one single mode could be paid in the other. The registry
+  remembers the single modes it has been in (`singleModesUsed()`) and refuses to propose or execute the other
+  one; BOTH stays allowed. Found by the local Nitro run of 28 December 2026 (PR #18).
 - Both proofs are bound to one call: the same keccak of `ext` gives the classic `extDataHash` (mod p, as V8.1)
   and the post-quantum one (limbs). The classic ctx is V8.1's (`latheon.v8.ctx`), the post-quantum one stage 2's.
 - `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust; `tools/classic-constants.mjs` writes
   its constants and `tests/vectors/classic.json` from `poseidon-lite`, the hash the V8.1 SDK uses.
 
-Native tests (`cargo test --release --test hybrid`, 18, plus `--test classic`, 4) use real STARK proofs and a
+Native tests (`cargo test --release --test hybrid`, 21, plus `--test classic`, 4) use real STARK proofs and a
 stand-in Groth16 verifier that accepts only proofs made for the exact four public signals it is given, so the
 order and binding of the classic signals are checked, but not the circuit itself. They cover: both trees and
 their roots against an off-chain rebuild; repeated or out-of-range parts refused; each proof refused alone (other
