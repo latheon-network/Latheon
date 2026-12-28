@@ -126,3 +126,39 @@ through the router withdrawn from its pool.
 Size: 20,221 bytes wasm, 8,006 brotli. Gas not measured. Open: a hybrid deposit does about twice the stage-2
 deposit's work (two trees), so 32 notes in one transaction may not fit the chain's per-transaction gas limit;
 the limit of 32 is to be set from measured gas on a Nitro chain.
+
+### Router results of 28 December 2026 (local Nitro dev chain, `results/e2e-hybrid-router-2026-12-28.jsonl`)
+
+Script: [`../sdk/test/e2e-hybrid-router.mjs`](../sdk/test/e2e-hybrid-router.mjs). Local nitro-node v3.13.0-b72783f
+`--dev` only. The router over four hybrid pools of 100, 50, 10 and 1 units (one unit = 0.01 of the dev coin; gas
+does not depend on it), one hybrid registry. Notes carry both parts (V8 SDK classic commitment, `pq/sdk`
+post-quantum commitment); deposits need no proofs. Build from this branch: router 20,404 bytes wasm / 8,104
+brotli (rustc 1.100.1); `cargo test --release` 47 tests, all passed.
+
+L2 gas = `gasUsed - gasUsedForL1`. The chain caps a transaction's execution at 32 M. A pool call that runs out of
+gas makes the router revert with no reason, so `eth_estimateGas` only says "execution reverted"; those deposits were
+then sent with a 100 M gas limit to measure the chain's answer. In run order, on a fresh chain:
+
+| Deposit | Notes (100+50+10+1) | L2 gas | Total gas (dev chain) | Result |
+|---|---|---|---|---|
+| 355, pools empty | 3+1+0+5 = 9 | 31,969,952 | 40,097,952 | refused: out of gas at the limit, nothing deposited |
+| 161 | 1+1+1+1 = 4 | 18,622,347 | 23,654,347 | deposited |
+| 3,200 (largest the router allows) | 32+0+0+0 = 32 | 31,959,638 | 55,183,638 | refused: out of gas at the limit, nothing deposited |
+| 900 | 9+0+0+0 = 9 | 29,178,063 | 37,202,063 | deposited (the most that fits) |
+| 1,000 | 10+0+0+0 = 10 | 31,958,416 | 40,652,683 | refused: out of gas at the limit, nothing deposited |
+| 355 again, every pool already holding notes | 3+1+0+5 = 9 | 29,793,344 | 37,619,846 | deposited |
+
+- Largest number of notes in one transaction: **9** (found with `eth_estimateGas` from 1 to 31: 8 and 9 fit,
+  10, 12 and 16 do not; then 9 sent and 10 sent and refused). Measured with the 100-unit pool already holding one
+  note.
+- The same 355 (9 notes) did not fit while three of its pools were empty and fitted once they held notes: a pool's
+  first deposit writes new storage (stage 1 run: 4.60 M L2 gas against 3.48-3.50 M after), and that difference
+  pushed it over 32 M.
+- After each deposit that went through, every pool received exactly its notes' value, the router's balance was
+  zero, and every pool's classic and post-quantum roots and `nextIndex()` equalled the SDK trees (24 checks, all
+  passed). `split(3,300)` is 33 notes, over the router's limit.
+
+Found, not fixed: **the router's limit of 32 notes is far above what fits one transaction.** 32 notes need more
+than 32 M L2 gas, as do 10 notes of 100, and 9 notes can fail when some of their pools are still empty. The limit,
+and with it the largest deposit (now 3,200 units), is to be set from these numbers; a limit that always fits would
+also have to cover first deposits into empty pools, which was not measured separately.

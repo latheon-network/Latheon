@@ -1,0 +1,51 @@
+{"step":"deploy post-quantum verifier (stage 2)","gasUsed":126156562,"gasUsedForL1":122808000,"l2":3348562,"gasLimit":183494131,"status":"0x1","codeBytes":15240}
+{"step":"activate post-quantum verifier (stage 2)","gasUsed":5050962,"gasUsedForL1":1256000,"l2":3794962,"gasLimit":7139749,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV6","gasUsed":13627438,"gasUsedForL1":13216000,"l2":411438,"gasLimit":20210724,"status":"0x1"}
+{"step":"deploy hybrid registry","gasUsed":44514937,"gasUsedForL1":43224000,"l2":1290937,"gasLimit":64942341,"status":"0x1","codeBytes":5208}
+{"step":"activate hybrid registry","gasUsed":4459126,"gasUsedForL1":1256000,"l2":3203126,"gasLimit":6364256,"status":"0x1"}
+{"step":"deploy hybrid pool 100","gasUsed":173975984,"gasUsedForL1":169296000,"l2":4679984,"gasLimit":252914386,"status":"0x1","codeBytes":20984}
+{"step":"activate hybrid pool 100","gasUsed":5131058,"gasUsedForL1":1256000,"l2":3875058,"gasLimit":7244701,"status":"0x1"}
+{"step":"deploy hybrid pool 50","gasUsed":173975984,"gasUsedForL1":169296000,"l2":4679984,"gasLimit":252914386,"status":"0x1","codeBytes":20984}
+{"step":"activate hybrid pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 10","gasUsed":173975984,"gasUsedForL1":169296000,"l2":4679984,"gasLimit":252914386,"status":"0x1","codeBytes":20984}
+{"step":"activate hybrid pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 1","gasUsed":173967968,"gasUsedForL1":169288000,"l2":4679968,"gasLimit":252902834,"status":"0x1","codeBytes":20984}
+{"step":"activate hybrid pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid router","gasUsed":68416238,"gasUsedForL1":66520000,"l2":1896238,"gasLimit":99648981,"status":"0x1","codeBytes":8108}
+{"step":"activate hybrid router","gasUsed":4648406,"gasUsedForL1":1256000,"l2":3392406,"gasLimit":6612273,"status":"0x1"}
+{"check":"router: pools(0) and denominations(0) = 100 units","ok":true}
+{"check":"router: pools(1) and denominations(1) = 50 units","ok":true}
+{"check":"router: pools(2) and denominations(2) = 10 units","ok":true}
+{"check":"router: pools(3) and denominations(3) = 1 units","ok":true}
+{"check":"split(355) = 3 + 1 + 0 + 5 notes (9)","ok":true}
+{"step":"deposit 355 (9 notes)","gasUsed":40097952,"gasUsedForL1":8128000,"l2":31969952,"gasLimit":100000000,"status":"0x0","units":355,"notes":9,"calldataBytes":3044,"estimateRefused":"eth_estimateGas: execution reverted"}
+{"check":"deposit 355 (9 notes): refused by the chain, nothing deposited","ok":true}
+{"check":"split(161) = 1 + 1 + 1 + 1 notes (4)","ok":true}
+{"step":"deposit 161 (4 notes)","gasUsed":23654347,"gasUsedForL1":5032000,"l2":18622347,"gasLimit":32054106,"status":"0x1","units":161,"notes":4,"calldataBytes":1444}
+{"check":"deposit 161 (4 notes): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit 161 (4 notes): every pool's classic and post-quantum roots equal the SDK trees","ok":true}
+{"check":"deposit 161 (4 notes): L2 gas below 32M","ok":true}
+{"check":"split(3,300) is 33 notes: over the router's limit of 32","ok":true}
+{"check":"split(3200) = 32 + 0 + 0 + 0 notes (32)","ok":true}
+{"step":"deposit 3,200 (32 notes of 100, the largest allowed)","gasUsed":55183638,"gasUsedForL1":23224000,"l2":31959638,"gasLimit":100000000,"status":"0x0","units":3200,"notes":32,"calldataBytes":10404,"estimateRefused":"eth_estimateGas: execution reverted"}
+{"check":"deposit 3,200 (32 notes of 100, the largest allowed): refused by the chain, nothing deposited","ok":true}
+{"probe":"estimate 16 notes of 100","refused":"eth_estimateGas: execution reverted"}
+{"probe":"estimate 8 notes of 100","gas":34663486}
+{"probe":"estimate 12 notes of 100","refused":"eth_estimateGas: execution reverted"}
+{"probe":"estimate 10 notes of 100","refused":"eth_estimateGas: execution reverted"}
+{"probe":"estimate 9 notes of 100","gas":38719215}
+{"check":"split(900) = 9 + 0 + 0 + 0 notes (9)","ok":true}
+{"step":"deposit 900 (9 notes of 100, the most that fits)","gasUsed":37202063,"gasUsedForL1":8024000,"l2":29178063,"gasLimit":50310387,"status":"0x1","units":900,"notes":9,"calldataBytes":3044}
+{"check":"deposit 900 (9 notes of 100, the most that fits): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit 900 (9 notes of 100, the most that fits): every pool's classic and post-quantum roots equal the SDK trees","ok":true}
+{"check":"deposit 900 (9 notes of 100, the most that fits): L2 gas below 32M","ok":true}
+{"check":"split(1000) = 10 + 0 + 0 + 0 notes (10)","ok":true}
+{"step":"deposit 1000 (10 notes of 100, one more)","gasUsed":40652683,"gasUsedForL1":8694267,"l2":31958416,"gasLimit":100000000,"status":"0x0","units":1000,"notes":10,"calldataBytes":3364,"estimateRefused":"eth_estimateGas: execution reverted"}
+{"check":"deposit 1000 (10 notes of 100, one more): refused by the chain, nothing deposited","ok":true}
+{"check":"9 notes of 100 deposit in one transaction, 10 do not","ok":true}
+{"check":"split(355) = 3 + 1 + 0 + 5 notes (9)","ok":true}
+{"step":"deposit 355 again (9 notes, every pool already holds notes)","gasUsed":37619846,"gasUsedForL1":7826502,"l2":29793344,"gasLimit":51326316,"status":"0x1","units":355,"notes":9,"calldataBytes":3044}
+{"check":"deposit 355 again (9 notes, every pool already holds notes): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit 355 again (9 notes, every pool already holds notes): every pool's classic and post-quantum roots equal the SDK trees","ok":true}
+{"check":"deposit 355 again (9 notes, every pool already holds notes): L2 gas below 32M","ok":true}
+{"summary":true,"chainId":"412346","router":"0x3DF948c956e14175f43670407d5796b95Bb219D8","pools":["0x7E32b54800705876d3b5cFbc7d9c226a211F7C1a","0x85D9a8a4bd77b9b5559c1B7FCb8eC9635922Ed49","0x4A2bA922052bA54e29c5417bC979Daaf7D5Fe4f4","0x4Af567288e68caD4aA93A272fe6139Ca53859C70"],"unitWei":"10000000000000000","largestNotesInOneTx":9,"largestL2":29178063}
