@@ -105,3 +105,57 @@ return to BOTH; a refusing classic verifier left behind through the mode; the re
 
 Sizes (`tools/build.sh`, 28 Dec 2026): hybrid pool 41,789 bytes wasm, 20,943 brotli; hybrid registry 13,216 and
 5,185. Not yet run on a Nitro chain, gas not measured. Not reviewed, not audited, not for real funds.
+
+### Results of 28 December 2026 (local Nitro dev chain, `results/e2e-hybrid-2026-12-28.jsonl`)
+
+Script: [`../sdk/test/e2e-hybrid.mjs`](../sdk/test/e2e-hybrid.mjs). Local nitro-node v3.13.0-b72783f `--dev` only; nothing
+touched the test chain, its server or a live contract. Real proofs of both kinds: the classic part of every note
+from the V8 SDK (`sdk/`, `withdraw_v6` with the committed development keys, `WithdrawVerifierV6`), the
+post-quantum part from `pq/sdk` (statement 1, the stage 2 Stylus verifier). The timelock was passed by moving the
+machine's clock forward for one block (`WARP=1`, explained in the script); the registry kept its 7-day delay.
+
+Build and native tests (same day): hybrid pool 41,909 bytes wasm / 20,980 brotli, hybrid registry 13,320 / 5,212
+(rustc 1.100.1; a few dozen bytes more than the sizes above); `cargo test --release` 40 tests, all passed.
+
+L2 gas = `gasUsed - gasUsedForL1` (execution, including the calldata charge); the dev chain's L1 price is not the
+test chain's, so only the L2 column carries over. Three withdrawals per mode:
+
+| Step | L2 gas | Total gas (dev chain) | Calldata |
+|---|---|---|---|
+| Deposit (both parts) | 4.60 M first, 3.48-3.50 M after | 6.0-7.2 M | 324 bytes |
+| Withdrawal, mode BOTH | 2,479,705 / 2,493,138 / 2,518,574 | 478.6-488.8 M | 59,908-60,676 bytes |
+| Withdrawal, mode PQ | 2,234,369 / 2,237,126 / 2,245,602 | 473.1-478.5 M | 59,652-60,292 bytes |
+| Withdrawal, mode CLASSIC | 404,207 / 404,219 / 404,269 | 5.49-5.53 M | 1,124 bytes |
+| Propose / execute a mode | 103,678 / 58,200 | 1.56 M / 1.25 M | |
+| Pause / resume deposits | 94,877 / 72,965 | | |
+| Activation (once per code) | pool 3.88 M, registry 3.20 M (total 5.13 M, 4.46 M) | | |
+
+Every withdrawal stays far below the 32 M limit on a transaction's execution gas (highest 2,518,574). The
+deposit's 3.5 M is mostly the classic tree: 20 circomlib Poseidon hashes computed in Rust (`src/bn254.rs`); the
+stage 2 pool's deposit is 0.49 M. Proving on this machine (Node, one thread): Groth16 553-823 ms, STARK 561-679 ms.
+
+Checked on chain (74 checks, all passed):
+- after each of 11 deposits, `classicRoot()` equals the V8 SDK's tree (empty leaf 0, circomlib Poseidon) and
+  `currentRoot()` the `pq/sdk` tree; the empty pool's roots too;
+- `classicCtx()` and `classicExtDataHash(ext)` equal the V8 SDK's `poolContext` and `computeExtDataHash` (the V8.1
+  formulas), `ctx()` and `extDataHash(ext)` equal `pq/sdk`; the Groth16 public signals are
+  `[classicRoot, nullifierHash, classicCtx, classicExtDataHash(ext)]`;
+- pB: `WithdrawVerifierV6` and the pool accept snarkjs's `exportSolidityCallData` order (the pool passes the eight
+  words through unchanged) and refuse the raw `pi_b` order ("Invalid classic proof");
+- mode BOTH: honest withdrawal pays; the same call again is refused "Note already spent (classic part)"; a Groth16
+  proof for another recipient "Invalid classic proof"; a STARK proof for another recipient "Invalid proof"; a
+  missing classic part "Unknown classic root"; a 10 % relayer fee pays recipient and relayer exactly;
+- duplicate classic or post-quantum commitment and a wrong amount are refused;
+- the guardian's pause refuses deposits and not withdrawals; only the guardian pauses;
+- modes: each change is refused before the timelock and the pool keeps its mode meanwhile; mode PQ refuses a
+  classic part and pays without one (the classic nullifiers stay unspent); mode CLASSIC refuses a post-quantum part
+  and pays without one; back in BOTH, a note withdrawn in mode PQ ("Note already spent") and one withdrawn in mode
+  CLASSIC ("Note already spent (classic part)") are not paid again; a registry with a 1-day delay refuses every
+  proposal ("Delay out of bounds").
+
+Found, not fixed: **a note withdrawn in mode PQ is paid a second time in mode CLASSIC.** Its classic nullifier was
+never recorded, so after the switch PQ → CLASSIC its classic part alone withdraws again (note 3: second payout of
+the denomination, 404,257 L2 gas). With 11 deposits and 11 payouts the pool was then empty, and the last honest note
+was refused "Native transfer failed". The return to BOTH does not catch it, because in BOTH both nullifiers are
+checked and a note spent twice has both. The opposite order (CLASSIC, then PQ) was not run; by the same code it
+should behave the same way. The native tests check the return to BOTH, not a switch between the two single modes.
