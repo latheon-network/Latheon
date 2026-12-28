@@ -236,3 +236,69 @@ loss, the pool's deposits stay whole); a claim in mode PQ defended with the STAR
 
 Size: hybrid pool 60,396 bytes wasm, 22,261 brotli (under ArbOS 51's 24 KB, ArbOS 61 allows 96 KB). Gas and data
 per claim not measured. Not reviewed, not audited, not for real funds.
+
+### Results of 28 December 2026 (local Nitro dev chain, `results/e2e-hybrid-fast-2026-12-28.jsonl`)
+
+Script: [`../sdk/test/e2e-hybrid-fast.mjs`](../sdk/test/e2e-hybrid-fast.mjs). Local nitro-node v3.13.0-b72783f
+`--dev` only; nothing touched the test chain, its server or a live contract. One hybrid pool with PoseidonT3 in
+slot 10 and the fast path in slots 96-99: `W = D = 64,800` s (18 hours), `C = 1` coin, `B = 2` coins;
+denomination 1 coin. Real proofs wherever a proof is checked: classic parts from the V8 SDK (`withdraw_v6`,
+development keys, `WithdrawVerifierV6`), post-quantum parts from `pq/sdk`. Time was moved forward by setting the
+machine's clock for one block (`WARP=1`, explained in the script). 156 checks, all passed.
+
+Build from this branch (rustc 1.100.1): hybrid pool 60,528 bytes wasm / 22,237 brotli. `cargo test --release`: 62
+tests, all passed.
+
+L2 gas = `gasUsed - gasUsedForL1`; calldata includes the 4-byte selector and ABI words. The dev chain's L1 price is
+not the test chain's, so only L2 carries over.
+
+| Step | L2 gas | Calldata |
+|---|---|---|
+| `claimBatch`, 1 claim, fronted / not | 313,557 / 237,373 | 196 bytes |
+| `claimBatch`, 8 claims, fronted / not | 862,619 / 563,497 (107,827 / 70,437 a claim) | 740 bytes (93 a claim) |
+| `claimBatch`, 32 claims, fronted / not | 2,866,839 / 1,686,072 (89,589 / 52,690 a claim) | 2,596 bytes (81 a claim) |
+| `finalize`, 1 claim, fronted / not | 118,276 / 154,042 | 196 bytes |
+| `finalize`, 8 claims, fronted / not | 214,141 / 520,821 | 740 bytes |
+| `finalize`, 32 claims, fronted / not | 542,656 / 1,726,054 | 2,596 bytes |
+| `challenge` (claim in an 8-claim batch / a 1-claim batch) | 121,930 / 113,680 | 772 / 228 bytes |
+| `defend`, mode BOTH (Groth16 and STARK) | 2,450,098 | 61,284 bytes |
+| `defend`, mode PQ (STARK only) | 2,203,476 | 59,460 bytes |
+| `expire` | 125,607 | 228 bytes |
+| `finalize` of a batch whose only claim expired | 104,143 | 196 bytes |
+| `registerRelayer` / `stake` / `fund` | 149,913 / 102,160 / 102,164 | 100 / 4 / 4 bytes |
+| Path A withdrawal, mode BOTH | 2,500,205 | 60,932 bytes |
+| Deposit into an empty pool (3 pools) | 2,407,721-2,407,733 | 324 bytes |
+| Deposit into a pool holding notes (83) | 1,260,913-1,304,592 | 324 bytes |
+
+The deposit stores one more slot (the roots hash): the first three deposits into a pool holding notes took
+1,304,592 / 1,304,580 / 1,295,854 L2 gas against 1,276,584 / 1,276,584 / 1,267,849 in the run without it
+(`results/e2e-hybrid-hasher-2026-12-28.jsonl`), 28,0xx more each; the first deposit into an empty pool 2,407,7xx
+against 2,379,7xx. `challenge`, `expire` and `finalize` carry the whole batch's claims, so their calldata grows
+with the batch (78 bytes a claim).
+
+Checked on chain:
+- a pool without slots 96-99 refuses `registerRelayer` ("Fast path off"); `fastPathParams()` returns W, D, C, B;
+- after each of 86 deposits, `classicRoot()` equals the V8 SDK tree, `currentRoot()` the `pq/sdk` tree, and
+  `rootsHash(i)` equals `keccak256(classicRoot || root)`;
+- relayer: registration gives index 1 (a second one is refused), stake and fund show in `relayer(1)`; a
+  non-relayer cannot claim; `claimExtDataHash(claim)` equals the keccak of the `ext` the proofs are made for;
+- `claimBatch` of 1, 8 and 32 claims: fronted batches pay every recipient `denomination − fee` in the same call
+  and take it from the vault; unfronted ones pay nobody yet; 82 pending claims lock 164 coins of stake; unstaking
+  more than the free stake and claiming a note already pending are refused;
+- path A refuses a note pending in a claim ("Note pending in a fast-path claim") and, after finalization, a note
+  the fast path paid ("Note already spent (classic part)"); a free note still withdraws on path A;
+- honest claim: a challenge with a wrong bond and a second challenge are refused; finalize before the window is
+  refused; a defence with proofs for another recipient is refused ("Invalid classic proof"); the defence by a
+  third party with real Groth16 and STARK proofs pays the defender `C`;
+- false claim (keys of no note): a defence with another note's proofs is refused ("Classic nullifier does not
+  match the claim"); expiry before `D` is refused; after it, finalize of that batch is refused ("Open
+  challenges") until `expire` pays the challenger `B + C` and takes `B` from the relayer's stake;
+- after 18 hours: `finalize` of each batch; unfronted recipients receive `denomination − fee` and the relayer the
+  fees; fronted batches refill the vault by one denomination a claim; `isSpent` and `isClassicSpent` are true for
+  every finalized note (the 16-byte keys match the SDKs' nullifiers); nothing stays locked; a second finalize is
+  refused;
+- mode PQ (after the 7-day timelock): a claim with a classic key is refused; a PQ-only claim, challenged, defended
+  with the STARK proof alone, finalized: the recipient is paid, the post-quantum nullifier is spent and the classic
+  one is not.
+
+Nothing found that does not match the specification.
