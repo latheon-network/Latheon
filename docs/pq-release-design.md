@@ -194,7 +194,7 @@ steps 0 and 1.
   1 s on the Galaxy S25 FE, about 3 s on the Infinix, 6 December), a 4-note payment proved one note after
   another takes about 7 s on the Samsung and about 26 s on the Infinix: too slow at a till on budget phones.
   Proving the notes at once, one Web Worker each (page version 3), measured: Samsung S25 FE 4 notes in 0.78 s
-  (one note 0.77 s); Infinix 4.61 s (one note 3.52 s; one after another about 14 s); laptop (12 cores) 0.95 s.
+  (one note 0.77 s), and with power saving off 0.70 s (one note 0.47 s): power saving costs about 40%; Infinix 4.61 s (one note 3.52 s; one after another about 14 s); laptop (12 cores) 0.95 s.
   So the wallet proves the notes of a payment in parallel. With Groth16 also in parallel, a 4-note hybrid
   payment on the Infinix is estimated at about 8-10 s of proving instead of about 26 s; to be measured once
   the hybrid prover exists. Redmi 10C (4 GB): one note 2.80 s, 4 at once 2.91 s. OnePlus 8T (Chrome 144): one note 5.91 s, 4 at once
