@@ -20,6 +20,7 @@ const CLASSIC_YES: u8 = 0x23;
 const CLASSIC_NO: u8 = 0x24;
 const PQ_YES: u8 = 0x25;
 const ATTACKER: u8 = 6;
+const HASHER: u8 = 0x26;
 
 fn deploy_registry(w: &mut World, at: u8, classic: u8, mode: u8) {
     w.deploy(
@@ -45,6 +46,7 @@ fn deploy_hybrid(w: &mut World, at: u8, registry: u8) {
             (hybrid::SLOT_REGISTRY, word_address(&addr(registry))),
             (hybrid::SLOT_GUARDIAN, word_address(&addr(GUARDIAN))),
             (hybrid::SLOT_CHAIN_ID, word_u64(chain)),
+            (hybrid::SLOT_CLASSIC_HASHER, word_address(&addr(HASHER))),
         ],
     );
 }
@@ -58,6 +60,7 @@ fn world(classic: u8, mode: u8) -> World {
     w.deploy(addr(CLASSIC), Code::ClassicVerifier, &[]);
     w.deploy(addr(CLASSIC_YES), Code::ClassicYes, &[]);
     w.deploy(addr(CLASSIC_NO), Code::ClassicNo, &[]);
+    w.deploy(addr(HASHER), Code::ClassicHasher, &[]);
     deploy_registry(&mut w, HREG, classic, mode);
     deploy_hybrid(&mut w, HPOOL, HREG);
     w.fund(&addr(USER), 1000 * DENOM);
@@ -470,6 +473,18 @@ fn a_failed_payout_reverts_everything() {
         &digest_words(&x.nullifier)
     ));
     assert_eq!(w.balance(&addr(HPOOL)), DENOM);
+}
+
+#[test]
+fn a_hasher_that_fails_refuses_the_deposit() {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    // A contract that is not a Poseidon (here a Groth16 verifier) answers 32 bytes that are not a field element,
+    // or the call fails: the deposit is refused and nothing is kept.
+    w.s.storage.insert((addr(HPOOL), word_u64(hybrid::SLOT_CLASSIC_HASHER)), word_address(&addr(RECIPIENT)));
+    assert_eq!(err(deposit(&mut w, USER, &hnote(1))), "Classic hash failed");
+    w.s.storage.insert((addr(HPOOL), word_u64(hybrid::SLOT_CLASSIC_HASHER)), [0; 32]);
+    assert_eq!(err(deposit(&mut w, USER, &hnote(1))), "Not initialised");
+    assert_eq!(w.balance(&addr(HPOOL)), 0);
 }
 
 #[test]
@@ -931,6 +946,7 @@ fn router_world() -> World {
                 (hybrid::SLOT_REGISTRY, word_address(&addr(HREG))),
                 (hybrid::SLOT_GUARDIAN, word_address(&addr(GUARDIAN))),
                 (hybrid::SLOT_CHAIN_ID, word_u64(chain)),
+                (hybrid::SLOT_CLASSIC_HASHER, word_address(&addr(HASHER))),
             ],
         );
     }

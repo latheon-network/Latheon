@@ -95,7 +95,12 @@ Design: `docs/pq-release-design.md` (PR #15). Separate programs; the stage-2 poo
   one; BOTH stays allowed. Found by the local Nitro run of 28 December 2026 (PR #18).
 - Both proofs are bound to one call: the same keccak of `ext` gives the classic `extDataHash` (mod p, as V8.1)
   and the post-quantum one (limbs). The classic ctx is V8.1's (`latheon.v8.ctx`), the post-quantum one stage 2's.
-- `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust; `tools/classic-constants.mjs` writes
+- The classic tree's hash is a deployed `contracts/PoseidonT3.sol` (slot 10, written by the deployment
+  transaction; called with `hash(uint256[2])`). The same hash in Rust compiled to Stylus cost about 3 M L2 gas
+  per deposit on the local Nitro run (3.5 M a deposit against 0.49 M for the stage-2 pool), because WebAssembly
+  has no 64x64->128 multiply; the V8 pools pay roughly 0.7 M a note for the Solidity hash with storage. A hasher
+  that fails or answers something that is not a field element refuses the deposit.
+- `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust, now used by the tests and off chain; `tools/classic-constants.mjs` writes
   its constants and `tests/vectors/classic.json` from `poseidon-lite`, the hash the V8.1 SDK uses.
 
 Native tests (`cargo test --release --test hybrid`, 21, plus `--test classic`, 4) use real STARK proofs and a

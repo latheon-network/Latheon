@@ -40,6 +40,10 @@ const SLOT_PAUSED: u64 = 5;
 const SLOT_PAYOUT_GAS: u64 = 6; // 0 means INITIAL_PAYOUT_GAS
 const SLOT_ROOT: u64 = 7; // and 8: the post-quantum root
 const SLOT_C_ROOT: u64 = 9; // the classic root
+/// The classic hash, written by the deployment transaction: a deployed `contracts/PoseidonT3.sol`, called with
+/// `hash(uint256[2])`. Its EVM code costs about a fifth of the same hash in Stylus WebAssembly, which has no
+/// 64x64->128 multiply (local Nitro run of 28 December 2026: 3.5 M L2 gas a deposit with the hash in Rust).
+pub const SLOT_CLASSIC_HASHER: u64 = 10;
 const SLOT_FILLED: u64 = 16; // post-quantum level i: 16 + 2i and 17 + 2i
 const SLOT_C_FILLED: u64 = 64; // classic level i: 64 + i
 // Sets: key = keccak256(tag || value), value 1. Post-quantum values are nine big-endian u32, classic ones a word.
@@ -80,6 +84,8 @@ pub mod sel {
     pub const REGISTRY_VERIFIERS: [u8; 4] = [0x26, 0x77, 0x97, 0x76]; // verifiers()
     pub const VERIFY_PQ: [u8; 4] = [0x19, 0x5c, 0x69, 0x17]; // verifyProof(uint8,uint32[],bytes)
     pub const VERIFY_CLASSIC: [u8; 4] = [0x5f, 0xe8, 0xc1, 0x3b]; // verifyProof(uint256[2],uint256[2][2],uint256[2],uint256[4])
+    pub const CLASSIC_HASH: [u8; 4] = [0x56, 0x15, 0x58, 0xfe]; // hash(uint256[2]) on PoseidonT3
+    pub const CLASSIC_HASHER: [u8; 4] = [0xd2, 0xed, 0x19, 0x0e]; // classicHasher()
 }
 
 pub const EVENT_DEPOSIT: &[u8] = b"Deposit(uint256,uint32[9],uint32,uint256)";
@@ -247,10 +253,22 @@ impl<H: Host> Pool<'_, H> {
         bn254::reduce(&self.h.keccak(&e))
     }
 
+    /// Poseidon(a, b) over BN254 by the deployed hasher.
+    fn classic_hash(&mut self, hasher: &Address, a: &Word, b: &Word) -> Result<Word, Vec<u8>> {
+        let mut call = [0u8; 68];
+        put(&mut call, 0, &sel::CLASSIC_HASH);
+        put(&mut call, 4, a);
+        put(&mut call, 36, b);
+        match self.h.static_call(hasher, &call) {
+            Some(ret) if ret.len() == 32 && bn254::below_p(&take(&ret, 0)) => Ok(take(&ret, 0)),
+            _ => fail("Classic hash failed"),
+        }
+    }
+
     fn insert(&mut self, c_leaf: &Word, leaf: &Digest) -> Result<u32, Vec<u8>> {
         let idx = self.next_index();
         require((idx as u64) < 1u64 << DEPTH, "Tree is full")?;
-        let bad = || error("Classic hash failed");
+        let hasher = self.load_address(SLOT_CLASSIC_HASHER);
         let mut cur = *leaf;
         let mut c_cur = *c_leaf;
         for i in 0..DEPTH {
@@ -260,12 +278,12 @@ impl<H: Host> Pool<'_, H> {
                 self.store_digest(filled, &cur);
                 cur = hash(TAG_NODE, &cur, &ZEROS[i]);
                 self.h.store(&slot(c_filled), &c_cur);
-                c_cur = bn254::poseidon2(&c_cur, &bn254::word_of(&C_ZEROS[i])).ok_or_else(bad)?;
+                c_cur = self.classic_hash(&hasher, &c_cur, &bn254::word_of(&C_ZEROS[i]))?;
             } else {
                 let left = self.load_digest(filled);
                 cur = hash(TAG_NODE, &left, &cur);
                 let c_left = self.h.load(&slot(c_filled));
-                c_cur = bn254::poseidon2(&c_left, &c_cur).ok_or_else(bad)?;
+                c_cur = self.classic_hash(&hasher, &c_left, &c_cur)?;
             }
         }
         self.store_digest(SLOT_ROOT, &cur);
@@ -544,6 +562,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
     require(
         !is_zero(&p.denomination())
             && !is_zero(&p.load_address(SLOT_REGISTRY))
+            && !is_zero(&p.load_address(SLOT_CLASSIC_HASHER))
             && p.load_u64(SLOT_CHAIN_ID) != 0,
         "Not initialised",
     )?;
@@ -573,6 +592,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
         sel::RAISE_PAYOUT_GAS => p.raise_payout_gas(&a),
         sel::DENOMINATION => empty(&a).map(|_| p.denomination().to_vec()),
         sel::REGISTRY => empty(&a).map(|_| word_address(&p.load_address(SLOT_REGISTRY)).to_vec()),
+        sel::CLASSIC_HASHER => empty(&a).map(|_| word_address(&p.load_address(SLOT_CLASSIC_HASHER)).to_vec()),
         sel::GUARDIAN => empty(&a).map(|_| word_address(&p.load_address(SLOT_GUARDIAN)).to_vec()),
         sel::DEPLOY_CHAIN_ID => empty(&a).map(|_| word_u64(p.load_u64(SLOT_CHAIN_ID)).to_vec()),
         sel::TOKEN => empty(&a).map(|_| word_address(&[0; 20]).to_vec()),

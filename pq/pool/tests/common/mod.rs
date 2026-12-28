@@ -33,6 +33,9 @@ pub enum Code {
     /// Stand-in for the V8.1 Groth16 verifier: accepts exactly the proofs made by `classic_mock_proof` for the
     /// public signals it is given, so a wrong order or binding of the public signals is refused.
     ClassicVerifier,
+    /// Stand-in for a deployed `contracts/PoseidonT3.sol`: `hash(uint256[2])` by `src/bn254.rs`, which
+    /// `tests/classic.rs` checks against poseidon-lite (the e2e on Nitro uses the Solidity library itself).
+    ClassicHasher,
     /// A Groth16 verifier that says yes to everything: what a broken BN254 would mean.
     ClassicYes,
     /// A Groth16 verifier that refuses everything: a verifier that fails honest users.
@@ -166,6 +169,15 @@ impl World {
             Code::Verifier | Code::YesVerifier => {
                 let ok = matches!(code, Code::YesVerifier) || verify_abi(data);
                 Ok(abi::word_bool(ok).to_vec())
+            }
+            Code::ClassicHasher => {
+                let ok = data.len() == 68 && data[..4] == hybrid::sel::CLASSIC_HASH;
+                let a: [u8; 32] = data.get(4..36).and_then(|x| x.try_into().ok()).unwrap_or([0; 32]);
+                let b: [u8; 32] = data.get(36..68).and_then(|x| x.try_into().ok()).unwrap_or([0; 32]);
+                match latheon_pq_pool::bn254::poseidon2(&a, &b) {
+                    Some(h) if ok => Ok(h.to_vec()),
+                    _ => Err(vec![]),
+                }
             }
             Code::ClassicVerifier | Code::ClassicYes | Code::ClassicNo => {
                 let well_formed =
