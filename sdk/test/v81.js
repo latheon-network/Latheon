@@ -39,7 +39,7 @@ const vkey = (c) => path.resolve(__dirname, '..', '..', 'circuits', 'build', c, 
   // real proofs with the development keys
   const c7 = await sdk.loadCircuit(p81.circuit), c6 = await sdk.loadCircuit('withdraw_v6');
   ok('loadCircuit("withdraw_v7") finds the development keys and their SHA-256 matches the pinned one', c7.name === 'withdraw_v7');
-  ok('loadCircuit("withdraw_v7", { download }) refuses while the keys are unpublished', await sdk.loadCircuit('withdraw_v7', { dir: '/nonexistent', download: true }).then(() => false, (e) => /not published/.test(e.message)));
+  ok('withdraw_v7 and disclose_link_v2 download from the commit that published them', sdk.CIRCUITS.withdraw_v7.unpublished === false && sdk.CIRCUITS.withdraw_v7.wasmUrl.includes('@e39e659b9d78cb4deeb34ed090190bddb1c658e4/circuits/build/withdraw_v7/') && sdk.CIRCUITS.disclose_link_v2.unpublished === false && sdk.CIRCUITS.disclose_link_v2.zkeyUrl.includes('@e39e659b9d78cb4deeb34ed090190bddb1c658e4/'));
   const mine = sdk.generateNote(p81), notes = [sdk.generateNote(p81), mine, sdk.generateNote(p81)];
   const m = sdk.merkleProofFromDeposits(notes.map((x, i) => ({ commitment: x.commitment, leafIndex: i })), 1, 'v8');
   const recipient = '0x' + '42'.repeat(20);

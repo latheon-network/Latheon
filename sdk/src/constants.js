@@ -69,14 +69,13 @@ const circ = (dir, wasmSha256, zkeySha256, base = CIRCUIT_BASE) => ({
 // V8 development keys (docs/dev-ceremony-v8.md), pinned to the commit that added them.
 const CIRCUIT_COMMIT_V8 = 'c8c35ff043a5c7a8567f3931ecc88ac18d18ce10';
 const CIRCUIT_BASE_V8 = 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@' + CIRCUIT_COMMIT_V8 + '/circuits/build/';
-const CIRCUIT_COMMIT_V81 = null;   // the commit that publishes circuits/build/withdraw_v7 and disclose_link_v2
+const CIRCUIT_COMMIT_V81 = 'e39e659b9d78cb4deeb34ed090190bddb1c658e4';   // publishes circuits/build/withdraw_v7 and disclose_link_v2 (V8.1)
 const CIRCUIT_BASE_V81 = CIRCUIT_COMMIT_V81 ? 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@' + CIRCUIT_COMMIT_V81 + '/circuits/build/' : null;
 const CIRCUITS = {
   withdraw_v6: circ('withdraw_v6', 'c35826903926dd200414616c9d7d60dd8f7340899c5a1ad41c58b234fa6af041', '967c4e8b90b427bd22ab14df138631de1ca680cc6f97548982bec3b6b238b81c', CIRCUIT_BASE_V8),
   disclose_v2: circ('disclose_v2', '1b09707268e800968d35e92ddbedfe9f82aa38094ce131227471bc96e9b83fa8', '2062e44c6685212eb87e19f3b34cf7943a4adeee1bfec6642ccf2250a1b751e8', CIRCUIT_BASE_V8),
   disclose_link: circ('disclose_link', 'babfe878006e4868fd3daed5040d616972c5709e06b4f54463388c4950cfe387', '3d010b4ce0b0ea7bfb5eeb63a57c4f6fb89083468815f7e817ee21c1e8049e97', CIRCUIT_BASE_V8),
-  // V8.1 development keys (docs/dev-ceremony-v81.md). Not published yet: set CIRCUIT_COMMIT_V81 to the commit that adds
-  // them, and the download URLs work; until then load them from a checkout ({ dir }) or pass { wasm, zkey }.
+  // V8.1 development keys (docs/dev-ceremony-v81.md), published at CIRCUIT_COMMIT_V81 (21 December 2026).
   withdraw_v7: Object.assign(circ('withdraw_v7', 'e3247dbcff14178ef3f05d96856ad290f31e7c8ab18e2364e76076b33132961f', '365db66ee86cfbf45d50e6639d4432b049f5aa6c61c089875ab44db4831d0454', CIRCUIT_BASE_V81 || CIRCUIT_BASE_V8), { unpublished: !CIRCUIT_COMMIT_V81 }),
   disclose_link_v2: Object.assign(circ('disclose_link_v2', '7b84df6e6ae4350ae5b9a48f65d785a5082a03ae9bd3fdbda8fac55ef4f61ffe', '4111694fbc4d39c34117501becba482bd59ba24f4b790cec6858530b40ef501e', CIRCUIT_BASE_V81 || CIRCUIT_BASE_V8), { unpublished: !CIRCUIT_COMMIT_V81 }),
   withdraw_v5: circ('withdraw_v5', '9d8d188ebf8d196cfb3ace1c3c808ff89563bbb6fae9f909da5495ae4b93d667', '5466c0421bbdeafa85e2efcbf6e292cdb0b876e5ae21ab3fe5e14d84bd1397de'),
