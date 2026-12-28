@@ -2,7 +2,7 @@
 //! (descending denominations, each dividing the one before, e.g. 100, 50, 10, 1) in one transaction, as the V8
 //! router (`contracts/LatheonDistributionPoolV8Native.sol`) does for V8 notes.
 //!
-//! Rules kept from V8: the canonical greedy split; at most 32 notes; `amount` must equal msg.value and the sum of
+//! Rules kept from V8: the canonical greedy split; at most 24 notes (V8: 32, see MAX_NOTES); `amount` must equal msg.value and the sum of
 //! the notes, so the router keeps no balance (and has no way to receive the coin otherwise); no commitment twice
 //! in one deposit (per part); any pool refusing a note reverts the whole deposit with the pool's reason.
 //! Withdrawals go to each pool directly, one note per transaction (§3.5: a batch of hybrid proofs does not fit
@@ -20,7 +20,10 @@ use crate::hybrid;
 use alloc::vec::Vec;
 
 pub const POOL_COUNT: usize = 4;
-pub const MAX_NOTES: usize = 32;
+/// At most 24 notes a deposit. Measured on local Nitro, 28 December 2026: with all four pools empty (the first
+/// deposit of a pool costs 2.38 M L2 gas, later ones 1.26-1.28 M) 27 notes took 31.59 M of the 32 M a
+/// transaction may use, 28 did not fit. 24 leaves about 4 M for later changes to the pool.
+pub const MAX_NOTES: usize = 24;
 
 pub mod sel {
     pub const DEPOSIT: [u8; 4] = [0x60, 0x36, 0x9a, 0x8b]; // deposit(uint256,uint256[],uint32[9][])

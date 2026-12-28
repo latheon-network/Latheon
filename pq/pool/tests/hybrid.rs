@@ -1061,14 +1061,14 @@ fn router_refuses_bad_deposits_as_a_whole() {
     assert_eq!(err(route(&mut w, 0, 0, &[])), "Zero amount");
     assert_eq!(err(route(&mut w, a, a, &ns[..8])), "Wrong number of commitments");
     assert_eq!(err(route(&mut w, UNIT / 2, UNIT / 2, &ns[..1])), "Amount is not a multiple of the smallest denomination");
-    let many = notes(700, 33);
-    // 3300 is 33 notes of 100: refused with 33 commitments (too many to read) and with 32 (too many to split).
-    assert_eq!(err(route(&mut w, 3300 * UNIT, 3300 * UNIT, &many)), "Too many notes");
-    assert_eq!(err(route(&mut w, 3300 * UNIT, 3300 * UNIT, &many[..32])), "Too many notes");
-    // 3200 is exactly 32 notes: the limit itself is allowed.
-    w.fund(&addr(USER), 3200 * UNIT);
-    route(&mut w, 3200 * UNIT, 3200 * UNIT, &many[..32]).unwrap();
-    assert_eq!(next_index(&mut w, 0x60), 32);
+    // 2500 is 25 notes of 100: refused with 25 commitments (too many to read) and with 24 (too many to split).
+    let many = notes(700, 25);
+    assert_eq!(err(route(&mut w, 2500 * UNIT, 2500 * UNIT, &many)), "Too many notes");
+    assert_eq!(err(route(&mut w, 2500 * UNIT, 2500 * UNIT, &many[..24])), "Too many notes");
+    // 2400 is exactly 24 notes: the limit itself is allowed.
+    w.fund(&addr(USER), 2400 * UNIT);
+    route(&mut w, 2400 * UNIT, 2400 * UNIT, &many[..24]).unwrap();
+    assert_eq!(next_index(&mut w, 0x60), 24);
     let mut dup = ns.clone();
     dup[5].classic = dup[1].classic;
     assert_eq!(err(route(&mut w, a, a, &dup)), "Duplicate classic commitment");
@@ -1089,7 +1089,7 @@ fn router_refuses_bad_deposits_as_a_whole() {
     // A commitment already in its pool: the pool's own reason, and nothing deposited anywhere.
     deposit_direct(&mut w, 0x63, &ns[8]);
     assert_eq!(err(route(&mut w, a, a, &ns)), "Classic commitment already in this pool");
-    assert_eq!(next_index(&mut w, 0x60), 32);
+    assert_eq!(next_index(&mut w, 0x60), 24);
     assert_eq!(next_index(&mut w, 0x61), 0);
     assert_eq!(next_index(&mut w, 0x63), 1);
     assert_eq!(w.balance(&addr(ROUTER)), 0);

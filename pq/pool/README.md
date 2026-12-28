@@ -118,7 +118,7 @@ Sizes (`tools/build.sh`, 28 Dec 2026): hybrid pool 41,789 bytes wasm, 20,943 bro
 ## V9 step 2: the deposit router (`src/hybrid_router.rs`)
 
 An amount becomes hybrid notes of four hybrid pools (descending denominations, each dividing the one before) in
-one transaction, with the V8 router's rules: the canonical greedy split (`split(uint256)`), at most 32 notes,
+one transaction, with the V8 router's rules: the canonical greedy split (`split(uint256)`), at most 24 notes,
 `amount` equal to msg.value and to the sum of the notes (the router keeps nothing), no commitment twice in one
 deposit (per part), and any pool's refusal reverting the whole deposit with the pool's own reason. No
 `withdrawMany`: a hybrid withdrawal is one note per transaction (design §3.5). The four pool addresses are
@@ -206,3 +206,7 @@ A deposit that `eth_estimateGas` refused was sent with a 100 M gas limit to meas
 
 Found, not fixed: the router's limit of 32 notes still does not always fit. 32 notes into an empty 100-unit pool
 fail, and with all four pools empty the most is 27; 32 notes into pools that hold notes fit with 0.2 % to spare.
+
+Fixed the same day: the router's limit is now 24 notes (`MAX_NOTES`). With all four pools empty, 27 notes took
+31.59 M of the 32 M a transaction may use; 24 leaves about 4 M for later changes to the pool (estimate from the
+measured 1.26-1.28 M a note, not measured at 24).
