@@ -305,44 +305,67 @@ Checked on chain:
 
 Nothing found that does not match the specification.
 
-### Results of 28 December 2026, two kinds of challenge (local Nitro dev chain, `results/e2e-hybrid-fast-kinds-2026-12-28.jsonl`)
+### Results of 28 December 2026, two kinds of challenge and bonds in the registry (local Nitro dev chain, `results/e2e-hybrid-fast-kinds-2026-12-28.jsonl`)
 
-The same script, updated for `challenge(uint256,bytes,uint256,uint8)`, on a fresh local nitro-node v3.13.0-b72783f
-`--dev`; nothing touched the test chain, its server or a live contract. Pool F has the fast path in slots 96-99 and
-102: `W = D = 64,800` s, `C = 1` coin, `B = 2` coins, `M = 0.8` coin; pool E1 has slots 96-99 only (`M = 0`). Real
-proofs wherever a proof is checked, as above. 185 checks, all passed.
+The same script, updated for `challenge(uint256,bytes,uint256,uint8)` and for the bonds in the hybrid registry,
+on a fresh local nitro-node v3.13.0-b72783f `--dev`; nothing touched the test chain, its server or a live
+contract. Pool F has `W = D = 64,800` s in slots 96-97; its registry has `C = 1` coin, `B = 2` coins,
+`M = 0.8` coin in slots 36-38; pool E1 uses a second registry with `M = 0`. Classic parts are V8.1: circuit
+`withdraw_v7` (nullifier `Poseidon(TAG_NULL, spendKey, viewKey, ctx)`), development keys, `WithdrawVerifierV7`;
+post-quantum parts from `pq/sdk`. 86 deposits into F. 206 checks, all passed.
 
-Build from this branch (rustc 1.100.1): hybrid pool 61,607 bytes wasm / 22,488 brotli. `cargo test --release`: 64
-tests, all passed.
+Build from this branch (rustc 1.100.1): hybrid pool 62,216 bytes wasm / 22,743 brotli, hybrid registry 16,045 /
+6,144. `cargo test --release`: 65 tests, all passed.
 
 | Step | Kind 1 (invalid proof, bond `C`) | Kind 2 (missing proof, bond `M`) | Calldata |
 |---|---|---|---|
-| `challenge`, claim in an 8-claim batch (claims 3 and 4) | 122,739 | 124,844 | 804 bytes |
-| `challenge`, claim in a 2-claim batch (claims 0 and 1) | 115,593 | 117,710 | 324 bytes |
-| `defend`, mode BOTH, the two claims of the 8-claim batch | 2,456,627 | 2,467,490 | 61,668 / 60,900 bytes |
-| `expire`, the two claims of the 2-claim batch | 126,938 | 129,055 | 292 bytes |
+| `challenge`, claim in an 8-claim batch (claims 3 and 4) | 182,701 | 182,701 | 804 bytes |
+| `challenge`, claim in a 2-claim batch (claims 0 and 1) | 175,543 | 175,555 | 324 bytes |
+| `defend`, mode BOTH, the two claims of the 8-claim batch | 2,441,770 | 2,462,386 | 60,900 / 60,772 bytes |
+| `expire`, the two claims of the 2-claim batch | 127,131 | 127,143 | 292 bytes |
 
-L2 gas, `gasUsed - gasUsedForL1`. The two defences carry STARK proofs of different lengths (calldata 61,668 and
-60,900 bytes), so their difference is not the count alone. Other steps of the same run: `challenge` kind 1 in mode
-PQ (1-claim batch) 114,333; `defend` in mode PQ 2,234,567; `claimBatch` of the 2 false claims 283,853 (260 bytes);
-`finalize` of that batch after both expired 107,655; `claimBatch` of 32, 52,698 a claim unfronted and 89,598
-fronted, 81 bytes a claim; `finalize` of 32, 1,726,316 unfronted and 542,954 fronted; path A withdrawal in mode
-BOTH 2,491,587; deposit into an empty pool 2,407,912-2,407,924, into a pool holding notes 1,261,105-1,304,783.
+L2 gas, `gasUsed - gasUsedForL1`. With the bonds in the pool (earlier run of this branch, slots 98, 99 and 102,
+V8 verifier) the same challenges took 122,739 / 124,844 and 115,593 / 117,710, the defences 2,456,627 /
+2,467,490, the expiries 126,938 / 129,055; `claimBatch` of 32 unfronted 1,686,331 against 1,744,272 now. A
+challenge now reads the bonds from the registry and stores the bond it was paid with, a batch stores its `B`.
+
+Other steps of this run:
+
+| Step | L2 gas | Calldata |
+|---|---|---|
+| `challenge` kind 1 in mode PQ (1-claim batch) | 174,283 | 260 bytes |
+| `defend`, mode PQ (STARK only) | 2,228,894 | 60,996 bytes |
+| `claimBatch`, 1 claim, fronted / not | 371,727 / 295,543 | 196 bytes |
+| `claimBatch`, 8 claims, fronted / not | 920,783 / 621,674 (115,098 / 77,709 a claim) | 740 bytes |
+| `claimBatch`, 32 claims, fronted / not | 2,925,023 / 1,744,272 (91,407 / 54,509 a claim) | 2,596 bytes (81 a claim) |
+| `finalize`, 1 / 8 / 32 claims, fronted | 116,500 / 212,352 / 540,889 | 196 / 740 / 2,596 bytes |
+| `finalize`, 1 / 8 / 32 claims, not fronted | 152,266 / 519,042 / 1,724,299 | 196 / 740 / 2,596 bytes |
+| `propose` a bond / `execute` a bond | 104,451 / 63,279-63,280 | 68 / 36 bytes |
+| Path A withdrawal, mode BOTH (V8.1) | 2,483,061 | 59,908 bytes |
+| Deposit into an empty pool (3 pools) | 2,408,053-2,408,065 | 324 bytes |
+| Deposit into a pool holding notes (85) | 1,261,258-1,304,924 | 324 bytes |
 
 Checked on chain, besides everything in the run above:
-- `fastPathParams()` returns five words (W, D, C, B, M); on E1 the fifth is 0; `relayer(1)` returns five words, the
-  fifth (the count of defended missing-proof challenges) starts at 0; `claimState` returns four words, the fourth
-  the kind;
+- `bonds()` of the registry returns (C, B, M); `fastPathParams()` of a pool returns W, D and the registry's bonds;
+  on E1 the fifth word is 0; `relayer(1)` returns five words, the fifth (the count of defended missing-proof
+  challenges) starts at 0; `claimState` returns four words, the fourth the kind;
 - refused: kinds 0 and 3 ("Unknown kind of challenge"); kind 1 with `C - 1` wei or with `M`, kind 2 with `C`
   ("Wrong challenge bond"); a claim already challenged, with the other kind ("Claim already challenged"); on E1,
   kind 2 ("Challenge kind off"), while kind 1 with `C` is accepted there (`eth_call`);
 - every challenge emits `Challenged(b, watcher)` with data (k, kind) and records the kind;
 - honest claims 3 and 4 of the 8-claim batch, challenged with kinds 1 and 2 and defended by a third party with real
-  Groth16 and STARK proofs: the defender receives `C` and `M`; the kind stays in `claimState`; the count stays 0
-  after the kind-1 defence and goes from 0 to 1 after the kind-2 one;
-- false claims 0 and 1 of a 2-claim batch (keys of no note), challenged with kinds 1 and 2 and not defended: after
-  `D`, `expire` pays the watcher `B + C` (3 coins) and `B + M` (2.8 coins) and takes `B` from the relayer's stake
-  each time; the count stays 1; the watcher ends with `-C - M + 2B` against its start, gas aside;
-- after finalization the relayer has nothing locked, stake 166 coins (170 less two `B`), count 1.
-
+  Groth16 (V8.1) and STARK proofs: the defender receives `C` and `M`; the count stays 0 after the kind-1 defence and
+  goes from 0 to 1 after the kind-2 one;
+- false claims 0 and 1 of a 2-claim batch, challenged with kinds 1 and 2 and not defended: after `D`, `expire`
+  pays the watcher `B + C` (3 coins) and `B + M` (2.8 coins) and takes `B` from the relayer's stake each time; the
+  count stays 1;
+- bonds changed through the registry's timelock (in mode PQ): proposals of `C = 0` and `B = 2^128` are refused
+  ("Bond out of range"); `C = 1.2`, `B = 3` and `M = 1.5` coins are proposed, executing before 7 days is refused
+  ("Timelock not over"). One hour before the change applies, a batch of 2 claims locks 2 × 2 coins and both claims
+  are challenged with the old `C`. After 7 days `C` and `B` execute; `M = 1.5` does not ("Bonds must keep M <= C <
+  B") and `bonds()` reads (1.2, 3, 0.8), as does the pool. Then: a new batch locks the new `B` (3 coins); a
+  challenge with the old `C` is refused; the defence of the claim challenged before the change pays the old `C`
+  (1 coin); the expiry of the other pays old `B` + old `C` (3 coins) and takes the old `B` from the stake;
+  finalizing the old batch frees its old `B`, finalizing the new one frees the new `B`;
+- at the end the relayer has nothing locked, stake 164 coins (170 less three `B` of 2), count 1.
 Nothing found that does not match the specification.

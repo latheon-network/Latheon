@@ -1,14 +1,18 @@
 // Path C of the hybrid pool (pq/pool/src/hybrid_fast.rs, docs/pq-fast-path-spec.md) on a LOCAL Nitro dev chain
 // (nitro-node v3.13.0 --dev), with REAL proofs of both kinds wherever a proof is checked: V8 classic parts (sdk/:
-// withdraw_v6, committed development keys, WithdrawVerifierV6) and pq/sdk post-quantum parts (stage 2 verifier).
+// withdraw_v7 with the V8.1 nullifier Poseidon(TAG_NULL, spendKey, viewKey, ctx), committed development keys,
+// WithdrawVerifierV7) and pq/sdk post-quantum parts (stage 2 verifier).
 // The pool hashes its classic tree with a deployed contracts/PoseidonT3.sol (slot 10) and has the fast-path
-// parameters in slots 96-99 and 102: W = D = 18 hours, C = 1 coin, B = 2 coins, M = 0.8 coin; denomination 1 coin.
+// windows in slots 96-97 (W = D = 18 hours); the bonds C = 1 coin, B = 2 coins, M = 0.8 coin are in the hybrid
+// registry (slots 36-38, changed through its timelock); denomination 1 coin.
 //
 // Runs: relayer registration, stake and fund; claimBatch of 1, 8 and 32 claims, fronted and not; a pending note
 // refused on path A; both kinds of challenge (1: invalid proof, bond C; 2: missing proof, bond M), each on an honest
 // claim that is defended (kind 2 raises the relayer's public count, the fifth word of relayer(i)) and on a false
-// claim that expires (the watcher gets B plus its bond); a kind whose bond is 0 refused on a pool without slot 102;
-// finalization after the window; a claim in mode PQ (challenged, defended with the STARK proof alone, finalized).
+// claim that expires (the watcher gets B plus its bond); kind 2 refused on a pool whose registry has M = 0;
+// finalization after the window; a claim in mode PQ (challenged, defended with the STARK proof alone, finalized);
+// bonds changed through the registry's timelock while disputes run (they settle with the bonds they were paid with,
+// a new batch locks the new B) and a change that breaks M <= C < B refused at execution.
 // Records L2 gas and calldata of each step, and deposit gas into empty pools and pools holding notes.
 //
 // Local measurement only: nothing here touches the test chain, its server or a live contract.
@@ -57,7 +61,7 @@ const watcherW = ethers.Wallet.createRandom().connect(provider);
 const ME = dev.address;
 const CHAIN = BigInt(await rpc.request({ method: 'eth_chainId', params: [] }));
 const prover = await pq.loadProver(readFileSync(path.join(ROOT, 'pq', 'latheon-pq', 'target', 'wasm32-unknown-unknown', 'release', 'latheon_pq.wasm')));
-const circuit = await v8prove.loadCircuit('withdraw_v6');
+const circuit = await v8prove.loadCircuit('withdraw_v7');
 const abi = ethers.AbiCoder.defaultAbiCoder();
 const sel = (s) => ethers.id(s).slice(0, 10);
 const word = (x) => abi.encode(['uint256'], [x]).slice(2);
@@ -151,14 +155,16 @@ function compile(file, name) {
 
 console.log(`Local Nitro dev chain ${RPC}, chain id ${CHAIN}, deployer ${ME}`);
 const pqVerifier = await deployStylus('verifier', {}, 'post-quantum verifier (stage 2)');
-const { r: g16r } = await send(dev, null, compile('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), 0n, 'deploy WithdrawVerifierV6');
+const { r: g16r } = await send(dev, null, compile('WithdrawVerifierV7.sol', 'WithdrawVerifierV7'), 0n, 'deploy WithdrawVerifierV7 (V8.1)');
 const classicVerifier = ethers.getAddress(g16r.contractAddress);
 const { r: hr } = await send(dev, null, compile('PoseidonT3.sol', 'PoseidonT3'), 0n, 'deploy PoseidonT3');
 const hasher = ethers.getAddress(hr.contractAddress);
-const registry = await deployStylus('hybrid-registry', { 0: BigInt(pqVerifier), 1: BigInt(classicVerifier), 2: MODE.BOTH, 3: BigInt(ME), 4: WEEK }, 'hybrid registry');
+const registrySlots = { 0: BigInt(pqVerifier), 1: BigInt(classicVerifier), 2: MODE.BOTH, 3: BigInt(ME), 4: WEEK };
+const registry = await deployStylus('hybrid-registry', { ...registrySlots, 36: C, 37: B, 38: M }, 'hybrid registry (C, B, M)');
+const registryNoM = await deployStylus('hybrid-registry', { ...registrySlots, 36: C, 37: B }, 'hybrid registry R2 (M = 0)');
 const baseSlots = { 0: DENOM, 1: BigInt(registry), 2: BigInt(ME), 3: CHAIN, 10: BigInt(hasher) };
-const fastSlotsNoM = { ...baseSlots, 96: W, 97: DWIN, 98: C, 99: B };
-const fastSlots = { ...fastSlotsNoM, 102: M };
+const fastSlots = { ...baseSlots, 96: W, 97: DWIN };
+const fastSlotsNoM = { ...fastSlots, 1: BigInt(registryNoM) };
 const cZeros = v8.computeZeroCascade(20);
 
 async function newPool(label, slots) {
@@ -169,16 +175,19 @@ async function newPool(label, slots) {
   return p;
 }
 const F = await newPool('hybrid pool F (fast path on)', fastSlots);
-const E1 = await newPool('hybrid pool E1 (fast path on, no slot 102)', fastSlotsNoM);
+const E1 = await newPool('hybrid pool E1 (fast path on, registry R2 with M = 0)', fastSlotsNoM);
 const E2 = await newPool('hybrid pool E2 (fast path off)', baseSlots);
 console.log({ pqVerifier, classicVerifier, hasher, registry, pool: F.address });
 
 const fp = await call(F.address, sel('fastPathParams()'));
 check('fastPathParams() = (W 64,800 s, D 64,800 s, C 1 coin, B 2 coins, M 0.8 coin)', (fp.length - 2) / 64 === 5 &&
   uintAt(fp, 0) === BigInt(W) && uintAt(fp, 1) === BigInt(DWIN) && uintAt(fp, 2) === C && uintAt(fp, 3) === B && uintAt(fp, 4) === M);
-check('pool E1 without slot 102: fastPathParams() fifth word M = 0', uintAt(await call(E1.address, sel('fastPathParams()')), 4) === 0n);
+const bondsOf = async (reg) => { const r = await call(reg, sel('bonds()')); return { C: uintAt(r, 0), B: uintAt(r, 1), M: uintAt(r, 2) }; };
+check('registry bonds() = (C 1, B 2, M 0.8); R2 bonds() = (1, 2, 0)', await (async () => { const x = await bondsOf(registry), y = await bondsOf(registryNoM);
+  return x.C === C && x.B === B && x.M === M && y.C === C && y.B === B && y.M === 0n; })());
+check('pool E1 on registry R2: fastPathParams() fifth word M = 0', uintAt(await call(E1.address, sel('fastPathParams()')), 4) === 0n);
 check('pool F: classicHasher() names the deployed PoseidonT3', uintAt(await call(F.address, sel('classicHasher()'))) === BigInt(hasher));
-await refused('a pool without slots 96-99 refuses a relayer ("Fast path off")', E2.address, sel('registerRelayer(string)') + enc(['string'], ['x']), 'Fast path off');
+await refused('a pool without slots 96-97 refuses a relayer ("Fast path off")', E2.address, sel('registerRelayer(string)') + enc(['string'], ['x']), 'Fast path off');
 
 // ---------------------------------------------------------------- deposits
 
@@ -211,14 +220,14 @@ async function deposit(p, label) {
 await deposit(F, '0');
 await deposit(E1, '0');
 await deposit(E2, '0');
-const N = 84;
+const N = 86; // 2 notes more for the bond change
 for (let i = 1; i < N; i++) await deposit(F, String(i));
 const LAST = N - 1; // every claim names the roots after the last deposit
 
 // ---------------------------------------------------------------- notes, claims, proofs
 
 const keyPq = (n) => ethers.dataSlice(ethers.keccak256(digestBytes(pq.nullifierOf(prover, n.pq, F.pCtx))), 0, 16);
-const keyClassic = (n) => ethers.dataSlice(ethers.keccak256(ethers.toBeHex(v8.computeNullifierHashV8(n.classic.sk, F.cCtx), 32)), 0, 16);
+const keyClassic = (n) => ethers.dataSlice(ethers.keccak256(ethers.toBeHex(v8.computeNullifierHashV81(n.classic.sk, n.classic.vk, F.cCtx), 32)), 0, 16);
 const ZERO16 = '0x' + '00'.repeat(16);
 let RELAYER_INDEX = 0;
 const feeOf = (units) => (DENOM * BigInt(units)) / 1_000_000n;
@@ -237,7 +246,7 @@ async function classicProof(n, ext) {
   const levels = v8tree.buildTreeLevels(F.cLeaves, cZeros);
   const mp = v8tree.getMerklePath(levels, n.index, cZeros);
   const input = v8prove.buildWithdrawInputV8({ spendKey: n.classic.sk, viewKey: n.classic.vk, pathElements: mp.pathElements, pathIndices: mp.pathIndices,
-    root: mp.root, ctx: F.cCtx, recipient: ext.recipient, relayer: ext.relayer, fee: ext.fee, paymentRef: ext.paymentRef, destChainId: ext.destChainId });
+    root: mp.root, ctx: F.cCtx, nullifierV81: true, recipient: ext.recipient, relayer: ext.relayer, fee: ext.fee, paymentRef: ext.paymentRef, destChainId: ext.destChainId });
   const r = await v8prove.proveWithdraw(input, circuit);
   const pub = r.pubSignals.map(BigInt);
   return { root: pub[0], nullifier: pub[1], words: [...r.pA, ...r.pB[0], ...r.pB[1], ...r.pC].map(BigInt) };
@@ -259,7 +268,8 @@ function withdrawData(c, p, ext) {
 const concatClaims = (cs) => ethers.concat(cs.map((c) => c.bytes));
 const claimBatchData = (cs, fronted) => sel('claimBatch(bytes,bool)') + enc(['bytes', 'bool'], [concatClaims(cs), fronted]);
 const challengeData = (b, cs, k, kind) => sel('challenge(uint256,bytes,uint256,uint8)') + enc(['uint256', 'bytes', 'uint256', 'uint8'], [b, concatClaims(cs), k, kind]);
-const bondOf = (kind) => (kind === KIND.MISSING ? M : C);
+const cur = { C, B, M }; // the registry's bonds as this run sets them
+const bondOf = (kind) => (kind === KIND.MISSING ? cur.M : cur.C);
 const claimState = async (b, k, pool = F.address) => {
   const r = await call(pool, sel('claimState(uint256,uint256)') + word(b) + word(k));
   return { who: uintAt(r, 0), time: uintAt(r, 1), state: Number(uintAt(r, 2)), kind: Number(uintAt(r, 3)), words: (r.length - 2) / 64 };
@@ -413,17 +423,17 @@ await refused('defend a false claim with another note\'s proofs', F.address,
   await defendData(bFalse.b, [{ ...bn32.cs[0], bytes: falseClaims[0].bytes }, falseClaims[1]], 0), 'nullifier does not match the claim');
 await refused('expire before the defence window (kind 2)', F.address, expireData(bFalse.b, bFalse.cs, 1), 'Defence window not over');
 
-// A pool without slot 102 has kind 2 off.
+// A pool whose registry has M = 0 has kind 2 off.
 await send(relayerW, E1.address, sel('registerRelayer(string)') + enc(['string'], ['https://relayer.local/e1']), 0n, 'registerRelayer on E1');
 await send(relayerW, E1.address, sel('stake()'), B, 'stake on E1 (2 coins)');
 const e1Claim = claimFor(null, { keys: falseKeys(), index: 0, relayer: 1 });
 await send(relayerW, E1.address, claimBatchData([e1Claim], false), 0n, 'claimBatch 1 on E1', { claims: 1, fronted: false });
-await refused('pool without slot 102: challenge kind 2 refused', E1.address, challengeData(1, [e1Claim], 0, KIND.MISSING), 'Challenge kind off', { value: 0n, from: watcherW.address });
+await refused('pool on a registry with M = 0: challenge kind 2 refused', E1.address, challengeData(1, [e1Claim], 0, KIND.MISSING), 'Challenge kind off', { value: 0n, from: watcherW.address });
 try {
   await rpc.request({ method: 'eth_call', params: [{ from: watcherW.address, to: E1.address, data: challengeData(1, [e1Claim], 0, KIND.INVALID), value: ethers.toQuantity(C) }, 'latest'] });
-  check('pool without slot 102: challenge kind 1 with bond C still accepted (eth_call)', true);
+  check('pool on a registry with M = 0: challenge kind 1 with bond C still accepted (eth_call)', true);
 } catch (e) {
-  check('pool without slot 102: challenge kind 1 with bond C still accepted (eth_call)', false, e.reason ?? e.message);
+  check('pool on a registry with M = 0: challenge kind 1 with bond C still accepted (eth_call)', false, e.reason ?? e.message);
 }
 
 // ---------------------------------------------------------------- after the window
@@ -464,7 +474,7 @@ for (const x of [bf1, bf8, bf32, bn1, bn8, bn32]) {
   }
   const spent = await Promise.all(x.cs.map(async (c) =>
     uintAt(await call(F.address, sel('isSpent(uint32[9])') + pq.nullifierOf(prover, c.note.pq, F.pCtx).map(word).join(''))) === 1n &&
-    uintAt(await call(F.address, sel('isClassicSpent(uint256)') + word(v8.computeNullifierHashV8(c.note.classic.sk, F.cCtx)))) === 1n));
+    uintAt(await call(F.address, sel('isClassicSpent(uint256)') + word(v8.computeNullifierHashV81(c.note.classic.sk, c.note.classic.vk, F.cCtx)))) === 1n));
   check(`finalize ${name}: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)`, spent.every(Boolean));
 }
 check('finalize: the relayer received the fees of the batches it did not front', (await balance(relayerW.address)) === relayerB0 + fees);
@@ -504,7 +514,68 @@ await send(dev, F.address, finalizeData(bPq.b, bPq.cs), 0n, 'finalize 1 not fron
 check('mode PQ: recipient paid denomination - fee', (await balance(pqClaim.recipient)) - rcp === DENOM - feeOf(5000));
 check('mode PQ: post-quantum nullifier spent, classic one not',
   uintAt(await call(F.address, sel('isSpent(uint32[9])') + pq.nullifierOf(prover, pqNote.pq, F.pCtx).map(word).join(''))) === 1n &&
-  uintAt(await call(F.address, sel('isClassicSpent(uint256)') + word(v8.computeNullifierHashV8(pqNote.classic.sk, F.cCtx)))) === 0n);
+  uintAt(await call(F.address, sel('isClassicSpent(uint256)') + word(v8.computeNullifierHashV81(pqNote.classic.sk, pqNote.classic.vk, F.cCtx)))) === 0n);
+
+// ---------------------------------------------------------------- bonds changed through the registry's timelock
+
+console.log('\nbond change');
+const proposeData = (kind, v) => sel('propose(uint8,uint256)') + word(kind) + word(v);
+const executeData = (kind) => sel('execute(uint8)') + word(kind);
+const BOND_KIND = { C: 4, B: 5, M: 6 };
+await refused('propose bond C = 0', registry, proposeData(BOND_KIND.C, 0n), 'Bond out of range');
+await refused('propose bond B = 2^128', registry, proposeData(BOND_KIND.B, 1n << 128n), 'Bond out of range');
+const NEW = { C: (12n * COIN) / 10n, B: 3n * COIN, M: (15n * COIN) / 10n };
+await send(dev, registry, proposeData(BOND_KIND.C, NEW.C), 0n, 'propose bond C = 1.2 coins');
+await send(dev, registry, proposeData(BOND_KIND.B, NEW.B), 0n, 'propose bond B = 3 coins');
+await send(dev, registry, proposeData(BOND_KIND.M, NEW.M), 0n, 'propose bond M = 1.5 coins (would break M <= C)');
+await refused('execute bond C before the timelock', registry, executeData(BOND_KIND.C), 'Timelock not over');
+await advance(WEEK - 3600);
+// A batch and two challenges an hour before the change applies.
+const oldHonest = claimFor(notes[83], { mode: MODE.PQ });
+const oldFalse = claimFor(null, { mode: MODE.PQ, keys: { pq: ethers.hexlify(ethers.randomBytes(16)), classic: ZERO16 } });
+const lockedA = (await relayerView()).locked;
+await send(relayerW, F.address, claimBatchData([oldHonest, oldFalse], false), 0n, 'claimBatch 2 not fronted, mode PQ, before the bond change (1 honest, 1 false)', { claims: 2, fronted: false });
+const bOld = { b: ++batchId, cs: [oldHonest, oldFalse] };
+check('batch before the change locks the old B for each claim (2 x 2 coins)', (await relayerView()).locked === lockedA + 2n * B);
+await challenge(bOld, 0, KIND.INVALID, 'challenge kind 1 honest claim before the bond change (old C, batch of 2)');
+await challenge(bOld, 1, KIND.INVALID, 'challenge kind 1 false claim before the bond change (old C, batch of 2)');
+await advance(3600);
+await send(dev, registry, executeData(BOND_KIND.C), 0n, 'execute bond C = 1.2 coins');
+await send(dev, registry, executeData(BOND_KIND.B), 0n, 'execute bond B = 3 coins');
+await refused('execute bond M = 1.5 coins (M > C)', registry, executeData(BOND_KIND.M), 'Bonds must keep M <= C < B');
+cur.C = NEW.C; cur.B = NEW.B;
+{
+  const x = await bondsOf(registry), fp2 = await call(F.address, sel('fastPathParams()'));
+  check('after the change: bonds() = (1.2, 3, 0.8); pool F fastPathParams() reads the same bonds',
+    x.C === NEW.C && x.B === NEW.B && x.M === M && uintAt(fp2, 2) === NEW.C && uintAt(fp2, 3) === NEW.B && uintAt(fp2, 4) === M);
+}
+// A batch after the change.
+const newHonest = claimFor(notes[84], { mode: MODE.PQ, feeUnits: 5000 });
+const lockedB = (await relayerView()).locked;
+await send(relayerW, F.address, claimBatchData([newHonest], false), 0n, 'claimBatch 1 not fronted, mode PQ, after the bond change', { claims: 1, fronted: false });
+const bNew = { b: ++batchId, cs: [newHonest] };
+check('batch after the change locks the new B (3 coins)', (await relayerView()).locked === lockedB + NEW.B);
+await refused('challenge after the change with the old C', F.address, challengeData(bNew.b, bNew.cs, 0, KIND.INVALID), 'Wrong challenge bond', { value: C, from: watcherW.address });
+devB0 = await balance(ME);
+const { cost: defCost3 } = await send(dev, F.address, await defendData(bOld.b, bOld.cs, 0, MODE.PQ), 0n, 'defend claim challenged before the bond change (mode PQ)');
+check('defend after the change: the defender received the old C (1 coin, not 1.2)', (await balance(ME)) === devB0 - defCost3 + C);
+await advance(DWIN);
+{
+  const wbBefore = await balance(watcherW.address);
+  const stakeBefore = (await relayerView()).stake;
+  await send(dev, F.address, expireData(bOld.b, bOld.cs, 1), 0n, 'expire claim challenged before the bond change');
+  check('expire after the change: the watcher received old B + old C (3 coins, not 4.2)', (await balance(watcherW.address)) === wbBefore + B + C);
+  check('expire after the change: the relayer lost the old B (2 coins) of stake', (await relayerView()).stake === stakeBefore - B);
+}
+await send(dev, F.address, finalizeData(bOld.b, bOld.cs), 0n, 'finalize batch from before the bond change');
+check('finalize of the old batch frees its old B: only the new batch\'s 3 coins stay locked', (await relayerView()).locked === NEW.B);
+{
+  const r0 = await balance(newHonest.recipient);
+  await send(dev, F.address, finalizeData(bNew.b, bNew.cs), 0n, 'finalize batch from after the bond change');
+  check('finalize of the new batch: recipient paid denomination - fee; nothing locked', (await balance(newHonest.recipient)) - r0 === DENOM - feeOf(5000) && (await relayerView()).locked === 0n);
+}
+check('relayer at the end: stake 164 coins (three expiries of 2 coins), missing-proof count 1',
+  await (async () => { const v = await relayerView(); return v.stake === 164n * COIN && v.missing === 1n; })());
 
 // ---------------------------------------------------------------- summary
 

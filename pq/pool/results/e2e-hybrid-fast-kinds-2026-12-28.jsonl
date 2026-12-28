@@ -1,220 +1,227 @@
 {"step":"deploy post-quantum verifier (stage 2)","gasUsed":126345352,"gasUsedForL1":122992000,"l2":3353352,"calldataBytes":15277,"status":"0x1","codeBytes":15263}
 {"step":"activate post-quantum verifier (stage 2)","gasUsed":5050878,"gasUsedForL1":1256000,"l2":3794878,"calldataBytes":36,"status":"0x1"}
-{"step":"deploy WithdrawVerifierV6","gasUsed":13627438,"gasUsedForL1":13216000,"l2":411438,"calldataBytes":1689,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV7 (V8.1)","gasUsed":13603210,"gasUsedForL1":13192000,"l2":411210,"calldataBytes":1688,"status":"0x1"}
 {"step":"deploy PoseidonT3","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"calldataBytes":16917,"status":"0x1"}
-{"step":"deploy hybrid registry","gasUsed":46018709,"gasUsedForL1":44688000,"l2":1330709,"calldataBytes":5489,"status":"0x1","codeBytes":5391}
-{"step":"activate hybrid registry","gasUsed":4473098,"gasUsedForL1":1256000,"l2":3217098,"calldataBytes":36,"status":"0x1"}
-{"step":"deploy hybrid pool F (fast path on)","gasUsed":187075981,"gasUsedForL1":181936000,"l2":5139981,"calldataBytes":22645,"status":"0x1","codeBytes":22492}
-{"step":"activate hybrid pool F (fast path on)","gasUsed":5745994,"gasUsedForL1":1256000,"l2":4489994,"calldataBytes":36,"status":"0x1"}
-{"step":"deploy hybrid pool E1 (fast path on, no slot 102)","gasUsed":186957707,"gasUsedForL1":181840000,"l2":5117707,"calldataBytes":22633,"status":"0x1","codeBytes":22492}
-{"step":"activate hybrid pool E1 (fast path on, no slot 102)","note":"code already activated on this chain: no gas"}
-{"step":"deploy hybrid pool E2 (fast path off)","gasUsed":186580753,"gasUsedForL1":181552000,"l2":5028753,"calldataBytes":22597,"status":"0x1","codeBytes":22492}
+{"step":"deploy hybrid registry (C, B, M)","gasUsed":52593170,"gasUsedForL1":51032000,"l2":1561170,"calldataBytes":6282,"status":"0x1","codeBytes":6148}
+{"step":"activate hybrid registry (C, B, M)","gasUsed":4532458,"gasUsedForL1":1256000,"l2":3276458,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid registry R2 (M = 0)","gasUsed":52474894,"gasUsedForL1":50936000,"l2":1538894,"calldataBytes":6270,"status":"0x1","codeBytes":6148}
+{"step":"activate hybrid registry R2 (M = 0)","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool F (fast path on)","gasUsed":188816479,"gasUsedForL1":183688000,"l2":5128479,"calldataBytes":22864,"status":"0x1","codeBytes":22747}
+{"step":"activate hybrid pool F (fast path on)","gasUsed":5764542,"gasUsedForL1":1256000,"l2":4508542,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool E1 (fast path on, registry R2 with M = 0)","gasUsed":188816467,"gasUsedForL1":183688000,"l2":5128467,"calldataBytes":22864,"status":"0x1","codeBytes":22747}
+{"step":"activate hybrid pool E1 (fast path on, registry R2 with M = 0)","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool E2 (fast path off)","gasUsed":188676075,"gasUsedForL1":183592000,"l2":5084075,"calldataBytes":22852,"status":"0x1","codeBytes":22747}
 {"step":"activate hybrid pool E2 (fast path off)","note":"code already activated on this chain: no gas"}
 {"check":"fastPathParams() = (W 64,800 s, D 64,800 s, C 1 coin, B 2 coins, M 0.8 coin)","ok":true}
-{"check":"pool E1 without slot 102: fastPathParams() fifth word M = 0","ok":true}
+{"check":"registry bonds() = (C 1, B 2, M 0.8); R2 bonds() = (1, 2, 0)","ok":true}
+{"check":"pool E1 on registry R2: fastPathParams() fifth word M = 0","ok":true}
 {"check":"pool F: classicHasher() names the deployed PoseidonT3","ok":true}
-{"check":"a pool without slots 96-99 refuses a relayer (\"Fast path off\")","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 0","gasUsed":5015924,"gasUsedForL1":2608000,"l2":2407924,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"a pool without slots 96-97 refuses a relayer (\"Fast path off\")","ok":true}
+{"step":"deposit hybrid pool F (fast path on) 0","gasUsed":4984065,"gasUsedForL1":2576000,"l2":2408065,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
 {"check":"after deposit hybrid pool F (fast path on) 0: roots equal both SDK trees, rootsHash(0) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool E1 (fast path on, no slot 102) 0","gasUsed":5015912,"gasUsedForL1":2608000,"l2":2407912,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
-{"check":"after deposit hybrid pool E1 (fast path on, no slot 102) 0: roots equal both SDK trees, rootsHash(0) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool E2 (fast path off) 0","gasUsed":5015924,"gasUsedForL1":2608000,"l2":2407924,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"step":"deposit hybrid pool E1 (fast path on, registry R2 with M = 0) 0","gasUsed":5040053,"gasUsedForL1":2632000,"l2":2408053,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"after deposit hybrid pool E1 (fast path on, registry R2 with M = 0) 0: roots equal both SDK trees, rootsHash(0) = keccak(classicRoot || root)","ok":true}
+{"step":"deposit hybrid pool E2 (fast path off) 0","gasUsed":4968065,"gasUsedForL1":2560000,"l2":2408065,"calldataBytes":324,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
 {"check":"after deposit hybrid pool E2 (fast path off) 0: roots equal both SDK trees, rootsHash(0) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 1","gasUsed":3848783,"gasUsedForL1":2544000,"l2":1304783,"calldataBytes":324,"status":"0x1","leafIndex":1,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 1","gasUsed":3928924,"gasUsedForL1":2624000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":1,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 1: roots equal both SDK trees, rootsHash(1) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 2","gasUsed":3888783,"gasUsedForL1":2584000,"l2":1304783,"calldataBytes":324,"status":"0x1","leafIndex":2,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 2","gasUsed":3952924,"gasUsedForL1":2648000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":2,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 2: roots equal both SDK trees, rootsHash(2) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 3","gasUsed":3912033,"gasUsedForL1":2616000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":3,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 3","gasUsed":3920186,"gasUsedForL1":2624000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":3,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 3: roots equal both SDK trees, rootsHash(3) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 4","gasUsed":3808783,"gasUsedForL1":2504000,"l2":1304783,"calldataBytes":324,"status":"0x1","leafIndex":4,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 4","gasUsed":3912924,"gasUsedForL1":2608000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":4,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 4: roots equal both SDK trees, rootsHash(4) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 5","gasUsed":3856045,"gasUsedForL1":2560000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":5,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 5","gasUsed":3896186,"gasUsedForL1":2600000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":5,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 5: roots equal both SDK trees, rootsHash(5) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 6","gasUsed":3840034,"gasUsedForL1":2544000,"l2":1296034,"calldataBytes":324,"status":"0x1","leafIndex":6,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 6","gasUsed":3896186,"gasUsedForL1":2600000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":6,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 6: roots equal both SDK trees, rootsHash(6) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 7","gasUsed":3911313,"gasUsedForL1":2624000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":7,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 7","gasUsed":3903454,"gasUsedForL1":2616000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":7,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 7: roots equal both SDK trees, rootsHash(7) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 8","gasUsed":3840783,"gasUsedForL1":2536000,"l2":1304783,"calldataBytes":324,"status":"0x1","leafIndex":8,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 8","gasUsed":3896924,"gasUsedForL1":2592000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":8,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 8: roots equal both SDK trees, rootsHash(8) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 9","gasUsed":3864033,"gasUsedForL1":2568000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":9,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 9","gasUsed":3944186,"gasUsedForL1":2648000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":9,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 9: roots equal both SDK trees, rootsHash(9) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 10","gasUsed":3832045,"gasUsedForL1":2536000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":10,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 10","gasUsed":3856186,"gasUsedForL1":2560000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":10,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 10: roots equal both SDK trees, rootsHash(10) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 11","gasUsed":3895313,"gasUsedForL1":2608000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":11,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 11","gasUsed":3919454,"gasUsedForL1":2632000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":11,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 11: roots equal both SDK trees, rootsHash(11) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 12","gasUsed":3848033,"gasUsedForL1":2552000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":12,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 12","gasUsed":3888174,"gasUsedForL1":2592000,"l2":1296174,"calldataBytes":324,"status":"0x1","leafIndex":12,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 12: roots equal both SDK trees, rootsHash(12) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 13","gasUsed":3847301,"gasUsedForL1":2560000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":13,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 13","gasUsed":3927454,"gasUsedForL1":2640000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":13,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 13: roots equal both SDK trees, rootsHash(13) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 14","gasUsed":3879313,"gasUsedForL1":2592000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":14,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 14","gasUsed":3895443,"gasUsedForL1":2608000,"l2":1287443,"calldataBytes":324,"status":"0x1","leafIndex":14,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 14: roots equal both SDK trees, rootsHash(14) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 15","gasUsed":3870581,"gasUsedForL1":2592000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":15,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 15","gasUsed":3854722,"gasUsedForL1":2576000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":15,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 15: roots equal both SDK trees, rootsHash(15) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 16","gasUsed":3920783,"gasUsedForL1":2616000,"l2":1304783,"calldataBytes":324,"status":"0x1","leafIndex":16,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 16","gasUsed":3840924,"gasUsedForL1":2536000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":16,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 16: roots equal both SDK trees, rootsHash(16) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 17","gasUsed":3936045,"gasUsedForL1":2640000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":17,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 17","gasUsed":3904186,"gasUsedForL1":2608000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":17,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 17: roots equal both SDK trees, rootsHash(17) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 18","gasUsed":3920045,"gasUsedForL1":2624000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":18,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 18","gasUsed":3920186,"gasUsedForL1":2624000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":18,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 18: roots equal both SDK trees, rootsHash(18) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 19","gasUsed":3911301,"gasUsedForL1":2624000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":19,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 19","gasUsed":3847443,"gasUsedForL1":2560000,"l2":1287443,"calldataBytes":324,"status":"0x1","leafIndex":19,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 19: roots equal both SDK trees, rootsHash(19) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 20","gasUsed":3896045,"gasUsedForL1":2600000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":20,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 20","gasUsed":3920186,"gasUsedForL1":2624000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":20,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 20: roots equal both SDK trees, rootsHash(20) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 21","gasUsed":3855313,"gasUsedForL1":2568000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":21,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 21","gasUsed":3815454,"gasUsedForL1":2528000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":21,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 21: roots equal both SDK trees, rootsHash(21) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 22","gasUsed":3791313,"gasUsedForL1":2504000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":22,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 22","gasUsed":3847454,"gasUsedForL1":2560000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":22,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 22: roots equal both SDK trees, rootsHash(22) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 23","gasUsed":3870581,"gasUsedForL1":2592000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":23,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 23","gasUsed":3814722,"gasUsedForL1":2536000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":23,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 23: roots equal both SDK trees, rootsHash(23) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 24","gasUsed":3896033,"gasUsedForL1":2600000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":24,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 24","gasUsed":3808186,"gasUsedForL1":2512000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":24,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 24: roots equal both SDK trees, rootsHash(24) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 25","gasUsed":3895313,"gasUsedForL1":2608000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":25,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 25","gasUsed":3855442,"gasUsedForL1":2568000,"l2":1287442,"calldataBytes":324,"status":"0x1","leafIndex":25,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 25: roots equal both SDK trees, rootsHash(25) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 26","gasUsed":3879301,"gasUsedForL1":2592000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":26,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 26","gasUsed":3895454,"gasUsedForL1":2608000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":26,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 26: roots equal both SDK trees, rootsHash(26) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 27","gasUsed":3798581,"gasUsedForL1":2520000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":27,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 27","gasUsed":3918722,"gasUsedForL1":2640000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":27,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 27: roots equal both SDK trees, rootsHash(27) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 28","gasUsed":3919313,"gasUsedForL1":2632000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":28,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 28","gasUsed":3919454,"gasUsedForL1":2632000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":28,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 28: roots equal both SDK trees, rootsHash(28) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 29","gasUsed":3846581,"gasUsedForL1":2568000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":29,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 29","gasUsed":3894722,"gasUsedForL1":2616000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":29,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 29: roots equal both SDK trees, rootsHash(29) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 30","gasUsed":3766557,"gasUsedForL1":2488000,"l2":1278557,"calldataBytes":324,"status":"0x1","leafIndex":30,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 30","gasUsed":3894722,"gasUsedForL1":2616000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":30,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 30: roots equal both SDK trees, rootsHash(30) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 31","gasUsed":3805837,"gasUsedForL1":2536000,"l2":1269837,"calldataBytes":324,"status":"0x1","leafIndex":31,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 31","gasUsed":3909990,"gasUsedForL1":2640000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":31,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 31: roots equal both SDK trees, rootsHash(31) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 32","gasUsed":3872771,"gasUsedForL1":2568000,"l2":1304771,"calldataBytes":324,"status":"0x1","leafIndex":32,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 32","gasUsed":3904924,"gasUsedForL1":2600000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":32,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 32: roots equal both SDK trees, rootsHash(32) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 33","gasUsed":3888045,"gasUsedForL1":2592000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":33,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 33","gasUsed":3848174,"gasUsedForL1":2552000,"l2":1296174,"calldataBytes":324,"status":"0x1","leafIndex":33,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 33: roots equal both SDK trees, rootsHash(33) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 34","gasUsed":3920033,"gasUsedForL1":2624000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":34,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 34","gasUsed":3896186,"gasUsedForL1":2600000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":34,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 34: roots equal both SDK trees, rootsHash(34) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 35","gasUsed":3879301,"gasUsedForL1":2592000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":35,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 35","gasUsed":3943454,"gasUsedForL1":2656000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":35,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 35: roots equal both SDK trees, rootsHash(35) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 36","gasUsed":3856045,"gasUsedForL1":2560000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":36,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 36","gasUsed":3904186,"gasUsedForL1":2608000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":36,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 36: roots equal both SDK trees, rootsHash(36) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 37","gasUsed":3887313,"gasUsedForL1":2600000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":37,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 37","gasUsed":3839454,"gasUsedForL1":2552000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":37,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 37: roots equal both SDK trees, rootsHash(37) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 38","gasUsed":3823313,"gasUsedForL1":2536000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":38,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 38","gasUsed":3855454,"gasUsedForL1":2568000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":38,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 38: roots equal both SDK trees, rootsHash(38) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 39","gasUsed":3838569,"gasUsedForL1":2560000,"l2":1278569,"calldataBytes":324,"status":"0x1","leafIndex":39,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 39","gasUsed":3798722,"gasUsedForL1":2520000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":39,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 39: roots equal both SDK trees, rootsHash(39) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 40","gasUsed":3944033,"gasUsedForL1":2648000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":40,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 40","gasUsed":3904186,"gasUsedForL1":2608000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":40,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 40: roots equal both SDK trees, rootsHash(40) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 41","gasUsed":3887313,"gasUsedForL1":2600000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":41,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 41","gasUsed":3855454,"gasUsedForL1":2568000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":41,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 41: roots equal both SDK trees, rootsHash(41) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 42","gasUsed":3823301,"gasUsedForL1":2536000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":42,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 42","gasUsed":3895454,"gasUsedForL1":2608000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":42,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 42: roots equal both SDK trees, rootsHash(42) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 43","gasUsed":3846581,"gasUsedForL1":2568000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":43,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 43","gasUsed":3910722,"gasUsedForL1":2632000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":43,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 43: roots equal both SDK trees, rootsHash(43) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 44","gasUsed":3823313,"gasUsedForL1":2536000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":44,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 44","gasUsed":3951454,"gasUsedForL1":2664000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":44,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 44: roots equal both SDK trees, rootsHash(44) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 45","gasUsed":3846581,"gasUsedForL1":2568000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":45,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 45","gasUsed":3918722,"gasUsedForL1":2640000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":45,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 45: roots equal both SDK trees, rootsHash(45) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 46","gasUsed":3862581,"gasUsedForL1":2584000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":46,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 46","gasUsed":3870722,"gasUsedForL1":2592000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":46,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 46: roots equal both SDK trees, rootsHash(46) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 47","gasUsed":3885825,"gasUsedForL1":2616000,"l2":1269825,"calldataBytes":324,"status":"0x1","leafIndex":47,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 47","gasUsed":3885990,"gasUsedForL1":2616000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":47,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 47: roots equal both SDK trees, rootsHash(47) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 48","gasUsed":3944045,"gasUsedForL1":2648000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":48,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 48","gasUsed":3880186,"gasUsedForL1":2584000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":48,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 48: roots equal both SDK trees, rootsHash(48) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 49","gasUsed":3839313,"gasUsedForL1":2552000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":49,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 49","gasUsed":3855442,"gasUsedForL1":2568000,"l2":1287442,"calldataBytes":324,"status":"0x1","leafIndex":49,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 49: roots equal both SDK trees, rootsHash(49) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 50","gasUsed":3863289,"gasUsedForL1":2576000,"l2":1287289,"calldataBytes":324,"status":"0x1","leafIndex":50,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 50","gasUsed":3911442,"gasUsedForL1":2624000,"l2":1287442,"calldataBytes":324,"status":"0x1","leafIndex":50,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 50: roots equal both SDK trees, rootsHash(50) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 51","gasUsed":3894569,"gasUsedForL1":2616000,"l2":1278569,"calldataBytes":324,"status":"0x1","leafIndex":51,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 51","gasUsed":3838722,"gasUsedForL1":2560000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":51,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 51: roots equal both SDK trees, rootsHash(51) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 52","gasUsed":3847313,"gasUsedForL1":2560000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":52,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 52","gasUsed":3911454,"gasUsedForL1":2624000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":52,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 52: roots equal both SDK trees, rootsHash(52) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 53","gasUsed":3870569,"gasUsedForL1":2592000,"l2":1278569,"calldataBytes":324,"status":"0x1","leafIndex":53,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 53","gasUsed":3902722,"gasUsedForL1":2624000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":53,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 53: roots equal both SDK trees, rootsHash(53) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 54","gasUsed":3822558,"gasUsedForL1":2544000,"l2":1278558,"calldataBytes":324,"status":"0x1","leafIndex":54,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 54","gasUsed":3870710,"gasUsedForL1":2592000,"l2":1278710,"calldataBytes":324,"status":"0x1","leafIndex":54,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 54: roots equal both SDK trees, rootsHash(54) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 55","gasUsed":3821849,"gasUsedForL1":2552000,"l2":1269849,"calldataBytes":324,"status":"0x1","leafIndex":55,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 55","gasUsed":3837990,"gasUsedForL1":2568000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":55,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 55: roots equal both SDK trees, rootsHash(55) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 56","gasUsed":3871301,"gasUsedForL1":2584000,"l2":1287301,"calldataBytes":324,"status":"0x1","leafIndex":56,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 56","gasUsed":3959442,"gasUsedForL1":2672000,"l2":1287442,"calldataBytes":324,"status":"0x1","leafIndex":56,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 56: roots equal both SDK trees, rootsHash(56) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 57","gasUsed":3870581,"gasUsedForL1":2592000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":57,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 57","gasUsed":3934710,"gasUsedForL1":2656000,"l2":1278710,"calldataBytes":324,"status":"0x1","leafIndex":57,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 57: roots equal both SDK trees, rootsHash(57) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 58","gasUsed":3886581,"gasUsedForL1":2608000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":58,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 58","gasUsed":3902722,"gasUsedForL1":2624000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":58,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 58: roots equal both SDK trees, rootsHash(58) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 59","gasUsed":3893837,"gasUsedForL1":2624000,"l2":1269837,"calldataBytes":324,"status":"0x1","leafIndex":59,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 59","gasUsed":3893990,"gasUsedForL1":2624000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":59,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 59: roots equal both SDK trees, rootsHash(59) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 60","gasUsed":3902581,"gasUsedForL1":2624000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":60,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 60","gasUsed":3918722,"gasUsedForL1":2640000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":60,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 60: roots equal both SDK trees, rootsHash(60) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 61","gasUsed":3885825,"gasUsedForL1":2616000,"l2":1269825,"calldataBytes":324,"status":"0x1","leafIndex":61,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 61","gasUsed":3853990,"gasUsedForL1":2584000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":61,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 61: roots equal both SDK trees, rootsHash(61) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 62","gasUsed":3869849,"gasUsedForL1":2600000,"l2":1269849,"calldataBytes":324,"status":"0x1","leafIndex":62,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 62","gasUsed":3845990,"gasUsedForL1":2576000,"l2":1269990,"calldataBytes":324,"status":"0x1","leafIndex":62,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 62: roots equal both SDK trees, rootsHash(62) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 63","gasUsed":3877105,"gasUsedForL1":2616000,"l2":1261105,"calldataBytes":324,"status":"0x1","leafIndex":63,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 63","gasUsed":3869258,"gasUsedForL1":2608000,"l2":1261258,"calldataBytes":324,"status":"0x1","leafIndex":63,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 63: roots equal both SDK trees, rootsHash(63) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 64","gasUsed":3912771,"gasUsedForL1":2608000,"l2":1304771,"calldataBytes":324,"status":"0x1","leafIndex":64,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 64","gasUsed":3880924,"gasUsedForL1":2576000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":64,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 64: roots equal both SDK trees, rootsHash(64) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 65","gasUsed":3896045,"gasUsedForL1":2600000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":65,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 65","gasUsed":3904186,"gasUsedForL1":2608000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":65,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 65: roots equal both SDK trees, rootsHash(65) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 66","gasUsed":3872033,"gasUsedForL1":2576000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":66,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 66","gasUsed":3896186,"gasUsedForL1":2600000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":66,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 66: roots equal both SDK trees, rootsHash(66) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 67","gasUsed":3799313,"gasUsedForL1":2512000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":67,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 67","gasUsed":3895454,"gasUsedForL1":2608000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":67,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 67: roots equal both SDK trees, rootsHash(67) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 68","gasUsed":3944045,"gasUsedForL1":2648000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":68,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 68","gasUsed":3936174,"gasUsedForL1":2640000,"l2":1296174,"calldataBytes":324,"status":"0x1","leafIndex":68,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 68: roots equal both SDK trees, rootsHash(68) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 69","gasUsed":3887313,"gasUsedForL1":2600000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":69,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 69","gasUsed":3887454,"gasUsedForL1":2600000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":69,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 69: roots equal both SDK trees, rootsHash(69) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 70","gasUsed":3895313,"gasUsedForL1":2608000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":70,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 70","gasUsed":3847454,"gasUsedForL1":2560000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":70,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 70: roots equal both SDK trees, rootsHash(70) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 71","gasUsed":3902569,"gasUsedForL1":2624000,"l2":1278569,"calldataBytes":324,"status":"0x1","leafIndex":71,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 71","gasUsed":3926710,"gasUsedForL1":2648000,"l2":1278710,"calldataBytes":324,"status":"0x1","leafIndex":71,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 71: roots equal both SDK trees, rootsHash(71) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 72","gasUsed":3968033,"gasUsedForL1":2672000,"l2":1296033,"calldataBytes":324,"status":"0x1","leafIndex":72,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 72","gasUsed":3920174,"gasUsedForL1":2624000,"l2":1296174,"calldataBytes":324,"status":"0x1","leafIndex":72,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 72: roots equal both SDK trees, rootsHash(72) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 73","gasUsed":3823313,"gasUsedForL1":2536000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":73,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 73","gasUsed":4007454,"gasUsedForL1":2720000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":73,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 73: roots equal both SDK trees, rootsHash(73) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 74","gasUsed":3903313,"gasUsedForL1":2616000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":74,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 74","gasUsed":3887454,"gasUsedForL1":2600000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":74,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 74: roots equal both SDK trees, rootsHash(74) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 75","gasUsed":3910581,"gasUsedForL1":2632000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":75,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 75","gasUsed":3838722,"gasUsedForL1":2560000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":75,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 75: roots equal both SDK trees, rootsHash(75) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 76","gasUsed":3783313,"gasUsedForL1":2496000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":76,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 76","gasUsed":3911454,"gasUsedForL1":2624000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":76,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 76: roots equal both SDK trees, rootsHash(76) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 77","gasUsed":3886581,"gasUsedForL1":2608000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":77,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 77","gasUsed":3854698,"gasUsedForL1":2576000,"l2":1278698,"calldataBytes":324,"status":"0x1","leafIndex":77,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 77: roots equal both SDK trees, rootsHash(77) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 78","gasUsed":3838581,"gasUsedForL1":2560000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":78,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 78","gasUsed":3934698,"gasUsedForL1":2656000,"l2":1278698,"calldataBytes":324,"status":"0x1","leafIndex":78,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 78: roots equal both SDK trees, rootsHash(78) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 79","gasUsed":3869837,"gasUsedForL1":2600000,"l2":1269837,"calldataBytes":324,"status":"0x1","leafIndex":79,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 79","gasUsed":3837954,"gasUsedForL1":2568000,"l2":1269954,"calldataBytes":324,"status":"0x1","leafIndex":79,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 79: roots equal both SDK trees, rootsHash(79) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 80","gasUsed":3944045,"gasUsedForL1":2648000,"l2":1296045,"calldataBytes":324,"status":"0x1","leafIndex":80,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 80","gasUsed":3928186,"gasUsedForL1":2632000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":80,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 80: roots equal both SDK trees, rootsHash(80) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 81","gasUsed":3879313,"gasUsedForL1":2592000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":81,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 81","gasUsed":3959442,"gasUsedForL1":2672000,"l2":1287442,"calldataBytes":324,"status":"0x1","leafIndex":81,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 81: roots equal both SDK trees, rootsHash(81) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 82","gasUsed":3863313,"gasUsedForL1":2576000,"l2":1287313,"calldataBytes":324,"status":"0x1","leafIndex":82,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 82","gasUsed":3855454,"gasUsedForL1":2568000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":82,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 82: roots equal both SDK trees, rootsHash(82) = keccak(classicRoot || root)","ok":true}
-{"step":"deposit hybrid pool F (fast path on) 83","gasUsed":3926581,"gasUsedForL1":2648000,"l2":1278581,"calldataBytes":324,"status":"0x1","leafIndex":83,"poolWasEmpty":false}
+{"step":"deposit hybrid pool F (fast path on) 83","gasUsed":3870722,"gasUsedForL1":2592000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":83,"poolWasEmpty":false}
 {"check":"after deposit hybrid pool F (fast path on) 83: roots equal both SDK trees, rootsHash(83) = keccak(classicRoot || root)","ok":true}
-{"step":"registerRelayer","gasUsed":1862103,"gasUsedForL1":1712000,"l2":150103,"calldataBytes":100,"status":"0x1"}
+{"step":"deposit hybrid pool F (fast path on) 84","gasUsed":3871454,"gasUsedForL1":2584000,"l2":1287454,"calldataBytes":324,"status":"0x1","leafIndex":84,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool F (fast path on) 84: roots equal both SDK trees, rootsHash(84) = keccak(classicRoot || root)","ok":true}
+{"step":"deposit hybrid pool F (fast path on) 85","gasUsed":3870722,"gasUsedForL1":2592000,"l2":1278722,"calldataBytes":324,"status":"0x1","leafIndex":85,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool F (fast path on) 85: roots equal both SDK trees, rootsHash(85) = keccak(classicRoot || root)","ok":true}
+{"step":"registerRelayer","gasUsed":1849927,"gasUsedForL1":1704000,"l2":145927,"calldataBytes":100,"status":"0x1"}
 {"check":"registerRelayer: index 1, relayerIndex(address) = 1","ok":true}
 {"check":"registerRelayer a second time","ok":true}
-{"step":"stake (170 coins)","gasUsed":1110351,"gasUsedForL1":1008000,"l2":102351,"calldataBytes":4,"status":"0x1"}
-{"step":"fund (60 coins)","gasUsed":1110354,"gasUsedForL1":1008000,"l2":102354,"calldataBytes":4,"status":"0x1"}
+{"step":"stake (170 coins)","gasUsed":1110492,"gasUsedForL1":1008000,"l2":102492,"calldataBytes":4,"status":"0x1"}
+{"step":"fund (60 coins)","gasUsed":1110495,"gasUsedForL1":1008000,"l2":102495,"calldataBytes":4,"status":"0x1"}
 {"check":"relayer(1) = (relayer address, stake 170, locked 0, vault 60, missing 0), five words","ok":true}
 {"check":"a non-relayer cannot claim","ok":true}
 {"check":"claimExtDataHash(claim) = keccak256 of the ext the proofs use","ok":true}
-{"step":"claimBatch 1 fronted","gasUsed":2801747,"gasUsedForL1":2488000,"l2":313747,"calldataBytes":196,"status":"0x1","claims":1,"fronted":true}
+{"step":"claimBatch 1 fronted","gasUsed":2859727,"gasUsedForL1":2488000,"l2":371727,"calldataBytes":196,"status":"0x1","claims":1,"fronted":true}
 {"check":"claimBatch 1 fronted: batch(1) has 1 claims, fronted true, mode 1","ok":true}
 {"check":"claimBatch 1 fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 1 fronted: every recipient paid denomination - fee at once; vault down by 1.0","ok":true}
-{"step":"claimBatch 8 fronted","gasUsed":7574810,"gasUsedForL1":6712000,"l2":862810,"calldataBytes":740,"status":"0x1","claims":8,"fronted":true}
+{"step":"claimBatch 8 fronted","gasUsed":7632783,"gasUsedForL1":6712000,"l2":920783,"calldataBytes":740,"status":"0x1","claims":8,"fronted":true}
 {"check":"claimBatch 8 fronted: batch(2) has 8 claims, fronted true, mode 1","ok":true}
 {"check":"claimBatch 8 fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 8 fronted: every recipient paid denomination - fee at once; vault down by 7.98","ok":true}
-{"step":"claimBatch 32 fronted","gasUsed":23531134,"gasUsedForL1":20664000,"l2":2867134,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":true}
+{"step":"claimBatch 32 fronted","gasUsed":23509023,"gasUsedForL1":20584000,"l2":2925023,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":true}
 {"check":"claimBatch 32 fronted: batch(3) has 32 claims, fronted true, mode 1","ok":true}
 {"check":"claimBatch 32 fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 32 fronted: every recipient paid denomination - fee at once; vault down by 31.92","ok":true}
-{"step":"claimBatch 1 not fronted","gasUsed":2717563,"gasUsedForL1":2480000,"l2":237563,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
+{"step":"claimBatch 1 not fronted","gasUsed":2743543,"gasUsedForL1":2448000,"l2":295543,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
 {"check":"claimBatch 1 not fronted: batch(4) has 1 claims, fronted false, mode 1","ok":true}
 {"check":"claimBatch 1 not fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 1 not fronted: nobody paid yet","ok":true}
-{"step":"claimBatch 8 not fronted","gasUsed":7395675,"gasUsedForL1":6832000,"l2":563675,"calldataBytes":740,"status":"0x1","claims":8,"fronted":false}
+{"step":"claimBatch 8 not fronted","gasUsed":7405674,"gasUsedForL1":6784000,"l2":621674,"calldataBytes":740,"status":"0x1","claims":8,"fronted":false}
 {"check":"claimBatch 8 not fronted: batch(5) has 8 claims, fronted false, mode 1","ok":true}
 {"check":"claimBatch 8 not fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 8 not fronted: nobody paid yet","ok":true}
-{"step":"claimBatch 32 not fronted","gasUsed":22390331,"gasUsedForL1":20704000,"l2":1686331,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":false}
+{"step":"claimBatch 32 not fronted","gasUsed":22232272,"gasUsedForL1":20488000,"l2":1744272,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":false}
 {"check":"claimBatch 32 not fronted: batch(6) has 32 claims, fronted false, mode 1","ok":true}
 {"check":"claimBatch 32 not fronted: execution gas below 32M","ok":true}
 {"check":"claimBatch 32 not fronted: nobody paid yet","ok":true}
@@ -222,78 +229,78 @@
 {"check":"unstake more than the free stake","ok":true}
 {"check":"claiming a note already pending (classic key)","ok":true}
 {"check":"path A: a note pending in a claim is refused","ok":true}
-{"step":"claimBatch 2 false claims (keys of no note)","gasUsed":3291853,"gasUsedForL1":3008000,"l2":283853,"calldataBytes":260,"status":"0x1","claims":2,"fronted":false}
+{"step":"claimBatch 2 false claims (keys of no note)","gasUsed":3349841,"gasUsedForL1":3008000,"l2":341841,"calldataBytes":260,"status":"0x1","claims":2,"fronted":false}
 {"check":"relayer: 84 pending claims lock 168 coins of stake","ok":true}
 {"check":"challenge of unknown kind 0","ok":true}
 {"check":"challenge of unknown kind 3","ok":true}
 {"check":"challenge kind 1 with bond C - 1 wei","ok":true}
 {"check":"challenge kind 1 with bond M","ok":true}
 {"check":"challenge kind 2 with bond C","ok":true}
-{"step":"challenge kind 1 honest claim (8 not fronted, claim 3)","gasUsed":7106739,"gasUsedForL1":6984000,"l2":122739,"calldataBytes":804,"status":"0x1","kind":1,"batchClaims":8}
+{"step":"challenge kind 1 honest claim (8 not fronted, claim 3)","gasUsed":7110701,"gasUsedForL1":6928000,"l2":182701,"calldataBytes":804,"status":"0x1","kind":1,"batchClaims":8}
 {"check":"challenge kind 1 honest claim (8 not fronted, claim 3): event Challenged(b, watcher) with data (k 3, kind 1)","ok":true}
 {"check":"challenge kind 1 honest claim (8 not fronted, claim 3): claimState = (watcher, time, CHALLENGED, kind 1), four words","ok":true}
-{"step":"challenge kind 2 honest claim (8 not fronted, claim 4)","gasUsed":7076844,"gasUsedForL1":6952000,"l2":124844,"calldataBytes":804,"status":"0x1","kind":2,"batchClaims":8}
+{"step":"challenge kind 2 honest claim (8 not fronted, claim 4)","gasUsed":7118701,"gasUsedForL1":6936000,"l2":182701,"calldataBytes":804,"status":"0x1","kind":2,"batchClaims":8}
 {"check":"challenge kind 2 honest claim (8 not fronted, claim 4): event Challenged(b, watcher) with data (k 4, kind 2)","ok":true}
 {"check":"challenge kind 2 honest claim (8 not fronted, claim 4): claimState = (watcher, time, CHALLENGED, kind 2), four words","ok":true}
 {"check":"the same claim challenged again with the other kind","ok":true}
 {"check":"batch of 8: two open challenges","ok":true}
 {"check":"finalize before the window","ok":true}
 {"check":"defend with proofs for another recipient","ok":true}
-{"step":"defend kind 1 honest claim (real Groth16 and STARK proofs)","gasUsed":491784627,"gasUsedForL1":489328000,"l2":2456627,"calldataBytes":61668,"status":"0x1"}
+{"step":"defend kind 1 honest claim (real Groth16 and STARK proofs)","gasUsed":485609770,"gasUsedForL1":483168000,"l2":2441770,"calldataBytes":60900,"status":"0x1"}
 {"check":"defend kind 1: the defender received the bond C (1 coin)","ok":true}
 {"check":"defend kind 1: claimState DEFENDED, kind 1 kept","ok":true}
 {"check":"defend kind 1: relayer(1) fifth word, the missing-proof count, stays 0","ok":true}
-{"step":"defend kind 2 honest claim (real Groth16 and STARK proofs)","gasUsed":490603490,"gasUsedForL1":488136000,"l2":2467490,"calldataBytes":60900,"status":"0x1"}
+{"step":"defend kind 2 honest claim (real Groth16 and STARK proofs)","gasUsed":484646386,"gasUsedForL1":482184000,"l2":2462386,"calldataBytes":60772,"status":"0x1"}
 {"check":"defend kind 2: the defender received the bond M (0.8 coin)","ok":true}
 {"check":"defend kind 2: claimState DEFENDED, kind 2 kept","ok":true}
 {"check":"defend kind 2: relayer(1) fifth word, the missing-proof count, went from 0 to 1","ok":true}
 {"check":"batch of 8: no open challenge left","ok":true}
-{"step":"challenge kind 1 false claim (batch of 2, claim 0)","gasUsed":3387593,"gasUsedForL1":3272000,"l2":115593,"calldataBytes":324,"status":"0x1","kind":1,"batchClaims":2}
+{"step":"challenge kind 1 false claim (batch of 2, claim 0)","gasUsed":3439543,"gasUsedForL1":3264000,"l2":175543,"calldataBytes":324,"status":"0x1","kind":1,"batchClaims":2}
 {"check":"challenge kind 1 false claim (batch of 2, claim 0): event Challenged(b, watcher) with data (k 0, kind 1)","ok":true}
 {"check":"challenge kind 1 false claim (batch of 2, claim 0): claimState = (watcher, time, CHALLENGED, kind 1), four words","ok":true}
-{"step":"challenge kind 2 false claim (batch of 2, claim 1)","gasUsed":3389710,"gasUsedForL1":3272000,"l2":117710,"calldataBytes":324,"status":"0x1","kind":2,"batchClaims":2}
+{"step":"challenge kind 2 false claim (batch of 2, claim 1)","gasUsed":3471555,"gasUsedForL1":3296000,"l2":175555,"calldataBytes":324,"status":"0x1","kind":2,"batchClaims":2}
 {"check":"challenge kind 2 false claim (batch of 2, claim 1): event Challenged(b, watcher) with data (k 1, kind 2)","ok":true}
 {"check":"challenge kind 2 false claim (batch of 2, claim 1): claimState = (watcher, time, CHALLENGED, kind 2), four words","ok":true}
 {"check":"defend a false claim with another note's proofs","ok":true}
 {"check":"expire before the defence window (kind 2)","ok":true}
-{"step":"registerRelayer on E1","gasUsed":1862005,"gasUsedForL1":1712000,"l2":150005,"calldataBytes":100,"status":"0x1"}
-{"step":"stake on E1 (2 coins)","gasUsed":1102351,"gasUsedForL1":1000000,"l2":102351,"calldataBytes":4,"status":"0x1"}
-{"step":"claimBatch 1 on E1","gasUsed":2687751,"gasUsedForL1":2416000,"l2":271751,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
-{"check":"pool without slot 102: challenge kind 2 refused","ok":true}
-{"check":"pool without slot 102: challenge kind 1 with bond C still accepted (eth_call)","ok":true}
+{"step":"registerRelayer on E1","gasUsed":1857829,"gasUsedForL1":1712000,"l2":145829,"calldataBytes":100,"status":"0x1"}
+{"step":"stake on E1 (2 coins)","gasUsed":1102492,"gasUsedForL1":1000000,"l2":102492,"calldataBytes":4,"status":"0x1"}
+{"step":"claimBatch 1 on E1","gasUsed":2761731,"gasUsedForL1":2432000,"l2":329731,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
+{"check":"pool on a registry with M = 0: challenge kind 2 refused","ok":true}
+{"check":"pool on a registry with M = 0: challenge kind 1 with bond C still accepted (eth_call)","ok":true}
 {"check":"finalize a batch with an open challenge","ok":true}
-{"step":"expire kind 1 false claim (batch of 2, claim 0)","gasUsed":3318938,"gasUsedForL1":3192000,"l2":126938,"calldataBytes":292,"status":"0x1","kind":1,"batchClaims":2}
+{"step":"expire kind 1 false claim (batch of 2, claim 0)","gasUsed":3327131,"gasUsedForL1":3200000,"l2":127131,"calldataBytes":292,"status":"0x1","kind":1,"batchClaims":2}
 {"check":"expire kind 1: the challenger received B + C (3 coins)","ok":true}
 {"check":"expire kind 1: the relayer lost B of stake","ok":true}
 {"check":"expire kind 1: claimState CANCELLED, kind 1 kept","ok":true}
-{"step":"expire kind 2 false claim (batch of 2, claim 1)","gasUsed":3337055,"gasUsedForL1":3208000,"l2":129055,"calldataBytes":292,"status":"0x1","kind":2,"batchClaims":2}
+{"step":"expire kind 2 false claim (batch of 2, claim 1)","gasUsed":3335143,"gasUsedForL1":3208000,"l2":127143,"calldataBytes":292,"status":"0x1","kind":2,"batchClaims":2}
 {"check":"expire kind 2: the challenger received B + M (2.8 coins)","ok":true}
 {"check":"expire kind 2: the relayer lost B of stake","ok":true}
 {"check":"expire kind 2: claimState CANCELLED, kind 2 kept","ok":true}
 {"check":"expiry does not touch the missing-proof count (still 1)","ok":true}
 {"check":"watcher overall: lost C and M on the honest claims, gained 2B on the false ones (gas aside)","ok":true}
-{"step":"finalize false batch (0 paid)","gasUsed":3115655,"gasUsedForL1":3008000,"l2":107655,"calldataBytes":260,"status":"0x1"}
-{"step":"finalize 1 fronted","gasUsed":2574467,"gasUsedForL1":2456000,"l2":118467,"calldataBytes":196,"status":"0x1","claims":1,"fronted":true}
+{"step":"finalize false batch (0 paid)","gasUsed":3113688,"gasUsedForL1":3008000,"l2":105688,"calldataBytes":260,"status":"0x1"}
+{"step":"finalize 1 fronted","gasUsed":2580500,"gasUsedForL1":2464000,"l2":116500,"calldataBytes":196,"status":"0x1","claims":1,"fronted":true}
 {"check":"finalize 1 fronted: execution gas below 32M","ok":true}
 {"check":"finalize 1 fronted: vault up by one denomination per claim","ok":true}
 {"check":"finalize 1 fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
-{"step":"finalize 8 fronted","gasUsed":6950331,"gasUsedForL1":6736000,"l2":214331,"calldataBytes":740,"status":"0x1","claims":8,"fronted":true}
+{"step":"finalize 8 fronted","gasUsed":6996352,"gasUsedForL1":6784000,"l2":212352,"calldataBytes":740,"status":"0x1","claims":8,"fronted":true}
 {"check":"finalize 8 fronted: execution gas below 32M","ok":true}
 {"check":"finalize 8 fronted: vault up by one denomination per claim","ok":true}
 {"check":"finalize 8 fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
-{"step":"finalize 32 fronted","gasUsed":21206954,"gasUsedForL1":20664000,"l2":542954,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":true}
+{"step":"finalize 32 fronted","gasUsed":21132889,"gasUsedForL1":20592000,"l2":540889,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":true}
 {"check":"finalize 32 fronted: execution gas below 32M","ok":true}
 {"check":"finalize 32 fronted: vault up by one denomination per claim","ok":true}
 {"check":"finalize 32 fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
-{"step":"finalize 1 not fronted","gasUsed":2546233,"gasUsedForL1":2392000,"l2":154233,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
+{"step":"finalize 1 not fronted","gasUsed":2640266,"gasUsedForL1":2488000,"l2":152266,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
 {"check":"finalize 1 not fronted: execution gas below 32M","ok":true}
 {"check":"finalize 1 not fronted: every recipient paid denomination - fee now","ok":true}
 {"check":"finalize 1 not fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
-{"step":"finalize 8 not fronted","gasUsed":7288999,"gasUsedForL1":6768000,"l2":520999,"calldataBytes":740,"status":"0x1","claims":8,"fronted":false}
+{"step":"finalize 8 not fronted","gasUsed":7367042,"gasUsedForL1":6848000,"l2":519042,"calldataBytes":740,"status":"0x1","claims":8,"fronted":false}
 {"check":"finalize 8 not fronted: execution gas below 32M","ok":true}
 {"check":"finalize 8 not fronted: every recipient paid denomination - fee now","ok":true}
 {"check":"finalize 8 not fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
-{"step":"finalize 32 not fronted","gasUsed":22422316,"gasUsedForL1":20696000,"l2":1726316,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":false}
+{"step":"finalize 32 not fronted","gasUsed":22252299,"gasUsedForL1":20528000,"l2":1724299,"calldataBytes":2596,"status":"0x1","claims":32,"fronted":false}
 {"check":"finalize 32 not fronted: execution gas below 32M","ok":true}
 {"check":"finalize 32 not fronted: every recipient paid denomination - fee now","ok":true}
 {"check":"finalize 32 not fronted: isSpent and isClassicSpent true for every note (keys match the SDK nullifiers)","ok":true}
@@ -301,19 +308,50 @@
 {"check":"relayer after finalization: nothing locked; stake 166 (two expiries); missing-proof count 1; vault back to 60 + fees kept on fronted claims","ok":true}
 {"check":"finalize the same batch again","ok":true}
 {"check":"path A: a note paid by the fast path is refused","ok":true}
-{"step":"path A withdrawal, mode BOTH (keys of this step)","gasUsed":486787587,"gasUsedForL1":484296000,"l2":2491587,"calldataBytes":60420,"status":"0x1"}
+{"step":"path A withdrawal, mode BOTH (keys of this step)","gasUsed":482683061,"gasUsedForL1":480200000,"l2":2483061,"calldataBytes":59908,"status":"0x1"}
 {"check":"path A: recipient paid one denomination","ok":true}
-{"step":"propose mode PQ","gasUsed":1562040,"gasUsedForL1":1456000,"l2":106040,"calldataBytes":68,"status":"0x1"}
-{"step":"execute mode PQ","gasUsed":1272738,"gasUsedForL1":1192000,"l2":80738,"calldataBytes":36,"status":"0x1"}
+{"step":"propose mode PQ","gasUsed":1562685,"gasUsedForL1":1456000,"l2":106685,"calldataBytes":68,"status":"0x1"}
+{"step":"execute mode PQ","gasUsed":1273379,"gasUsedForL1":1192000,"l2":81379,"calldataBytes":36,"status":"0x1"}
 {"check":"pool reports mode PQ","ok":true}
 {"check":"mode PQ: a claim with a classic key","ok":true}
-{"step":"claimBatch 1 not fronted, mode PQ","gasUsed":2520289,"gasUsedForL1":2288000,"l2":232289,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
+{"step":"claimBatch 1 not fronted, mode PQ","gasUsed":2626270,"gasUsedForL1":2336000,"l2":290270,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
 {"check":"mode PQ batch records mode 2","ok":true}
-{"step":"challenge kind 1 claim in mode PQ (batch of 1)","gasUsed":2642333,"gasUsedForL1":2528000,"l2":114333,"calldataBytes":260,"status":"0x1","kind":1,"batchClaims":1}
+{"step":"challenge kind 1 claim in mode PQ (batch of 1)","gasUsed":2686283,"gasUsedForL1":2512000,"l2":174283,"calldataBytes":260,"status":"0x1","kind":1,"batchClaims":1}
 {"check":"challenge kind 1 claim in mode PQ (batch of 1): event Challenged(b, watcher) with data (k 0, kind 1)","ok":true}
 {"check":"challenge kind 1 claim in mode PQ (batch of 1): claimState = (watcher, time, CHALLENGED, kind 1), four words","ok":true}
-{"step":"defend claim in mode PQ (STARK proof only)","gasUsed":493186567,"gasUsedForL1":490952000,"l2":2234567,"calldataBytes":61252,"status":"0x1"}
-{"step":"finalize 1 not fronted, mode PQ","gasUsed":2550062,"gasUsedForL1":2392000,"l2":158062,"calldataBytes":196,"status":"0x1"}
+{"step":"defend claim in mode PQ (STARK proof only)","gasUsed":491132894,"gasUsedForL1":488904000,"l2":2228894,"calldataBytes":60996,"status":"0x1"}
+{"step":"finalize 1 not fronted, mode PQ","gasUsed":2564095,"gasUsedForL1":2408000,"l2":156095,"calldataBytes":196,"status":"0x1"}
 {"check":"mode PQ: recipient paid denomination - fee","ok":true}
 {"check":"mode PQ: post-quantum nullifier spent, classic one not","ok":true}
-{"summary":true,"chainId":"412346","pool":"0x525c2aBA45F66987217323E8a05EA400C65D06DC","registry":"0xe1080224B632A93951A7CFA33EeEa9Fd81558b5e","hasher":"0xA6E41fFD769491a42A6e5Ce453259b93983a22EF","deposit":{"emptyPool":{"n":3,"min":2407912,"max":2407924},"poolWithNotes":{"n":83,"min":1261105,"max":1304783},"firstThreeWithNotes":[1304783,1304783,1296033]},"claimBatch":[{"name":"1 fronted","claims":1,"fronted":true,"l2":313747,"calldataBytes":196,"l2PerClaim":313747,"calldataPerClaim":196},{"name":"8 fronted","claims":8,"fronted":true,"l2":862810,"calldataBytes":740,"l2PerClaim":107851,"calldataPerClaim":93},{"name":"32 fronted","claims":32,"fronted":true,"l2":2867134,"calldataBytes":2596,"l2PerClaim":89598,"calldataPerClaim":81},{"name":"1 not fronted","claims":1,"fronted":false,"l2":237563,"calldataBytes":196,"l2PerClaim":237563,"calldataPerClaim":196},{"name":"8 not fronted","claims":8,"fronted":false,"l2":563675,"calldataBytes":740,"l2PerClaim":70459,"calldataPerClaim":93},{"name":"32 not fronted","claims":32,"fronted":false,"l2":1686331,"calldataBytes":2596,"l2PerClaim":52698,"calldataPerClaim":81}],"falseClaimBatch":{"l2":283853,"calldataBytes":260},"pqClaimBatch":{"l2":232289,"calldataBytes":196},"finalize":[{"name":"1 fronted","claims":1,"fronted":true,"l2":118467,"calldataBytes":196},{"name":"8 fronted","claims":8,"fronted":true,"l2":214331,"calldataBytes":740},{"name":"32 fronted","claims":32,"fronted":true,"l2":542954,"calldataBytes":2596},{"name":"1 not fronted","claims":1,"fronted":false,"l2":154233,"calldataBytes":196},{"name":"8 not fronted","claims":8,"fronted":false,"l2":520999,"calldataBytes":740},{"name":"32 not fronted","claims":32,"fronted":false,"l2":1726316,"calldataBytes":2596}],"challenge":[{"step":"challenge kind 1 honest claim (8 not fronted, claim 3)","kind":1,"batchClaims":8,"l2":122739,"calldataBytes":804},{"step":"challenge kind 2 honest claim (8 not fronted, claim 4)","kind":2,"batchClaims":8,"l2":124844,"calldataBytes":804},{"step":"challenge kind 1 false claim (batch of 2, claim 0)","kind":1,"batchClaims":2,"l2":115593,"calldataBytes":324},{"step":"challenge kind 2 false claim (batch of 2, claim 1)","kind":2,"batchClaims":2,"l2":117710,"calldataBytes":324},{"step":"challenge kind 1 claim in mode PQ (batch of 1)","kind":1,"batchClaims":1,"l2":114333,"calldataBytes":260}],"expire":[{"kind":1,"batchClaims":2,"l2":126938,"calldataBytes":292},{"kind":2,"batchClaims":2,"l2":129055,"calldataBytes":292}],"defend":[{"step":"defend kind 1 honest claim (real Groth16 and STARK proofs)","l2":2456627,"calldataBytes":61668},{"step":"defend kind 2 honest claim (real Groth16 and STARK proofs)","l2":2467490,"calldataBytes":60900},{"step":"defend claim in mode PQ (STARK proof only)","l2":2234567,"calldataBytes":61252}]}
+{"check":"propose bond C = 0","ok":true}
+{"check":"propose bond B = 2^128","ok":true}
+{"step":"propose bond C = 1.2 coins","gasUsed":1560451,"gasUsedForL1":1456000,"l2":104451,"calldataBytes":68,"status":"0x1"}
+{"step":"propose bond B = 3 coins","gasUsed":1560451,"gasUsedForL1":1456000,"l2":104451,"calldataBytes":68,"status":"0x1"}
+{"step":"propose bond M = 1.5 coins (would break M <= C)","gasUsed":1560451,"gasUsedForL1":1456000,"l2":104451,"calldataBytes":68,"status":"0x1"}
+{"check":"execute bond C before the timelock","ok":true}
+{"step":"claimBatch 2 not fronted, mode PQ, before the bond change (1 honest, 1 false)","gasUsed":3242133,"gasUsedForL1":2928000,"l2":314133,"calldataBytes":260,"status":"0x1","claims":2,"fronted":false}
+{"check":"batch before the change locks the old B for each claim (2 x 2 coins)","ok":true}
+{"step":"challenge kind 1 honest claim before the bond change (old C, batch of 2)","gasUsed":3199159,"gasUsedForL1":3024000,"l2":175159,"calldataBytes":324,"status":"0x1","kind":1,"batchClaims":2}
+{"check":"challenge kind 1 honest claim before the bond change (old C, batch of 2): event Challenged(b, watcher) with data (k 0, kind 1)","ok":true}
+{"check":"challenge kind 1 honest claim before the bond change (old C, batch of 2): claimState = (watcher, time, CHALLENGED, kind 1), four words","ok":true}
+{"step":"challenge kind 1 false claim before the bond change (old C, batch of 2)","gasUsed":3199171,"gasUsedForL1":3024000,"l2":175171,"calldataBytes":324,"status":"0x1","kind":1,"batchClaims":2}
+{"check":"challenge kind 1 false claim before the bond change (old C, batch of 2): event Challenged(b, watcher) with data (k 1, kind 1)","ok":true}
+{"check":"challenge kind 1 false claim before the bond change (old C, batch of 2): claimState = (watcher, time, CHALLENGED, kind 1), four words","ok":true}
+{"step":"execute bond C = 1.2 coins","gasUsed":1255280,"gasUsedForL1":1192000,"l2":63280,"calldataBytes":36,"status":"0x1"}
+{"step":"execute bond B = 3 coins","gasUsed":1255279,"gasUsedForL1":1192000,"l2":63279,"calldataBytes":36,"status":"0x1"}
+{"check":"execute bond M = 1.5 coins (M > C)","ok":true}
+{"check":"after the change: bonds() = (1.2, 3, 0.8); pool F fastPathParams() reads the same bonds","ok":true}
+{"step":"claimBatch 1 not fronted, mode PQ, after the bond change","gasUsed":2673170,"gasUsedForL1":2400000,"l2":273170,"calldataBytes":196,"status":"0x1","claims":1,"fronted":false}
+{"check":"batch after the change locks the new B (3 coins)","ok":true}
+{"check":"challenge after the change with the old C","ok":true}
+{"step":"defend claim challenged before the bond change (mode PQ)","gasUsed":467007700,"gasUsedForL1":464816000,"l2":2191700,"calldataBytes":58884,"status":"0x1"}
+{"check":"defend after the change: the defender received the old C (1 coin, not 1.2)","ok":true}
+{"step":"expire claim challenged before the bond change","gasUsed":3038501,"gasUsedForL1":2912000,"l2":126501,"calldataBytes":292,"status":"0x1"}
+{"check":"expire after the change: the watcher received old B + old C (3 coins, not 4.2)","ok":true}
+{"check":"expire after the change: the relayer lost the old B (2 coins) of stake","ok":true}
+{"step":"finalize batch from before the bond change","gasUsed":3086145,"gasUsedForL1":2936000,"l2":150145,"calldataBytes":260,"status":"0x1"}
+{"check":"finalize of the old batch frees its old B: only the new batch's 3 coins stay locked","ok":true}
+{"step":"finalize batch from after the bond change","gasUsed":2644095,"gasUsedForL1":2488000,"l2":156095,"calldataBytes":196,"status":"0x1"}
+{"check":"finalize of the new batch: recipient paid denomination - fee; nothing locked","ok":true}
+{"check":"relayer at the end: stake 164 coins (three expiries of 2 coins), missing-proof count 1","ok":true}
+{"summary":true,"chainId":"412346","pool":"0x85D9a8a4bd77b9b5559c1B7FCb8eC9635922Ed49","registry":"0xe1080224B632A93951A7CFA33EeEa9Fd81558b5e","hasher":"0xA6E41fFD769491a42A6e5Ce453259b93983a22EF","deposit":{"emptyPool":{"n":3,"min":2408053,"max":2408065},"poolWithNotes":{"n":85,"min":1261258,"max":1304924},"firstThreeWithNotes":[1304924,1304924,1296186]},"claimBatch":[{"name":"1 fronted","claims":1,"fronted":true,"l2":371727,"calldataBytes":196,"l2PerClaim":371727,"calldataPerClaim":196},{"name":"8 fronted","claims":8,"fronted":true,"l2":920783,"calldataBytes":740,"l2PerClaim":115098,"calldataPerClaim":93},{"name":"32 fronted","claims":32,"fronted":true,"l2":2925023,"calldataBytes":2596,"l2PerClaim":91407,"calldataPerClaim":81},{"name":"1 not fronted","claims":1,"fronted":false,"l2":295543,"calldataBytes":196,"l2PerClaim":295543,"calldataPerClaim":196},{"name":"8 not fronted","claims":8,"fronted":false,"l2":621674,"calldataBytes":740,"l2PerClaim":77709,"calldataPerClaim":93},{"name":"32 not fronted","claims":32,"fronted":false,"l2":1744272,"calldataBytes":2596,"l2PerClaim":54509,"calldataPerClaim":81}],"falseClaimBatch":{"l2":341841,"calldataBytes":260},"pqClaimBatch":{"l2":290270,"calldataBytes":196},"finalize":[{"name":"1 fronted","claims":1,"fronted":true,"l2":116500,"calldataBytes":196},{"name":"8 fronted","claims":8,"fronted":true,"l2":212352,"calldataBytes":740},{"name":"32 fronted","claims":32,"fronted":true,"l2":540889,"calldataBytes":2596},{"name":"1 not fronted","claims":1,"fronted":false,"l2":152266,"calldataBytes":196},{"name":"8 not fronted","claims":8,"fronted":false,"l2":519042,"calldataBytes":740},{"name":"32 not fronted","claims":32,"fronted":false,"l2":1724299,"calldataBytes":2596}],"challenge":[{"step":"challenge kind 1 honest claim (8 not fronted, claim 3)","kind":1,"batchClaims":8,"l2":182701,"calldataBytes":804},{"step":"challenge kind 2 honest claim (8 not fronted, claim 4)","kind":2,"batchClaims":8,"l2":182701,"calldataBytes":804},{"step":"challenge kind 1 false claim (batch of 2, claim 0)","kind":1,"batchClaims":2,"l2":175543,"calldataBytes":324},{"step":"challenge kind 2 false claim (batch of 2, claim 1)","kind":2,"batchClaims":2,"l2":175555,"calldataBytes":324},{"step":"challenge kind 1 claim in mode PQ (batch of 1)","kind":1,"batchClaims":1,"l2":174283,"calldataBytes":260},{"step":"challenge kind 1 honest claim before the bond change (old C, batch of 2)","kind":1,"batchClaims":2,"l2":175159,"calldataBytes":324},{"step":"challenge kind 1 false claim before the bond change (old C, batch of 2)","kind":1,"batchClaims":2,"l2":175171,"calldataBytes":324}],"expire":[{"kind":1,"batchClaims":2,"l2":127131,"calldataBytes":292},{"kind":2,"batchClaims":2,"l2":127143,"calldataBytes":292}],"defend":[{"step":"defend kind 1 honest claim (real Groth16 and STARK proofs)","l2":2441770,"calldataBytes":60900},{"step":"defend kind 2 honest claim (real Groth16 and STARK proofs)","l2":2462386,"calldataBytes":60772},{"step":"defend claim in mode PQ (STARK proof only)","l2":2228894,"calldataBytes":60996},{"step":"defend claim challenged before the bond change (mode PQ)","l2":2191700,"calldataBytes":58884}]}
