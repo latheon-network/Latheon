@@ -1,6 +1,11 @@
-//! Stylus host calls and the program's entry point. Build with exactly one of the features `pool`, `registry`.
-#[cfg(all(feature = "pool", feature = "registry"))]
-compile_error!("build one program at a time: --features pool or --features registry");
+//! Stylus host calls and the program's entry point. Build with exactly one of the features `pool`, `registry`,
+//! `hybrid`, `hybrid-registry`.
+#[cfg(any(
+    all(feature = "pool", any(feature = "registry", feature = "hybrid", feature = "hybrid-registry")),
+    all(feature = "registry", any(feature = "hybrid", feature = "hybrid-registry")),
+    all(feature = "hybrid", feature = "hybrid-registry"),
+))]
+compile_error!("build one program at a time: --features pool, registry, hybrid or hybrid-registry");
 
 use crate::host::{Address, Host, Word};
 use alloc::vec;
@@ -176,6 +181,10 @@ pub extern "C" fn user_entrypoint(len: usize) -> i32 {
     let r = crate::pool::run(&mut Chain, &input);
     #[cfg(feature = "registry")]
     let r = crate::registry::run(&mut Chain, &input);
+    #[cfg(feature = "hybrid")]
+    let r = crate::hybrid::run(&mut Chain, &input);
+    #[cfg(feature = "hybrid-registry")]
+    let r = crate::hybrid_registry::run(&mut Chain, &input);
     match r {
         Ok(out) => {
             unsafe { write_result(out.as_ptr(), out.len()) };

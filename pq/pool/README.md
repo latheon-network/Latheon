@@ -76,3 +76,32 @@ means (a verifier that accepts everything pays a bogus withdrawal once the delay
 - Deposits pay for 20 Poseidon2-24 hashes in WebAssembly; a cached frontier (fewer storage writes) is not tried.
 - A batch interface (`withdrawMany` with the skip rule) waits for aggregation (`docs/pq-aggregation.md`).
 - SDK, relayer and demo integration are stage 3.
+
+## V9 stage 1: the hybrid pool and its registry (`src/hybrid.rs`, `src/hybrid_registry.rs`)
+
+Design: `docs/pq-release-design.md` (PR #15). Separate programs; the stage-2 pool and registry above are unchanged
+(same wasm, byte for byte).
+
+- Every note has a classic part (a BN254 Poseidon commitment, V8.1's circuit `withdraw_v6`) and a post-quantum
+  part (a Poseidon2 digest, statement 1). A deposit puts both in two trees at the same index; each part has its
+  own root history, nullifier set and commitment set.
+- The registry holds the post-quantum verifier, the Groth16 verifier and a mode: BOTH (both proofs), PQ or
+  CLASSIC (one proof; the other part's fields must be zero). Each of the three is changed by propose, a
+  timelock of 7 to 14 days, execute within 14 days; the admin can cancel. No pause and no "no proof" mode.
+  Switching the mode is the way back if one proof system fails.
+- Both proofs are bound to one call: the same keccak of `ext` gives the classic `extDataHash` (mod p, as V8.1)
+  and the post-quantum one (limbs). The classic ctx is V8.1's (`latheon.v8.ctx`), the post-quantum one stage 2's.
+- `src/bn254.rs`: the BN254 field and circomlib Poseidon (t = 3) in Rust; `tools/classic-constants.mjs` writes
+  its constants and `tests/vectors/classic.json` from `poseidon-lite`, the hash the V8.1 SDK uses.
+
+Native tests (`cargo test --release --test hybrid`, 18, plus `--test classic`, 4) use real STARK proofs and a
+stand-in Groth16 verifier that accepts only proofs made for the exact four public signals it is given, so the
+order and binding of the classic signals are checked, but not the circuit itself. They cover: both trees and
+their roots against an off-chain rebuild; repeated or out-of-range parts refused; each proof refused alone (other
+recipient, unknown root, missing part); a failed payout reverting both nullifiers; the counting argument with a
+verifier that says yes to everything on either side (one deposit, one payout); modes PQ and CLASSIC and the
+return to BOTH; a refusing classic verifier left behind through the mode; the registry's rules; classic ctx and
+`extDataHash` against values computed with eth-abi (`tests/vectors/classic-encodings.json`).
+
+Sizes (`tools/build.sh`, 28 Dec 2026): hybrid pool 41,789 bytes wasm, 20,943 brotli; hybrid registry 13,216 and
+5,185. Not yet run on a Nitro chain, gas not measured. Not reviewed, not audited, not for real funds.

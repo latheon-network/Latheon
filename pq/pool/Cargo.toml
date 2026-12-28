@@ -13,6 +13,8 @@ crate-type = ["cdylib", "rlib"]
 # Which program the wasm build exports. Exactly one for a wasm build; neither for native tests.
 pool = []
 registry = []
+hybrid = []
+hybrid-registry = []
 
 [dependencies]
 latheon-pq-verifier = { path = "../verifier", default-features = false }
