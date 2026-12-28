@@ -13,7 +13,7 @@ Nothing here is deployed, measured, reviewed or audited.
 | One post-quantum nullifier key per claim | Two keys, one per part; the part the mode drops is zero | Hybrid notes (§3.2 of the release design) |
 | 1-byte index into a 100-root history | 4-byte deposit index; the pool keeps a hash of both roots for every index | The hybrid pool keeps every root forever, and a defence 18 hours later must find the claimed root |
 | Relayer registry, not specified | Relayers register in the pool themselves, with a stake; no admin | Permissionless from the start; at first only our relayer will register |
-| Two kinds of challenge (open) | One kind for now; the challenge bond goes to the defender | The open problem of §3.5.4 stays open; see §8 |
+| Two kinds of challenge (open) | Two kinds: invalid proof (bond `C`) and missing proof (bond `M`, the cost of posting a defence); a public count per relayer | Decision of 28 December 2026, see §8 |
 | Interactive defence (b) | Not in this step | Decision of 28 December 2026 |
 
 ## 2. Claim: 78 bytes
@@ -76,18 +76,22 @@ can have at most `stake / B` claims pending: that is the cap on pending value.
   `fronted`, count, open challenges;
 - event `ClaimBatch(b, relayer, fronted, claims)`.
 
-**`challenge(b, claims, k)`**, by anyone, with exactly `C` attached, before `time + W`: claim `k` must be valid
-in the record and not challenged before. Records challenger and time; open challenges + 1.
+**`challenge(b, claims, k, kind)`**, by anyone, before `time + W`, with exactly the bond of its kind: `C` for
+kind 1 (the challenger has the proof and it does not verify), `M` for kind 2 (the challenger found no proof).
+Claim `k` must be valid in the record and not challenged before. Records challenger, time and kind; open
+challenges + 1. A kind whose bond is 0 is off.
 
 **`defend(b, k, classicRoot, classicNullifier, root, nullifier, classicProof, claims, proof)`**, by anyone,
 before `challenge time + D`: both roots match the hash at the claim's index (whatever the mode); the nullifiers'
 keys match the claim's keys; the proofs needed by the **batch's** mode verify, for the `ext` of §2, with the
 registry's current verifiers and the same public signals as path A. The batch's mode is enough: the registry
 never moves from one single mode to the other (§3.3 of the release design), so the current mode is the batch's
-or BOTH, and both still trust the batch's parts. Then `C` goes to the caller; open challenges − 1.
+or BOTH, and both still trust the batch's parts. Then the challenge's bond (`C` or `M`) goes to the caller;
+for kind 2 the relayer's public count of missing proofs goes up by one; open challenges − 1.
 
 **`expire(b, claims, k)`**, by anyone, after `challenge time + D` without a defence: claim `k` is cancelled; its
-keys go back to free; the relayer's `B` for it goes to the challenger with `C` returned; open challenges − 1.
+keys go back to free; the relayer's `B` for it goes to the challenger with its own bond returned; open
+challenges − 1.
 A fronted payout already made stays paid: the relayer has lost that amount (§3.5.3 there).
 
 **`finalize(b, claims)`**, by anyone, after `time + W` with no open challenge: for every claim not cancelled,
@@ -98,21 +102,30 @@ Path A (`withdraw`) is unchanged apart from §3.
 
 ## 7. Parameters
 
-Written by the deployment transaction in slots 96-99 (W, D, C, B), never changed (a new pool for new values);
-with W = 0 the fast path is off. Counters: relayers slot 100, batches slot 101.
+Written by the deployment transaction (W, D, C, B in slots 96-99, M in slot 102) and never changed by the pool
+itself; with W = 0 the fast path is off. Counters: relayers slot 100, batches slot 101.
 
-| Parameter | Test chain proposal | Reason |
+| Parameter | Test chain | Why |
 |---|---|---|
-| `W` (challenge window) | 18 hours | longer than the 12-hour force-inclusion delay decided on 28 December |
-| `D` (defence window) | 18 hours | same bound: a defence must not be censorable |
-| `C` (challenge bond) | 1 LTH | about the cost of a defence on the test chain (estimate: 2.5 M L2 gas and 60 KB of proof data; to be measured) |
-| `B` (stake per pending claim) | 2 LTH | at least `C` plus the cost of a challenge, so that a watcher is paid for catching a false claim |
+| `W` (challenge window) | 18 hours (agreed 28 December 2026) | longer than the 12-hour force-inclusion delay decided the same day; the test chain's delay must be lowered from 96 hours **before** a pool with W = 18 hours is deployed |
+| `D` (defence window) | 18 hours (agreed the same day) | same bound: a defence must not be censorable |
+| `M` (bond, missing proof) | 0.8 LTH | about the cost of posting a defence on the test chain: 2.45 M L2 gas in mode BOTH (measured on local Nitro, PR #24) plus about 60 KB of proof data; the data charge is estimated from the V8 withdrawal on the test chain (62.15 M gas in total for 306 k of execution, about 0.006 LTH), so about 0.6-0.8 LTH; to be checked against a defence on the test chain |
+| `C` (bond, invalid proof) | 1 LTH | at least `M`: an honest relayer is paid for posting, and a false accusation costs a little more |
+| `B` (stake per pending claim) | 2 LTH | more than `C` plus the cost of a challenge and an expiry (0.11-0.13 M L2 gas each, measured, plus the batch's claims as data, up to 32 × 78 bytes), so that catching a false claim pays |
+
+Measured on local Nitro (PR #24, 28 December 2026), L2 gas: `claimBatch` of 32, 52.7 k a claim unfronted and
+89.6 k fronted, 81 bytes of calldata a claim; `finalize` of 32, 1.73 M unfronted and 0.54 M fronted; `challenge`
+and `expire` 0.11-0.13 M; `defend` 2.45 M in mode BOTH and 2.20 M in mode PQ; the roots by index add 28 k to a
+deposit.
 
 ## 8. Open, and not in this step
 
-- Who pays for a challenge over a **missing** proof (`pq-compact-settlement.md` §3.5.4). With one kind of
-  challenge and `C` to the defender, a relayer that withholds proofs earns `C` from watchers. Acceptable while
-  our relayer is the only one; to be settled before other relayers or real value.
+- Missing proofs (`pq-compact-settlement.md` §3.5.4), decided 28 December 2026 to try: two kinds of challenge,
+  the wallet publishing its own proof to independent mirrors (off the chain, in the SDK), and a public count per
+  relayer of missing-proof challenges that were then defended. Withholding earns the relayer nothing; an honest
+  relayer is paid its posting; a watcher who challenges over a proof it could have fetched pays the posting. If
+  griefing watchers turns out to pay, the fallback is to split the posting cost between relayer and watcher. This is the part an outside reviewer must look at first.
+- `M` follows the parent chain's data price, which moves; a fixed `M` can drift from the real posting cost.
 - Watcher and the relayer's publication of proofs: next part of step 3 (SDK and server).
 - Interactive defence (b): later.
 - Gas and data per claim and per finalization: to be measured on local Nitro (estimate 60-100 k L2 gas per

@@ -222,10 +222,11 @@ shares the pool's nullifier state:
   pending note;
 - every deposit also stores the hash of both roots under its index, for defences;
 - relayers register themselves with a stake (`B` per pending claim) and a vault; no admin;
-- `challenge` with bond `C` within `W`; `defend` by anyone with both proofs within `D` (path A's verifiers, the
+- `challenge` within `W`, of two kinds: invalid proof (bond `C`) or missing proof (bond `M`, about the cost of
+  posting a defence; a defended one adds to the relayer's public count, `relayer(i)`); `defend` by anyone with both proofs within `D` (path A's verifiers, the
   batch's mode); `expire` cancels an undefended claim (its keys become free, the relayer's `B` goes to the
   challenger); `finalize` after `W` with no open challenge;
-- parameters in slots 96-99, with `W = 0` the fast path is off.
+- parameters in slots 96-99 and 102 (`M`), with `W = 0` the fast path is off.
 
 Native tests (11 more in `tests/hybrid.rs`): fronted and unfronted batches; path A refused while pending and
 after finalization; every refusal of `claimBatch` (registration, relayer, length, count, duplicates, deposit,

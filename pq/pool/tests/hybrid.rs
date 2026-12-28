@@ -1162,6 +1162,7 @@ use latheon_pq_pool::hybrid_fast as fast;
 const WIN: u64 = 18 * 3600;
 const BOND_C: u128 = DENOM / 2;
 const BOND_B: u128 = DENOM;
+const BOND_M: u128 = DENOM / 4;
 const WATCHER: u8 = 0x30;
 const OTHER_RELAYER: u8 = 0x31;
 
@@ -1172,6 +1173,7 @@ fn fast_world() -> World {
         (fast::SLOT_D, word_u64(WIN)),
         (fast::SLOT_C, u128_word(BOND_C)),
         (fast::SLOT_B, u128_word(BOND_B)),
+        (fast::SLOT_M, u128_word(BOND_M)),
     ] {
         w.s.storage.insert((addr(HPOOL), word_u64(s)), v);
     }
@@ -1267,8 +1269,22 @@ fn batch_call(s: &str, b: u64, claims: &[u8], k: Option<u64>) -> Vec<u8> {
     c
 }
 
+fn challenge_call(b: u64, claims: &[u8], k: u64, kind: u8) -> Vec<u8> {
+    let mut c = sel("challenge(uint256,bytes,uint256,uint8)");
+    c.extend(word_u64(b));
+    c.extend(word_u64(0x80));
+    c.extend(word_u64(k));
+    c.extend(word_u64(kind as u64));
+    c.extend(abi_bytes(claims));
+    c
+}
+
 fn challenge(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
-    fcall(w, WATCHER, BOND_C, batch_call("challenge(uint256,bytes,uint256)", b, claims, Some(k)))
+    fcall(w, WATCHER, BOND_C, challenge_call(b, claims, k, fast::KIND_INVALID))
+}
+
+fn challenge_missing(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, WATCHER, BOND_M, challenge_call(b, claims, k, fast::KIND_MISSING))
 }
 
 fn expire(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
@@ -1319,7 +1335,7 @@ fn fast_path_selectors() {
         ("fund()", fast::sel::FUND),
         ("unfund(uint256)", fast::sel::UNFUND),
         ("claimBatch(bytes,bool)", fast::sel::CLAIM_BATCH),
-        ("challenge(uint256,bytes,uint256)", fast::sel::CHALLENGE),
+        ("challenge(uint256,bytes,uint256,uint8)", fast::sel::CHALLENGE),
         ("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)", fast::sel::DEFEND),
         ("expire(uint256,bytes,uint256)", fast::sel::EXPIRE),
         ("finalize(uint256,bytes)", fast::sel::FINALIZE),
@@ -1478,10 +1494,10 @@ fn a_valid_claim_challenged_is_defended_by_anyone_with_its_proofs() {
     let claims = [claim(&xs[0], 1, 10_000, MODE_BOTH), claim(&xs[1], 1, 10_000, MODE_BOTH)].concat();
     let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
     w.time += 3600;
-    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C - 1, batch_call("challenge(uint256,bytes,uint256)", b, &claims, Some(1)))), "Wrong challenge bond");
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C - 1, challenge_call(b, &claims, 1, fast::KIND_INVALID))), "Wrong challenge bond");
     let mut wrong = claims.clone();
     wrong[0] ^= 1;
-    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, batch_call("challenge(uint256,bytes,uint256)", b, &wrong, Some(1)))), "Claims do not match the batch");
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b, &wrong, 1, fast::KIND_INVALID))), "Claims do not match the batch");
     challenge(&mut w, b, &claims, 1).unwrap();
     assert_eq!(err(challenge(&mut w, b, &claims, 1)), "Claim already challenged");
     // The window is over for new challenges; this one still runs its defence window.
@@ -1572,4 +1588,50 @@ fn claims_follow_the_mode() {
     finalize(&mut w, b, &c).unwrap();
     assert!(bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&x.nullifier)));
     assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+}
+
+/// Decision of 28 December 2026 (spec §8): a challenge over a missing proof takes bond M, about the cost of posting
+/// the defence; a defended one pays M to the defender and counts against the relayer in public.
+#[test]
+fn a_challenge_over_a_missing_proof_pays_only_the_posting_and_is_counted() {
+    let (mut w, _, xs) = ready(0);
+    let claims = [claim(&xs[0], 1, 0, MODE_BOTH), claim(&xs[1], 1, 0, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b, &claims, 0, fast::KIND_MISSING))), "Wrong challenge bond");
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_M, challenge_call(b, &claims, 0, 3))), "Unknown kind of challenge");
+    challenge_missing(&mut w, b, &claims, 0).unwrap();
+    challenge_missing(&mut w, b, &claims, 1).unwrap();
+    let mut c = sel("claimState(uint256,uint256)");
+    c.extend(word_u64(b));
+    c.extend(word_u64(0));
+    let st = fcall(&mut w, USER, 0, c).unwrap();
+    assert_eq!(Args { data: &st }.u64(2).unwrap(), fast::CLAIM_CHALLENGED as u64);
+    assert_eq!(Args { data: &st }.u64(3).unwrap(), fast::KIND_MISSING as u64);
+    // The relayer posts the proof: it gets M, which pays its posting, and its count goes up.
+    let before = w.balance(&addr(RELAYER));
+    defend(&mut w, RELAYER, b, 0, &claims, &xs[0]).unwrap();
+    assert_eq!(w.balance(&addr(RELAYER)), before + BOND_M);
+    let missing = |w: &mut World| {
+        let mut c = sel("relayer(uint256)");
+        c.extend(word_u64(1));
+        let out = fcall(w, USER, 0, c).unwrap();
+        Args { data: &out }.u64(4).unwrap()
+    };
+    assert_eq!(missing(&mut w), 1);
+    // Nobody posts the second: the claim is cancelled, the watcher gets B and its M back.
+    w.time += WIN;
+    let before = w.balance(&addr(WATCHER));
+    expire(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_M);
+    assert_eq!(missing(&mut w), 1);
+    finalize(&mut w, b, &claims).unwrap();
+}
+
+#[test]
+fn a_kind_of_challenge_without_its_bond_is_off() {
+    let (mut w, _, xs) = ready(0);
+    w.s.storage.insert((addr(HPOOL), word_u64(fast::SLOT_M)), [0; 32]);
+    let claims = claim(&xs[0], 1, 0, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    assert_eq!(err(fcall(&mut w, WATCHER, 0, challenge_call(b, &claims, 0, fast::KIND_MISSING))), "Challenge kind off");
 }
