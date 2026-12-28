@@ -105,3 +105,24 @@ return to BOTH; a refusing classic verifier left behind through the mode; the re
 
 Sizes (`tools/build.sh`, 28 Dec 2026): hybrid pool 41,789 bytes wasm, 20,943 brotli; hybrid registry 13,216 and
 5,185. Not yet run on a Nitro chain, gas not measured. Not reviewed, not audited, not for real funds.
+
+## V9 step 2: the deposit router (`src/hybrid_router.rs`)
+
+An amount becomes hybrid notes of four hybrid pools (descending denominations, each dividing the one before) in
+one transaction, with the V8 router's rules: the canonical greedy split (`split(uint256)`), at most 32 notes,
+`amount` equal to msg.value and to the sum of the notes (the router keeps nothing), no commitment twice in one
+deposit (per part), and any pool's refusal reverting the whole deposit with the pool's own reason. No
+`withdrawMany`: a hybrid withdrawal is one note per transaction (design §3.5). The four pool addresses are
+written by the deployment transaction; with no constructor, the router reads the denominations from the pools on
+every call and refuses pools out of order. The host gained one call (`call`, with value and revert data); the
+stage-2 programs do not use it.
+
+Native tests (7 more in `tests/hybrid.rs`, 25 in all there): selectors; the split (355 = 3×100 + 50 + 5×1);
+a 9-note deposit landing in the right pools in order, the router's balance zero; refusals (amount, count, more
+than 32 notes by split or by count, exactly 32 allowed, duplicates in either part, non-canonical calldata, a
+commitment already in its pool, a paused pool) leaving nothing deposited; pools out of order; a note deposited
+through the router withdrawn from its pool.
+
+Size: 20,221 bytes wasm, 8,006 brotli. Gas not measured. Open: a hybrid deposit does about twice the stage-2
+deposit's work (two trees), so 32 notes in one transaction may not fit the chain's per-transaction gas limit;
+the limit of 32 is to be set from measured gas on a Nitro chain.

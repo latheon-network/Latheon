@@ -27,4 +27,10 @@ pub trait Host {
     fn pay(&mut self, to: &Address, value: &Word, gas: u64) -> bool;
     /// A static call; the return data on success.
     fn static_call(&mut self, to: &Address, data: &[u8]) -> Option<Vec<u8>>;
+    /// A call that sends `value` with all the gas it may; the return data on success, the revert data (at most
+    /// MAX_RETURN bytes, else empty) on failure.
+    fn call(&mut self, to: &Address, value: &Word, data: &[u8]) -> Result<Vec<u8>, Vec<u8>>;
 }
+
+/// Longest return or revert data a program copies back from a call.
+pub const MAX_RETURN: usize = 4096;

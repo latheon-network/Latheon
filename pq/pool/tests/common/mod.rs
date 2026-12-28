@@ -5,7 +5,7 @@ use latheon_pq::{DEFAULT, Statement, Witness, codec, encode, prove_proof};
 use latheon_pq_pool::abi::{self, Args, error_text, word_address, word_u64};
 use latheon_pq_pool::hash::{D, DEPTH, Digest, TAG_NODE, ZEROS, hash};
 use latheon_pq_pool::host::{Address, Host, Word};
-use latheon_pq_pool::{hybrid, hybrid_registry, pool, registry};
+use latheon_pq_pool::{hybrid, hybrid_registry, hybrid_router, pool, registry};
 use p3_field::PrimeCharacteristicRing;
 use std::collections::HashMap;
 
@@ -29,6 +29,7 @@ pub enum Code {
     /// The hybrid pool and its registry (src/hybrid.rs, src/hybrid_registry.rs).
     Hybrid,
     HybridRegistry,
+    HybridRouter,
     /// Stand-in for the V8.1 Groth16 verifier: accepts exactly the proofs made by `classic_mock_proof` for the
     /// public signals it is given, so a wrong order or binding of the public signals is refused.
     ClassicVerifier,
@@ -146,7 +147,7 @@ impl World {
         let reentrant = self.stack.contains(&to);
         self.stack.push(to);
         let r = match code {
-            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry => {
+            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry | Code::HybridRouter => {
                 let mut ctx = Ctx {
                     w: self,
                     this: to,
@@ -158,6 +159,7 @@ impl World {
                     Code::Pool => pool::run(&mut ctx, data),
                     Code::Registry => registry::run(&mut ctx, data),
                     Code::Hybrid => hybrid::run(&mut ctx, data),
+                    Code::HybridRouter => hybrid_router::run(&mut ctx, data),
                     _ => hybrid_registry::run(&mut ctx, data),
                 }
             }
@@ -259,6 +261,9 @@ impl Host for Ctx<'_> {
     }
     fn static_call(&mut self, to: &Address, data: &[u8]) -> Option<Vec<u8>> {
         self.w.call(self.this, *to, 0, data).ok()
+    }
+    fn call(&mut self, to: &Address, value: &Word, data: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
+        self.w.call(self.this, *to, word_u128(value), data)
     }
 }
 
