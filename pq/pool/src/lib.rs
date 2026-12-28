@@ -6,10 +6,14 @@
 extern crate alloc;
 
 pub mod abi;
+pub mod bn254;
+pub mod classic_constants;
 pub mod hash;
 pub mod host;
+pub mod hybrid;
+pub mod hybrid_registry;
 pub mod pool;
 pub mod registry;
 
-#[cfg(all(target_arch = "wasm32", any(feature = "pool", feature = "registry")))]
+#[cfg(all(target_arch = "wasm32", any(feature = "pool", feature = "registry", feature = "hybrid", feature = "hybrid-registry")))]
 mod wasm;

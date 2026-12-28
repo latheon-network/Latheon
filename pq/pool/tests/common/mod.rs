@@ -5,7 +5,7 @@ use latheon_pq::{DEFAULT, Statement, Witness, codec, encode, prove_proof};
 use latheon_pq_pool::abi::{self, Args, error_text, word_address, word_u64};
 use latheon_pq_pool::hash::{D, DEPTH, Digest, TAG_NODE, ZEROS, hash};
 use latheon_pq_pool::host::{Address, Host, Word};
-use latheon_pq_pool::{pool, registry};
+use latheon_pq_pool::{hybrid, hybrid_registry, pool, registry};
 use p3_field::PrimeCharacteristicRing;
 use std::collections::HashMap;
 
@@ -26,6 +26,16 @@ pub enum Code {
     Verifier,
     /// A verifier that says yes to everything (to show what a bad registry change would mean).
     YesVerifier,
+    /// The hybrid pool and its registry (src/hybrid.rs, src/hybrid_registry.rs).
+    Hybrid,
+    HybridRegistry,
+    /// Stand-in for the V8.1 Groth16 verifier: accepts exactly the proofs made by `classic_mock_proof` for the
+    /// public signals it is given, so a wrong order or binding of the public signals is refused.
+    ClassicVerifier,
+    /// A Groth16 verifier that says yes to everything: what a broken BN254 would mean.
+    ClassicYes,
+    /// A Groth16 verifier that refuses everything: a verifier that fails honest users.
+    ClassicNo,
     /// A contract that refuses every coin.
     Refuser,
     /// A contract that, when paid, calls `to` with `data` and records the result.
@@ -136,7 +146,7 @@ impl World {
         let reentrant = self.stack.contains(&to);
         self.stack.push(to);
         let r = match code {
-            Code::Pool | Code::Registry => {
+            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry => {
                 let mut ctx = Ctx {
                     w: self,
                     this: to,
@@ -144,14 +154,26 @@ impl World {
                     value,
                     reentrant,
                 };
-                if matches!(code, Code::Pool) {
-                    pool::run(&mut ctx, data)
-                } else {
-                    registry::run(&mut ctx, data)
+                match code {
+                    Code::Pool => pool::run(&mut ctx, data),
+                    Code::Registry => registry::run(&mut ctx, data),
+                    Code::Hybrid => hybrid::run(&mut ctx, data),
+                    _ => hybrid_registry::run(&mut ctx, data),
                 }
             }
             Code::Verifier | Code::YesVerifier => {
                 let ok = matches!(code, Code::YesVerifier) || verify_abi(data);
+                Ok(abi::word_bool(ok).to_vec())
+            }
+            Code::ClassicVerifier | Code::ClassicYes | Code::ClassicNo => {
+                let well_formed =
+                    data.len() == 4 + 32 * 12 && data[..4] == hybrid::sel::VERIFY_CLASSIC;
+                let ok = well_formed
+                    && match code {
+                        Code::ClassicYes => true,
+                        Code::ClassicNo => false,
+                        _ => data[4..4 + 32 * 8] == classic_mock_proof(&data[4 + 32 * 8..])[..],
+                    };
                 Ok(abi::word_bool(ok).to_vec())
             }
             Code::Refuser => Err(vec![]),
@@ -465,4 +487,11 @@ pub fn deposit_calldata(c: &Digest) -> Vec<u8> {
     let mut v = sel("deposit(uint32[9])");
     v.extend(digest_words(c));
     v
+}
+
+/// The stand-in Groth16 proof for these public signals (four words): keccak of them in the first word.
+pub fn classic_mock_proof(public: &[u8]) -> Vec<u8> {
+    let mut p = keccak(&[b"groth16-mock".as_slice(), public].concat()).to_vec();
+    p.resize(32 * 8, 0);
+    p
 }
