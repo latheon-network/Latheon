@@ -166,7 +166,7 @@ A deposit into a pool holding notes took 3.48-3.50 M L2 gas with the hash in Rus
 Checked on chain, pool and registry:
 - a pool without slot 10 answers "Not initialised"; `classicHasher()` names the deployed PoseidonT3, whose
   `hash([1, 2])` equals the V8 SDK's `hash2(1, 2)`;
-- after each of 19 deposits (pool A, the two extra empty pools, pool B), `classicRoot()` equals the V8 SDK tree
+- after each of 18 deposits (pool A, the two extra empty pools, pool B), `classicRoot()` equals the V8 SDK tree
   (empty leaf 0, circomlib Poseidon) and `currentRoot()` the `pq/sdk` tree;
 - `classicCtx()`, `classicExtDataHash()`, `ctx()`, `extDataHash()` equal both SDKs; Groth16 public signals are
   `[classicRoot, nullifierHash, classicCtx, classicExtDataHash(ext)]`; pB in `exportSolidityCallData` order is
