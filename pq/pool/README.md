@@ -210,3 +210,29 @@ fail, and with all four pools empty the most is 27; 32 notes into pools that hol
 Fixed the same day: the router's limit is now 24 notes (`MAX_NOTES`). With all four pools empty, 27 notes took
 31.59 M of the 32 M a transaction may use; 24 leaves about 4 M for later changes to the pool (estimate from the
 measured 1.26-1.28 M a note, not measured at 24).
+
+## V9 step 3: path C, the fast path (`src/hybrid_fast.rs`)
+
+Specification: [`docs/pq-fast-path-spec.md`](../../docs/pq-fast-path-spec.md). Part of the hybrid pool, since it
+shares the pool's nullifier state:
+
+- 78-byte claims (both nullifier keys, deposit index, recipient, fee in millionths, relayer index, reference);
+  `claimBatch` of up to 32, fronted from the relayer's vault (paid at once) or paid at finalization;
+- one set of 16-byte nullifier keys for path A and path C: free, pending in a batch, spent; path A refuses a
+  pending note;
+- every deposit also stores the hash of both roots under its index, for defences;
+- relayers register themselves with a stake (`B` per pending claim) and a vault; no admin;
+- `challenge` with bond `C` within `W`; `defend` by anyone with both proofs within `D` (path A's verifiers, the
+  batch's mode); `expire` cancels an undefended claim (its keys become free, the relayer's `B` goes to the
+  challenger); `finalize` after `W` with no open challenge;
+- parameters in slots 96-99, with `W = 0` the fast path is off.
+
+Native tests (11 more in `tests/hybrid.rs`): fronted and unfronted batches; path A refused while pending and
+after finalization; every refusal of `claimBatch` (registration, relayer, length, count, duplicates, deposit,
+fee, mode, recipient, stake, vault, a note already spent); a challenged valid claim defended by a third party
+with real STARK proofs (wrong recipient, nullifier and roots refused); a false claim cancelled with the stake to
+the watcher while the honest notes stay withdrawable; a valid claim left undefended (the front is the relayer's
+loss, the pool's deposits stay whole); a claim in mode PQ defended with the STARK proof alone.
+
+Size: hybrid pool 60,396 bytes wasm, 22,261 brotli (under ArbOS 51's 24 KB, ArbOS 61 allows 96 KB). Gas and data
+per claim not measured. Not reviewed, not audited, not for real funds.
