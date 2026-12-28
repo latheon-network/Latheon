@@ -172,7 +172,7 @@ So that at least one honest watcher is always there:
 
 | # | Work | Estimate | Depends on |
 |---|---|---|---|
-| 0 | STARK timing on phones (4 phones on 28 December: 0.77-3.55 s a note); notes in parallel, to measure | days | — |
+| 0 | STARK timing on phones (28 December: 0.77-3.55 s a note; 4 notes at once 0.78 s on the S25 FE, 4.61 s on the Infinix) | done | — |
 | 1 | Hybrid pool and registry with modes (Stylus), BN254 tree, tests | 2-3 weeks | — |
 | 2 | Deposit router | 1 week | 1 |
 | 3 | Path C: claims, front vault, disputes through path A, finalization; watcher | 3-4 weeks | 1 |
@@ -193,8 +193,11 @@ steps 0 and 1.
   0.81 s; Redmi 15C (8 cores) 2.89 s; Infinix (8 cores, 4 GB) 3.55 s. Proofs 57-60 KB. With Groth16 (about
   1 s on the Galaxy S25 FE, about 3 s on the Infinix, 6 December), a 4-note payment proved one note after
   another takes about 7 s on the Samsung and about 26 s on the Infinix: too slow at a till on budget phones.
-  Proving the notes at once, one Web Worker each, took 1.2 s for 4 notes instead of 2.7 s in Node on 2 vCPU;
-  to be measured on the phones (page version 3).
+  Proving the notes at once, one Web Worker each (page version 3), measured: Samsung S25 FE 4 notes in 0.78 s
+  (one note 0.77 s); Infinix 4.61 s (one note 3.52 s; one after another about 14 s); laptop (12 cores) 0.95 s.
+  So the wallet proves the notes of a payment in parallel. With Groth16 also in parallel, a 4-note hybrid
+  payment on the Infinix is estimated at about 8-10 s of proving instead of about 26 s; to be measured once
+  the hybrid prover exists. Redmi 10C (2.73 s a note) and Redmi 15C (2.89 s) not yet measured in parallel.
 - Cost of a hybrid withdrawal on path A on the test chain itself (estimate: about 100 times V8's data, so about
   0.6-0.8 LTH at 0.1 gwei); to be measured on the local chain with the test chain's pricing.
 - BN254 tree in Stylus: call `PoseidonT3.sol` or port it; measure both.
