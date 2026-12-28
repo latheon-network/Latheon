@@ -31,9 +31,16 @@ pub const MODE_CLASSIC: u8 = 3;
 pub const KIND_PQ_VERIFIER: u8 = 1;
 pub const KIND_CLASSIC_VERIFIER: u8 = 2;
 pub const KIND_MODE: u8 = 3;
+/// The fast path's bonds (`docs/pq-fast-path-spec.md` §7), shared by every pool of this registry: challenge over
+/// an invalid proof (C), stake per pending claim (B), challenge over a missing proof (M). After every change
+/// M <= C < B must hold. A pool keeps the bonds a batch or a challenge started with.
+pub const KIND_BOND_C: u8 = 4;
+pub const KIND_BOND_B: u8 = 5;
+pub const KIND_BOND_M: u8 = 6;
 
-// Storage. Slots 0-4 are written once, by the deployment transaction. Kind k keeps its current value in slot
-// k - 1 and its pending proposal in slots 8 + 2k (value) and 9 + 2k (time it may be executed).
+// Storage. Slots 0-4 and 36-38 are written by the deployment transaction. Kinds 1-3 keep their current value in
+// slot k - 1, kinds 4-6 in slot 32 + k; every kind keeps its pending proposal in slots 8 + 2k (value) and 9 + 2k
+// (time it may be executed).
 pub const SLOT_PQ_VERIFIER: u64 = 0;
 pub const SLOT_CLASSIC_VERIFIER: u64 = 1;
 pub const SLOT_MODE: u64 = 2;
@@ -43,6 +50,18 @@ pub const SLOT_DELAY: u64 = 4;
 pub const SLOT_SINGLE_MODES_USED: u64 = 5;
 pub const USED_PQ: u64 = 1;
 pub const USED_CLASSIC: u64 = 2;
+pub const SLOT_BOND_C: u64 = 36;
+pub const SLOT_BOND_B: u64 = 37;
+pub const SLOT_BOND_M: u64 = 38;
+
+fn value_slot(kind: u8) -> u64 {
+    if kind <= KIND_MODE { kind as u64 - 1 } else { 32 + kind as u64 }
+}
+
+fn bond<H: Host>(h: &mut H, s: u64) -> u128 {
+    let w = h.load(&slot(s));
+    u128::from_be_bytes(take(&w, 16))
+}
 
 pub mod sel {
     pub const VERIFIERS: [u8; 4] = [0x26, 0x77, 0x97, 0x76]; // verifiers() returns (address pq, address classic, uint8 mode)
@@ -53,6 +72,7 @@ pub mod sel {
     pub const EXECUTE: [u8; 4] = [0xfa, 0x64, 0x6c, 0x0f]; // execute(uint8)
     pub const CANCEL: [u8; 4] = [0x1e, 0xa2, 0x00, 0x83]; // cancel(uint8)
     pub const SINGLE_MODES_USED: [u8; 4] = [0x89, 0x71, 0x55, 0x04]; // singleModesUsed() returns (uint8 bits)
+    pub const BONDS: [u8; 4] = [0x13, 0x5c, 0x40, 0x4e]; // bonds() returns (uint256 c, uint256 b, uint256 m)
 }
 
 pub const EVENT_PROPOSED: &[u8] = b"Proposed(uint8,uint256,uint256)";
@@ -90,7 +110,7 @@ fn only_admin<H: Host>(h: &mut H) -> Result<(), Vec<u8>> {
 
 fn kind_of(a: &Args) -> Result<u8, Vec<u8>> {
     match a.u32(0) {
-        Some(k) if (KIND_PQ_VERIFIER as u32..=KIND_MODE as u32).contains(&k) => Ok(k as u8),
+        Some(k) if (KIND_PQ_VERIFIER as u32..=KIND_BOND_M as u32).contains(&k) => Ok(k as u8),
         _ => Err(error("Unknown setting")),
     }
 }
@@ -149,6 +169,10 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
         sel::ADMIN => word_address(&load_address(h, SLOT_ADMIN)).to_vec(),
         sel::SINGLE_MODES_USED => word_u64(single_modes_used(h)).to_vec(),
         sel::DELAY => word_u64(load_u64(h, SLOT_DELAY)).to_vec(),
+        sel::BONDS => [SLOT_BOND_C, SLOT_BOND_B, SLOT_BOND_M]
+            .iter()
+            .flat_map(|&s| h.load(&slot(s)))
+            .collect(),
         sel::PENDING => {
             let (v, e) = pending_slots(kind_of(&a)?);
             let mut out = h.load(&slot(v)).to_vec();
@@ -164,7 +188,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
                 (MIN_DELAY..=MAX_DELAY).contains(&delay),
                 "Delay out of bounds",
             )?;
-            let current = h.load(&slot(kind as u64 - 1));
+            let current = h.load(&slot(value_slot(kind)));
             require(value != current, "Already the current setting")?;
             if kind == KIND_MODE {
                 let m = a
@@ -172,6 +196,9 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
                     .filter(|m| (MODE_BOTH as u32..=MODE_CLASSIC as u32).contains(m));
                 require(m.is_some(), "Unknown mode")?;
                 mode_allowed(h, m.unwrap_or(0) as u64)?;
+            } else if kind >= KIND_BOND_C {
+                let fits = value.iter().take(16).all(|&b| b == 0);
+                require(fits && value != [0; 32], "Bond out of range")?;
             } else {
                 let v = a.address(1).ok_or_else(|| error("Not a contract"))?;
                 require(v != [0; 20] && h.has_code(&v), "Not a contract")?;
@@ -196,7 +223,14 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
             require(now >= eta, "Timelock not over")?;
             require(now <= eta.saturating_add(GRACE_PERIOD), "Proposal expired")?;
             let value = h.load(&slot(vs));
-            let old = h.load(&slot(kind as u64 - 1));
+            let old = h.load(&slot(value_slot(kind)));
+            if kind >= KIND_BOND_C {
+                let v = u128::from_be_bytes(take(&value, 16));
+                let c = if kind == KIND_BOND_C { v } else { bond(h, SLOT_BOND_C) };
+                let b = if kind == KIND_BOND_B { v } else { bond(h, SLOT_BOND_B) };
+                let m = if kind == KIND_BOND_M { v } else { bond(h, SLOT_BOND_M) };
+                require(m <= c && c < b, "Bonds must keep M <= C < B")?;
+            }
             if kind == KIND_MODE {
                 // Checked again: a single mode may have been entered since the proposal.
                 let new = u64::from_be_bytes(take(&value, 24));
@@ -204,7 +238,7 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
                 let used = single_modes_used(h) | bit(new);
                 h.store(&slot(SLOT_SINGLE_MODES_USED), &word_u64(used));
             }
-            h.store(&slot(kind as u64 - 1), &value);
+            h.store(&slot(value_slot(kind)), &value);
             h.store(&slot(vs), &[0; 32]);
             h.store(&slot(es), &[0; 32]);
             let mut data = word_u64(kind as u64).to_vec();

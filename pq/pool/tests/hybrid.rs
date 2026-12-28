@@ -321,6 +321,7 @@ fn selectors_match_their_signatures() {
         ("execute(uint8)", hr::sel::EXECUTE),
         ("cancel(uint8)", hr::sel::CANCEL),
         ("singleModesUsed()", hr::sel::SINGLE_MODES_USED),
+        ("bonds()", hr::sel::BONDS),
     ];
     for (sig, s) in pool {
         assert_eq!(sel(sig), s.to_vec(), "{sig}");
@@ -760,7 +761,7 @@ fn registry_rules() {
         )),
         "Not a contract"
     );
-    assert_eq!(err(propose(&mut w, 4, word_u64(1))), "Unknown setting");
+    assert_eq!(err(propose(&mut w, 7, word_u64(1))), "Unknown setting");
     let mut high = word_address(&addr(CLASSIC_YES));
     high[0] = 1;
     assert_eq!(
@@ -1153,4 +1154,523 @@ fn a_routed_note_withdraws_from_its_pool() {
     w.call(addr(RELAYER), addr(pool), 0, &withdraw_call(&x)).unwrap();
     assert_eq!(w.balance(&addr(RECIPIENT)), 10 * UNIT);
     assert_eq!(w.balance(&addr(pool)), 0);
+}
+
+// ---------- Path C: claims, front vault, disputes, finalization (V9 step 3, docs/pq-fast-path-spec.md) ----------
+
+use latheon_pq_pool::hybrid_fast as fast;
+
+const WIN: u64 = 18 * 3600;
+const BOND_C: u128 = DENOM / 2;
+const BOND_B: u128 = DENOM;
+const BOND_M: u128 = DENOM / 4;
+const WATCHER: u8 = 0x30;
+const OTHER_RELAYER: u8 = 0x31;
+
+fn fast_world() -> World {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    for (s, v) in [
+        (fast::SLOT_W, word_u64(WIN)),
+        (fast::SLOT_D, word_u64(WIN)),
+    ] {
+        w.s.storage.insert((addr(HPOOL), word_u64(s)), v);
+    }
+    for (s, v) in [(hr::SLOT_BOND_C, BOND_C), (hr::SLOT_BOND_B, BOND_B), (hr::SLOT_BOND_M, BOND_M)] {
+        w.s.storage.insert((addr(HREG), word_u64(s)), u128_word(v));
+    }
+    for who in [RELAYER, WATCHER, OTHER_RELAYER] {
+        w.fund(&addr(who), 1000 * DENOM);
+    }
+    w
+}
+
+fn abi_bytes(b: &[u8]) -> Vec<u8> {
+    let mut v = word_u64(b.len() as u64).to_vec();
+    v.extend(b);
+    v.resize(v.len() + (32 - b.len() % 32) % 32, 0);
+    v
+}
+
+fn fcall(w: &mut World, from: u8, value: u128, data: Vec<u8>) -> Result<Vec<u8>, Vec<u8>> {
+    w.call(addr(from), addr(HPOOL), value, &data)
+}
+
+fn register(w: &mut World, who: u8) -> u64 {
+    let mut c = sel("registerRelayer(string)");
+    c.extend(word_u64(0x20));
+    c.extend(abi_bytes(b"https://relayer.example/batches/"));
+    let out = fcall(w, who, 0, c).unwrap();
+    Args { data: &out }.u64(0).unwrap()
+}
+
+fn relayer_funds(w: &mut World, i: u64) -> (u128, u128, u128) {
+    let mut c = sel("relayer(uint256)");
+    c.extend(word_u64(i));
+    let out = fcall(w, USER, 0, c).unwrap();
+    let f = |k: usize| u128::from_be_bytes(out[32 * k + 16..32 * k + 32].try_into().unwrap());
+    (f(1), f(2), f(3))
+}
+
+fn pq_key(n: &Digest) -> [u8; 16] {
+    let b: Vec<u8> = n.iter().flat_map(|x| x.to_be_bytes()).collect();
+    keccak(&b)[..16].try_into().unwrap()
+}
+
+fn classic_key(n: &Word) -> [u8; 16] {
+    keccak(n)[..16].try_into().unwrap()
+}
+
+const REF: [u8; 16] = [9; 16];
+
+/// The ext a claim's proofs are made for (spec §2).
+fn claim_ext(recipient: u8, fee_units: u32) -> Ext {
+    let mut e = to(recipient);
+    e.relayer = addr(RELAYER);
+    e.fee = DENOM * fee_units as u128 / 1_000_000;
+    let mut r = [0u8; 32];
+    r[..16].copy_from_slice(&REF);
+    e.payment_ref = r;
+    e
+}
+
+/// A claim for withdrawal `x` of deposit `index`, by relayer 1.
+fn claim(x: &HW, index: u32, fee_units: u32, mode: u8) -> Vec<u8> {
+    let mut c = Vec::with_capacity(78);
+    c.extend(if mode == MODE_CLASSIC { [0; 16] } else { pq_key(&x.nullifier) });
+    c.extend(if mode == MODE_PQ { [0; 16] } else { classic_key(&x.c_null) });
+    c.extend(index.to_be_bytes());
+    c.extend(x.ext.recipient);
+    c.extend(fee_units.to_be_bytes());
+    c.extend(1u16.to_be_bytes());
+    c.extend(REF);
+    assert_eq!(c.len(), fast::CLAIM_BYTES);
+    c
+}
+
+fn claim_batch_raw(w: &mut World, from: u8, claims: &[u8], fronted: bool) -> Result<Vec<u8>, Vec<u8>> {
+    let mut c = sel("claimBatch(bytes,bool)");
+    c.extend(word_u64(0x40));
+    c.extend(word_bool(fronted));
+    c.extend(abi_bytes(claims));
+    fcall(w, from, 0, c)
+}
+
+fn claim_batch(w: &mut World, from: u8, claims: &[u8], fronted: bool) -> Result<u64, Vec<u8>> {
+    claim_batch_raw(w, from, claims, fronted).map(|o| Args { data: &o }.u64(0).unwrap())
+}
+
+fn batch_call(s: &str, b: u64, claims: &[u8], k: Option<u64>) -> Vec<u8> {
+    let mut c = sel(s);
+    c.extend(word_u64(b));
+    c.extend(word_u64(if k.is_some() { 0x60 } else { 0x40 }));
+    if let Some(k) = k {
+        c.extend(word_u64(k));
+    }
+    c.extend(abi_bytes(claims));
+    c
+}
+
+fn challenge_call(b: u64, claims: &[u8], k: u64, kind: u8) -> Vec<u8> {
+    let mut c = sel("challenge(uint256,bytes,uint256,uint8)");
+    c.extend(word_u64(b));
+    c.extend(word_u64(0x80));
+    c.extend(word_u64(k));
+    c.extend(word_u64(kind as u64));
+    c.extend(abi_bytes(claims));
+    c
+}
+
+fn challenge(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, WATCHER, BOND_C, challenge_call(b, claims, k, fast::KIND_INVALID))
+}
+
+fn challenge_missing(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, WATCHER, BOND_M, challenge_call(b, claims, k, fast::KIND_MISSING))
+}
+
+fn expire(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, USER, 0, batch_call("expire(uint256,bytes,uint256)", b, claims, Some(k)))
+}
+
+fn finalize(w: &mut World, b: u64, claims: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, USER, 0, batch_call("finalize(uint256,bytes)", b, claims, None))
+}
+
+fn defend(w: &mut World, from: u8, b: u64, k: u64, claims: &[u8], x: &HW) -> Result<Vec<u8>, Vec<u8>> {
+    let mut c = sel("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)");
+    c.extend(word_u64(b));
+    c.extend(word_u64(k));
+    c.extend(x.c_root);
+    c.extend(x.c_null);
+    c.extend(digest_words(&x.root));
+    c.extend(digest_words(&x.nullifier));
+    c.extend(&x.c_proof);
+    let claims_enc = abi_bytes(claims);
+    c.extend(word_u64(32 * 32));
+    c.extend(word_u64(32 * 32 + claims_enc.len() as u64));
+    c.extend(claims_enc);
+    c.extend(abi_bytes(&x.proof));
+    fcall(w, from, 0, c)
+}
+
+/// Two deposits, a registered relayer 1 with stake and vault, and both notes' withdrawals for recipient.
+fn ready(fee_units: u32) -> (World, Vec<HNote>, Vec<HW>) {
+    let mut w = fast_world();
+    let notes = vec![hnote(1), hnote(2)];
+    for n in &notes {
+        deposit(&mut w, USER, n).unwrap();
+    }
+    assert_eq!(register(&mut w, RELAYER), 1);
+    fcall(&mut w, RELAYER, 10 * DENOM, sel("stake()")).unwrap();
+    fcall(&mut w, RELAYER, 10 * DENOM, sel("fund()")).unwrap();
+    let xs = (0..2).map(|i| both(&mut w, &notes, i, claim_ext(RECIPIENT, fee_units))).collect();
+    (w, notes, xs)
+}
+
+#[test]
+fn fast_path_selectors() {
+    for (sig, s) in [
+        ("registerRelayer(string)", fast::sel::REGISTER_RELAYER),
+        ("stake()", fast::sel::STAKE),
+        ("unstake(uint256)", fast::sel::UNSTAKE),
+        ("fund()", fast::sel::FUND),
+        ("unfund(uint256)", fast::sel::UNFUND),
+        ("claimBatch(bytes,bool)", fast::sel::CLAIM_BATCH),
+        ("challenge(uint256,bytes,uint256,uint8)", fast::sel::CHALLENGE),
+        ("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)", fast::sel::DEFEND),
+        ("expire(uint256,bytes,uint256)", fast::sel::EXPIRE),
+        ("finalize(uint256,bytes)", fast::sel::FINALIZE),
+        ("relayer(uint256)", fast::sel::RELAYER),
+        ("relayerIndex(address)", fast::sel::RELAYER_INDEX),
+        ("batch(uint256)", fast::sel::BATCH),
+        ("claimState(uint256,uint256)", fast::sel::CLAIM_STATE),
+        ("fastPathParams()", fast::sel::FAST_PATH_PARAMS),
+        ("rootsHash(uint256)", fast::sel::ROOTS_HASH),
+        ("claimExtDataHash(bytes)", fast::sel::CLAIM_EXT_DATA_HASH),
+    ] {
+        assert_eq!(sel(sig), s.to_vec(), "{sig}");
+    }
+}
+
+#[test]
+fn fast_path_is_off_without_parameters() {
+    let mut w = world(CLASSIC, MODE_BOTH);
+    let mut c = sel("registerRelayer(string)");
+    c.extend(word_u64(0x20));
+    c.extend(abi_bytes(b"x"));
+    assert_eq!(err(fcall(&mut w, RELAYER, 0, c)), "Fast path off");
+}
+
+#[test]
+fn relayers_register_stake_and_fund() {
+    let (mut w, _, _) = ready(0);
+    let mut c = sel("registerRelayer(string)");
+    c.extend(word_u64(0x20));
+    c.extend(abi_bytes(b"again"));
+    assert_eq!(err(fcall(&mut w, RELAYER, 0, c)), "Already registered");
+    assert_eq!(register(&mut w, OTHER_RELAYER), 2);
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 10 * DENOM));
+    assert_eq!(err(fcall(&mut w, USER, DENOM, sel("stake()"))), "Not a registered relayer");
+    assert_eq!(err(fcall(&mut w, RELAYER, DENOM, sel("unstake(uint256)"))), "Not payable");
+    let mut c = sel("unstake(uint256)");
+    c.extend(u128_word(11 * DENOM));
+    assert_eq!(err(fcall(&mut w, RELAYER, 0, c)), "More than is free");
+    let before = w.balance(&addr(RELAYER));
+    let mut c = sel("unfund(uint256)");
+    c.extend(u128_word(4 * DENOM));
+    fcall(&mut w, RELAYER, 0, c).unwrap();
+    assert_eq!(w.balance(&addr(RELAYER)), before + 4 * DENOM);
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 6 * DENOM));
+    let mut c = sel("relayerIndex(address)");
+    c.extend(word_address(&addr(OTHER_RELAYER)));
+    assert_eq!(fcall(&mut w, USER, 0, c).unwrap(), word_u64(2).to_vec());
+}
+
+#[test]
+fn roots_by_deposit_index_and_claim_ext_match() {
+    let (mut w, notes, xs) = ready(10_000);
+    for i in 0..2u64 {
+        let c_leaves: Vec<Word> = notes[..=i as usize].iter().map(|n| n.classic).collect();
+        let pq = prove(&notes[0].pq, &notes[..=i as usize].iter().map(|n| n.pq.commitment()).collect::<Vec<_>>(), 0, w.chain_id, &addr(HPOOL), to(RECIPIENT));
+        let mut b = classic_root(&c_leaves).to_vec();
+        b.extend(pq.root.iter().flat_map(|x| x.to_be_bytes()));
+        let mut c = sel("rootsHash(uint256)");
+        c.extend(word_u64(i));
+        assert_eq!(fcall(&mut w, USER, 0, c).unwrap(), keccak(&b).to_vec());
+    }
+    let mut c = sel("claimExtDataHash(bytes)");
+    c.extend(word_u64(0x20));
+    c.extend(abi_bytes(&claim(&xs[0], 1, 10_000, MODE_BOTH)));
+    assert_eq!(fcall(&mut w, USER, 0, c).unwrap(), keccak(&xs[0].ext.words()).to_vec());
+}
+
+#[test]
+fn fronted_claims_pay_at_once_and_refill_the_vault() {
+    let (mut w, _, xs) = ready(10_000); // 1 % fee
+    let claims = [claim(&xs[0], 1, 10_000, MODE_BOTH), claim(&xs[1], 1, 10_000, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    assert_eq!(b, 1);
+    let fee = DENOM / 100;
+    assert_eq!(w.balance(&addr(RECIPIENT)), 2 * (DENOM - fee));
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 2 * BOND_B, 10 * DENOM - 2 * (DENOM - fee)));
+    assert_eq!(w.balance(&addr(HPOOL)), 2 * DENOM + 10 * DENOM + 10 * DENOM - 2 * (DENOM - fee));
+    // Pending notes cannot go through path A, and are not spent yet.
+    let mut x = both(&mut w, &[hnote(1), hnote(2)], 0, to(ATTACKER));
+    x.ext = to(ATTACKER);
+    assert_eq!(err(withdraw(&mut w, &x)), "Note pending in a fast-path claim");
+    assert!(!bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&xs[0].nullifier)));
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &claims[..78], true)), "Classic key not free");
+    // The window, then finalization.
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Challenge window not over");
+    w.time += WIN;
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 10 * DENOM + 2 * fee));
+    assert!(bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&xs[0].nullifier)));
+    assert!(bool_view(&mut w, "isClassicSpent(uint256)", &xs[1].c_null));
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Batch already finalized");
+    let x = both(&mut w, &[hnote(1), hnote(2)], 1, to(ATTACKER));
+    assert_eq!(err(withdraw(&mut w, &x)), "Note already spent (classic part)");
+    // The pool holds exactly the relayer's stake and vault now.
+    assert_eq!(w.balance(&addr(HPOOL)), 10 * DENOM + 10 * DENOM + 2 * fee);
+}
+
+#[test]
+fn unfronted_claims_pay_at_finalization() {
+    let (mut w, _, xs) = ready(10_000);
+    let claims = claim(&xs[0], 1, 10_000, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    assert_eq!(w.balance(&addr(RECIPIENT)), 0);
+    let before = w.balance(&addr(RELAYER));
+    w.time += WIN;
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM - DENOM / 100);
+    assert_eq!(w.balance(&addr(RELAYER)), before + DENOM / 100);
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 10 * DENOM));
+}
+
+#[test]
+fn claim_batch_refusals() {
+    let (mut w, _, xs) = ready(0);
+    let good = claim(&xs[0], 1, 0, MODE_BOTH);
+    assert_eq!(err(claim_batch_raw(&mut w, OTHER_RELAYER, &good, false)), "Not a registered relayer");
+    register(&mut w, OTHER_RELAYER);
+    assert_eq!(err(claim_batch_raw(&mut w, OTHER_RELAYER, &good, false)), "Claim names another relayer");
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &good[..77], false)), "Bad claims");
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &[], false)), "Bad claims");
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &good.repeat(33), false)), "Too many claims");
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &good.repeat(2), false)), "Duplicate classic key");
+    let mut c = good.clone();
+    c[32..36].copy_from_slice(&2u32.to_be_bytes());
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &c, false)), "No such deposit");
+    let mut c = good.clone();
+    c[56..60].copy_from_slice(&1_000_001u32.to_be_bytes());
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &c, false)), "Fee exceeds denomination");
+    let mut c = good.clone();
+    c[16..32].copy_from_slice(&[0; 16]);
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &c, false)), "Classic key does not fit the mode");
+    let mut c = good.clone();
+    c[36..56].copy_from_slice(&[0; 20]);
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &c, false)), "Zero recipient");
+    // Stake: 10 coins, 1 per claim: an 11th pending claim is refused.
+    let many: Vec<u8> = (0..11u8).flat_map(|i| {
+        let mut c = good.clone();
+        c[0] = i;
+        c[16] = i;
+        c
+    }).collect();
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &many, false)), "Not enough free stake");
+    // Vault: 10 coins, 10 fronted claims pass, the vault is then empty.
+    claim_batch(&mut w, RELAYER, &many[..78 * 10], true).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1).2, 0);
+    // A note already spent on path A cannot be claimed.
+    let (mut w, _, xs) = ready(0);
+    let x = both(&mut w, &[hnote(1), hnote(2)], 0, to(RECIPIENT));
+    withdraw(&mut w, &x).unwrap();
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &claim(&xs[0], 1, 0, MODE_BOTH), false)), "Classic key not free");
+}
+
+#[test]
+fn a_valid_claim_challenged_is_defended_by_anyone_with_its_proofs() {
+    let (mut w, _, xs) = ready(10_000);
+    let claims = [claim(&xs[0], 1, 10_000, MODE_BOTH), claim(&xs[1], 1, 10_000, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    w.time += 3600;
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C - 1, challenge_call(b, &claims, 1, fast::KIND_INVALID))), "Wrong challenge bond");
+    let mut wrong = claims.clone();
+    wrong[0] ^= 1;
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b, &wrong, 1, fast::KIND_INVALID))), "Claims do not match the batch");
+    challenge(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(err(challenge(&mut w, b, &claims, 1)), "Claim already challenged");
+    // The window is over for new challenges; this one still runs its defence window.
+    w.time += WIN - 3600;
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Open challenges");
+    assert_eq!(err(challenge(&mut w, b, &claims, 0)), "Challenge window over");
+    // Wrong defences.
+    assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &xs[0])), "Classic nullifier does not match the claim");
+    let mut x = both(&mut w, &[hnote(1), hnote(2)], 1, claim_ext(ATTACKER, 10_000));
+    assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &x)), "Invalid classic proof");
+    x.c_null = fe(77);
+    assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &x)), "Classic nullifier does not match the claim");
+    let mut y = both(&mut w, &[hnote(1), hnote(2)], 1, claim_ext(RECIPIENT, 10_000));
+    y.c_root = fe(3);
+    assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &y)), "Roots do not match the deposit");
+    assert_eq!(err(defend(&mut w, USER, b, 0, &claims, &xs[0])), "Claim not challenged");
+    // The right one, by someone else than the relayer: the challenge bond goes to the defender.
+    let before = w.balance(&addr(USER));
+    defend(&mut w, USER, b, 1, &claims, &xs[1]).unwrap();
+    assert_eq!(w.balance(&addr(USER)), before + BOND_C);
+    assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &xs[1])), "Claim not challenged");
+    finalize(&mut w, b, &claims).unwrap();
+    assert!(bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&xs[1].nullifier)));
+}
+
+#[test]
+fn a_false_claim_is_cancelled_and_its_stake_goes_to_the_watcher() {
+    let (mut w, _, xs) = ready(0);
+    // A claim for a note nobody withdrew: made-up keys.
+    let mut false_claim = claim(&xs[0], 1, 0, MODE_BOTH);
+    false_claim[..32].copy_from_slice(&[0x55; 32]);
+    false_claim[36..56].copy_from_slice(&addr(ATTACKER));
+    let claims = [claim(&xs[1], 1, 0, MODE_BOTH), false_claim].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    challenge(&mut w, b, &claims, 1).unwrap();
+    w.time += WIN - 1;
+    assert_eq!(err(expire(&mut w, b, &claims, 1)), "Defence window not over");
+    w.time += 1;
+    assert_eq!(err(defend(&mut w, RELAYER, b, 1, &claims, &xs[1])), "Defence window over");
+    let before = w.balance(&addr(WATCHER));
+    expire(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_C);
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, BOND_B, 10 * DENOM));
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(w.balance(&addr(ATTACKER)), 1000 * DENOM);
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 10 * DENOM));
+    // The honest note 0 is untouched: it still withdraws on path A.
+    let x = both(&mut w, &[hnote(1), hnote(2)], 0, to(USER));
+    withdraw(&mut w, &x).unwrap();
+}
+
+#[test]
+fn a_valid_claim_nobody_defends_frees_the_note_and_the_front_is_the_relayers_loss() {
+    let (mut w, notes, xs) = ready(0);
+    let claims = claim(&xs[0], 1, 0, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+    challenge(&mut w, b, &claims, 0).unwrap();
+    w.time += WIN;
+    expire(&mut w, b, &claims, 0).unwrap();
+    w.time += WIN;
+    finalize(&mut w, b, &claims).unwrap();
+    // The vault paid and gets nothing back; the pool's deposits are whole: both notes still withdraw.
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 9 * DENOM));
+    for i in 0..2 {
+        let x = both(&mut w, &notes, i, to(USER));
+        withdraw(&mut w, &x).unwrap();
+    }
+}
+
+#[test]
+fn claims_follow_the_mode() {
+    let (mut w, notes, _) = ready(0);
+    change(&mut w, KIND_MODE, word_u64(MODE_PQ as u64));
+    let full = both(&mut w, &notes, 0, claim_ext(RECIPIENT, 0));
+    let mut x = drop_classic(both(&mut w, &notes, 0, claim_ext(RECIPIENT, 0)));
+    // The defence names both roots of the deposit (spec §4), whatever the mode.
+    x.c_root = full.c_root;
+    let c = claim(&x, 1, 0, MODE_BOTH);
+    assert_eq!(err(claim_batch_raw(&mut w, RELAYER, &c, false)), "Classic key does not fit the mode");
+    let c = claim(&x, 1, 0, MODE_PQ);
+    let b = claim_batch(&mut w, RELAYER, &c, false).unwrap();
+    challenge(&mut w, b, &c, 0).unwrap();
+    // Mode PQ: the defence needs only the STARK proof.
+    defend(&mut w, USER, b, 0, &c, &x).unwrap();
+    w.time += WIN;
+    finalize(&mut w, b, &c).unwrap();
+    assert!(bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&x.nullifier)));
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+}
+
+/// Decision of 28 December 2026 (spec §8): a challenge over a missing proof takes bond M, about the cost of posting
+/// the defence; a defended one pays M to the defender and counts against the relayer in public.
+#[test]
+fn a_challenge_over_a_missing_proof_pays_only_the_posting_and_is_counted() {
+    let (mut w, _, xs) = ready(0);
+    let claims = [claim(&xs[0], 1, 0, MODE_BOTH), claim(&xs[1], 1, 0, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b, &claims, 0, fast::KIND_MISSING))), "Wrong challenge bond");
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_M, challenge_call(b, &claims, 0, 3))), "Unknown kind of challenge");
+    challenge_missing(&mut w, b, &claims, 0).unwrap();
+    challenge_missing(&mut w, b, &claims, 1).unwrap();
+    let mut c = sel("claimState(uint256,uint256)");
+    c.extend(word_u64(b));
+    c.extend(word_u64(0));
+    let st = fcall(&mut w, USER, 0, c).unwrap();
+    assert_eq!(Args { data: &st }.u64(2).unwrap(), fast::CLAIM_CHALLENGED as u64);
+    assert_eq!(Args { data: &st }.u64(3).unwrap(), fast::KIND_MISSING as u64);
+    // The relayer posts the proof: it gets M, which pays its posting, and its count goes up.
+    let before = w.balance(&addr(RELAYER));
+    defend(&mut w, RELAYER, b, 0, &claims, &xs[0]).unwrap();
+    assert_eq!(w.balance(&addr(RELAYER)), before + BOND_M);
+    let missing = |w: &mut World| {
+        let mut c = sel("relayer(uint256)");
+        c.extend(word_u64(1));
+        let out = fcall(w, USER, 0, c).unwrap();
+        Args { data: &out }.u64(4).unwrap()
+    };
+    assert_eq!(missing(&mut w), 1);
+    // Nobody posts the second: the claim is cancelled, the watcher gets B and its M back.
+    w.time += WIN;
+    let before = w.balance(&addr(WATCHER));
+    expire(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_M);
+    assert_eq!(missing(&mut w), 1);
+    finalize(&mut w, b, &claims).unwrap();
+}
+
+#[test]
+fn a_kind_of_challenge_without_its_bond_is_off() {
+    let (mut w, _, xs) = ready(0);
+    w.s.storage.insert((addr(HREG), word_u64(hr::SLOT_BOND_M)), [0; 32]);
+    let claims = claim(&xs[0], 1, 0, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    assert_eq!(err(fcall(&mut w, WATCHER, 0, challenge_call(b, &claims, 0, fast::KIND_MISSING))), "Challenge kind off");
+}
+
+/// Bonds change through the registry's timelock (decision of 28 December 2026); M <= C < B always holds, and a
+/// batch or challenge keeps the bonds it started with.
+#[test]
+fn bonds_change_through_the_timelock_and_running_claims_keep_theirs() {
+    use latheon_pq_pool::hybrid_registry::{KIND_BOND_B, KIND_BOND_C, KIND_BOND_M};
+    let (mut w, _, xs) = ready(0);
+    let claims = claim(&xs[0], 1, 0, MODE_BOTH);
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    challenge(&mut w, b, &claims, 0).unwrap();
+    // Out of range, or breaking M <= C < B at execution.
+    assert_eq!(err(propose(&mut w, KIND_BOND_C, [0; 32])), "Bond out of range");
+    assert_eq!(err(propose(&mut w, KIND_BOND_B, [0xff; 32])), "Bond out of range");
+    assert_eq!(err(reg(&mut w, USER, "propose(uint8,uint256)", KIND_BOND_C, Some(u128_word(1)))), "Not the admin");
+    propose(&mut w, KIND_BOND_C, u128_word(BOND_B)).unwrap();
+    w.time += DELAY;
+    assert_eq!(err(execute(&mut w, KIND_BOND_C)), "Bonds must keep M <= C < B");
+    reg(&mut w, ADMIN, "cancel(uint8)", KIND_BOND_C, None).unwrap();
+    // B to 3, then C to 2, M to 2: each step keeps the rule.
+    change(&mut w, KIND_BOND_B, u128_word(3 * DENOM));
+    change(&mut w, KIND_BOND_C, u128_word(2 * DENOM));
+    change(&mut w, KIND_BOND_M, u128_word(2 * DENOM));
+    let out = w.call(addr(USER), addr(HREG), 0, &sel("bonds()")).unwrap();
+    assert_eq!(out, [u128_word(2 * DENOM), u128_word(3 * DENOM), u128_word(2 * DENOM)].concat());
+    let out = fcall(&mut w, USER, 0, sel("fastPathParams()")).unwrap();
+    assert_eq!(out[64..], [u128_word(2 * DENOM), u128_word(3 * DENOM), u128_word(2 * DENOM)].concat());
+    // The running challenge pays back its own bond, and the batch releases its own stake.
+    let before = w.balance(&addr(WATCHER));
+    expire(&mut w, b, &claims, 0).unwrap();
+    assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_C);
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 10 * DENOM));
+    // A new batch locks the new B and a new challenge takes the new C.
+    let b2 = claim_batch(&mut w, RELAYER, &claim(&xs[1], 1, 0, MODE_BOTH), false).unwrap();
+    assert_eq!(relayer_funds(&mut w, 1).1, 3 * DENOM);
+    assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID))), "Wrong challenge bond");
+    fcall(&mut w, WATCHER, 2 * DENOM, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID)).unwrap();
 }

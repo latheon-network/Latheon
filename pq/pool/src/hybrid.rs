@@ -48,10 +48,8 @@ const SLOT_FILLED: u64 = 16; // post-quantum level i: 16 + 2i and 17 + 2i
 const SLOT_C_FILLED: u64 = 64; // classic level i: 64 + i
 // Sets: key = keccak256(tag || value), value 1. Post-quantum values are nine big-endian u32, classic ones a word.
 const SET_ROOT: u8 = 1;
-const SET_NULLIFIER: u8 = 2;
 const SET_COMMITMENT: u8 = 3;
 const SET_C_ROOT: u8 = 4;
-const SET_C_NULLIFIER: u8 = 5;
 const SET_C_COMMITMENT: u8 = 6;
 
 pub mod sel {
@@ -103,26 +101,26 @@ const W_EXT: usize = W_NULL + D;
 const W_C_PROOF: usize = W_EXT + 5;
 const W_PROOF_OFFSET: usize = W_C_PROOF + 8;
 
-fn slot(n: u64) -> Word {
+pub(crate) fn slot(n: u64) -> Word {
     word_u64(n)
 }
 
-type R = Result<Vec<u8>, Vec<u8>>;
+pub(crate) type R = Result<Vec<u8>, Vec<u8>>;
 
-fn fail<T>(msg: &str) -> Result<T, Vec<u8>> {
+pub(crate) fn fail<T>(msg: &str) -> Result<T, Vec<u8>> {
     Err(error(msg))
 }
 
-fn require(ok: bool, msg: &str) -> Result<(), Vec<u8>> {
+pub(crate) fn require(ok: bool, msg: &str) -> Result<(), Vec<u8>> {
     if ok { Ok(()) } else { fail(msg) }
 }
 
-fn is_zero(w: &[u8]) -> bool {
+pub(crate) fn is_zero(w: &[u8]) -> bool {
     w.iter().all(|&b| b == 0)
 }
 
 /// a - b for big-endian 256-bit words with a >= b.
-fn sub(a: &Word, b: &Word) -> Word {
+pub(crate) fn sub(a: &Word, b: &Word) -> Word {
     let mut out = [0u8; 32];
     let mut borrow = 0i16;
     for (o, (x, y)) in out.iter_mut().zip(a.iter().zip(b)).rev() {
@@ -136,7 +134,7 @@ fn sub(a: &Word, b: &Word) -> Word {
     out
 }
 
-fn digest_bytes(d: &Digest) -> [u8; 4 * D] {
+pub(crate) fn digest_bytes(d: &Digest) -> [u8; 4 * D] {
     let mut b = [0u8; 4 * D];
     for (i, x) in d.iter().enumerate() {
         put(&mut b, 4 * i, &x.to_be_bytes());
@@ -155,40 +153,98 @@ fn encode_ctx(tag: &[u8], chain: &Word, this: &Address) -> [u8; 160] {
     e
 }
 
-struct Pool<'h, H: Host> {
-    h: &'h mut H,
+pub(crate) struct Pool<'h, H: Host> {
+    pub(crate) h: &'h mut H,
+}
+
+/// The public values and proofs of one withdrawal.
+pub(crate) struct Parts<'a> {
+    pub(crate) c_root: Word,
+    pub(crate) c_null: Word,
+    pub(crate) root: Digest,
+    pub(crate) nullifier: Digest,
+    pub(crate) c_proof: &'a [u8],
+    pub(crate) proof: &'a [u8],
+}
+
+/// Nullifier keys (`docs/pq-fast-path-spec.md` §3): the first 16 bytes of keccak256 of the nullifier.
+pub(crate) type Key = [u8; 16];
+pub(crate) const KEY_PQ: u8 = 7;
+pub(crate) const KEY_CLASSIC: u8 = 8;
+/// Key states: free, pending in batch b (1 <= b < KEY_SPENT), spent.
+pub(crate) const KEY_FREE: u64 = 0;
+pub(crate) const KEY_SPENT: u64 = u64::MAX;
+
+pub(crate) fn pq_key<H: Host>(h: &H, n: &Digest) -> Key {
+    take(&h.keccak(&digest_bytes(n)), 0)
+}
+
+pub(crate) fn classic_key<H: Host>(h: &H, n: &Word) -> Key {
+    take(&h.keccak(n), 0)
 }
 
 /// What the registry says, read once per withdrawal.
-struct Settings {
-    pq: Address,
-    classic: Address,
-    mode: u8,
+pub(crate) struct Settings {
+    pub(crate) pq: Address,
+    pub(crate) classic: Address,
+    pub(crate) mode: u8,
 }
 
 impl<H: Host> Pool<'_, H> {
-    fn load_u64(&mut self, n: u64) -> u64 {
+    pub(crate) fn load_u64(&mut self, n: u64) -> u64 {
         let w = self.h.load(&slot(n));
         u64::from_be_bytes(take(&w, 24))
     }
-    fn load_address(&mut self, n: u64) -> Address {
+    pub(crate) fn load_address(&mut self, n: u64) -> Address {
         take(&self.h.load(&slot(n)), 12)
     }
-    fn key(&self, tag: u8, value: &[u8]) -> Word {
+    pub(crate) fn key(&self, tag: u8, value: &[u8]) -> Word {
         let mut b = [0u8; 1 + 4 * D];
         b[0] = tag;
         put(&mut b, 1, value);
         self.h.keccak(b.get(..1 + value.len()).unwrap_or(&b))
     }
-    fn in_set(&mut self, tag: u8, value: &[u8]) -> bool {
+    pub(crate) fn in_set(&mut self, tag: u8, value: &[u8]) -> bool {
         let k = self.key(tag, value);
         !is_zero(&self.h.load(&k))
     }
-    fn add_to_set(&mut self, tag: u8, value: &[u8]) {
+    pub(crate) fn add_to_set(&mut self, tag: u8, value: &[u8]) {
         let k = self.key(tag, value);
         self.h.store(&k, &word_u64(1));
     }
-    fn load_digest(&mut self, n: u64) -> Digest {
+    fn key_slot(&self, tag: u8, k: &Key) -> Word {
+        let mut b = [0u8; 17];
+        b[0] = tag;
+        put(&mut b, 1, k);
+        self.h.keccak(&b)
+    }
+    pub(crate) fn key_state(&mut self, tag: u8, k: &Key) -> u64 {
+        let s = self.key_slot(tag, k);
+        u64::from_be_bytes(take(&self.h.load(&s), 24))
+    }
+    pub(crate) fn set_key(&mut self, tag: u8, k: &Key, state: u64) {
+        let s = self.key_slot(tag, k);
+        self.h.store(&s, &word_u64(state));
+    }
+    /// keccak256(9 || deposit index): the hash of both roots after that deposit (spec §4).
+    fn roots_slot(&self, index: u64) -> Word {
+        let mut b = [0u8; 9];
+        b[0] = 9;
+        put(&mut b, 1, &index.to_be_bytes());
+        self.h.keccak(&b)
+    }
+    pub(crate) fn roots_hash(&mut self, index: u64) -> Word {
+        let s = self.roots_slot(index);
+        self.h.load(&s)
+    }
+    pub(crate) fn hash_roots(&self, c_root: &Word, root: &Digest) -> Word {
+        let mut b = [0u8; 32 + 4 * D];
+        put(&mut b, 0, c_root);
+        put(&mut b, 32, &digest_bytes(root));
+        self.h.keccak(&b)
+    }
+
+    pub(crate) fn load_digest(&mut self, n: u64) -> Digest {
         let (a, b) = (self.h.load(&slot(n)), self.h.load(&slot(n + 1)));
         let mut d = [0u32; D];
         for (i, x) in d.iter_mut().take(8).enumerate() {
@@ -197,7 +253,7 @@ impl<H: Host> Pool<'_, H> {
         d[8] = u32::from_be_bytes(take(&b, 28));
         d
     }
-    fn store_digest(&mut self, n: u64, d: &Digest) {
+    pub(crate) fn store_digest(&mut self, n: u64, d: &Digest) {
         let mut a = [0u8; 32];
         for (i, x) in d.iter().take(8).enumerate() {
             put(&mut a, 4 * i, &x.to_be_bytes());
@@ -206,55 +262,55 @@ impl<H: Host> Pool<'_, H> {
         self.h.store(&slot(n + 1), &word_u64(d[8] as u64));
     }
 
-    fn denomination(&mut self) -> Word {
+    pub(crate) fn denomination(&mut self) -> Word {
         self.h.load(&slot(SLOT_DENOMINATION))
     }
-    fn payout_gas(&mut self) -> u64 {
+    pub(crate) fn payout_gas(&mut self) -> u64 {
         match self.load_u64(SLOT_PAYOUT_GAS) {
             0 => INITIAL_PAYOUT_GAS,
             g => g,
         }
     }
-    fn next_index(&mut self) -> u32 {
+    pub(crate) fn next_index(&mut self) -> u32 {
         self.load_u64(SLOT_NEXT_INDEX) as u32
     }
-    fn current_root(&mut self) -> Digest {
+    pub(crate) fn current_root(&mut self) -> Digest {
         if self.next_index() == 0 {
             ZEROS[DEPTH]
         } else {
             self.load_digest(SLOT_ROOT)
         }
     }
-    fn classic_root(&mut self) -> Word {
+    pub(crate) fn classic_root(&mut self) -> Word {
         if self.next_index() == 0 {
             bn254::word_of(&C_ZEROS[bn254::DEPTH])
         } else {
             self.h.load(&slot(SLOT_C_ROOT))
         }
     }
-    fn is_known_root(&mut self, r: &Digest) -> bool {
+    pub(crate) fn is_known_root(&mut self, r: &Digest) -> bool {
         *r == ZEROS[DEPTH] || self.in_set(SET_ROOT, &digest_bytes(r))
     }
-    fn is_known_classic_root(&mut self, r: &Word) -> bool {
+    pub(crate) fn is_known_classic_root(&mut self, r: &Word) -> bool {
         *r == bn254::word_of(&C_ZEROS[bn254::DEPTH]) || self.in_set(SET_C_ROOT, r)
     }
 
-    fn chain(&mut self) -> Word {
+    pub(crate) fn chain(&mut self) -> Word {
         self.h.load(&slot(SLOT_CHAIN_ID))
     }
     /// limbs(keccak256(abi.encode("latheon.pq.ctx", deployChainId, address(this)))), as stage 2.
-    fn ctx(&mut self) -> Digest {
+    pub(crate) fn ctx(&mut self) -> Digest {
         let e = encode_ctx(b"latheon.pq.ctx", &self.chain(), &self.h.this());
         limbs(&self.h.keccak(&e))
     }
     /// keccak256(abi.encode("latheon.v8.ctx", deployChainId, address(this))) mod p, as V8.1.
-    fn classic_ctx(&mut self) -> Word {
+    pub(crate) fn classic_ctx(&mut self) -> Word {
         let e = encode_ctx(b"latheon.v8.ctx", &self.chain(), &self.h.this());
         bn254::reduce(&self.h.keccak(&e))
     }
 
     /// Poseidon(a, b) over BN254 by the deployed hasher.
-    fn classic_hash(&mut self, hasher: &Address, a: &Word, b: &Word) -> Result<Word, Vec<u8>> {
+    pub(crate) fn classic_hash(&mut self, hasher: &Address, a: &Word, b: &Word) -> Result<Word, Vec<u8>> {
         let mut call = [0u8; 68];
         put(&mut call, 0, &sel::CLASSIC_HASH);
         put(&mut call, 4, a);
@@ -265,7 +321,7 @@ impl<H: Host> Pool<'_, H> {
         }
     }
 
-    fn insert(&mut self, c_leaf: &Word, leaf: &Digest) -> Result<u32, Vec<u8>> {
+    pub(crate) fn insert(&mut self, c_leaf: &Word, leaf: &Digest) -> Result<u32, Vec<u8>> {
         let idx = self.next_index();
         require((idx as u64) < 1u64 << DEPTH, "Tree is full")?;
         let hasher = self.load_address(SLOT_CLASSIC_HASHER);
@@ -290,12 +346,15 @@ impl<H: Host> Pool<'_, H> {
         self.add_to_set(SET_ROOT, &digest_bytes(&cur));
         self.h.store(&slot(SLOT_C_ROOT), &c_cur);
         self.add_to_set(SET_C_ROOT, &c_cur);
+        let rs = self.roots_slot(idx as u64);
+        let rh = self.hash_roots(&c_cur, &cur);
+        self.h.store(&rs, &rh);
         self.h
             .store(&slot(SLOT_NEXT_INDEX), &word_u64(idx as u64 + 1));
         Ok(idx)
     }
 
-    fn deposit(&mut self, a: &Args) -> R {
+    pub(crate) fn deposit(&mut self, a: &Args) -> R {
         require(a.len_is(1 + D), "Bad calldata")?;
         let cc = a.word(0).ok_or_else(|| error("Bad calldata"))?;
         let c = a
@@ -329,7 +388,7 @@ impl<H: Host> Pool<'_, H> {
         Ok(Vec::new())
     }
 
-    fn settings(&mut self) -> Result<Settings, Vec<u8>> {
+    pub(crate) fn settings(&mut self) -> Result<Settings, Vec<u8>> {
         let registry = self.load_address(SLOT_REGISTRY);
         let failed = || error("Registry call failed");
         let ret = self
@@ -350,7 +409,7 @@ impl<H: Host> Pool<'_, H> {
         Ok(Settings { pq, classic, mode })
     }
 
-    fn verify_pq(&mut self, verifier: &Address, public: &[u32], proof: &[u8]) -> bool {
+    pub(crate) fn verify_pq(&mut self, verifier: &Address, public: &[u32], proof: &[u8]) -> bool {
         let n = public.len();
         let mut call = Vec::with_capacity(4 + 32 * (6 + n) + proof.len() + 32);
         call.extend(sel::VERIFY_PQ);
@@ -368,7 +427,7 @@ impl<H: Host> Pool<'_, H> {
     }
 
     /// verifyProof(pA, pB, pC, [root, nullifier, ctx, extDataHash]) on the V8.1 Groth16 verifier.
-    fn verify_classic(&mut self, verifier: &Address, proof: &[u8], public: [&Word; 4]) -> bool {
+    pub(crate) fn verify_classic(&mut self, verifier: &Address, proof: &[u8], public: [&Word; 4]) -> bool {
         let mut call = Vec::with_capacity(4 + 32 * 12);
         call.extend(sel::VERIFY_CLASSIC);
         call.extend(proof);
@@ -376,6 +435,44 @@ impl<H: Host> Pool<'_, H> {
             call.extend(p);
         }
         matches!(self.h.static_call(verifier, &call), Some(ret) if ret == word_bool(true))
+    }
+
+    /// Verifies the parts the caller asks for, for these public values and this ext (five words), with the
+    /// registry's verifiers: path A and the fast path's defence use exactly this.
+    pub(crate) fn verify_parts(
+        &mut self,
+        s: &Settings,
+        need_classic: bool,
+        need_pq: bool,
+        p: &Parts,
+        ext_words: &[u8],
+    ) -> Result<(), Vec<u8>> {
+        // One keccak of the call's ext, read two ways: limbs for the STARK, mod p for Groth16.
+        let ext_hash = self.h.keccak(ext_words);
+        if need_classic {
+            require(!is_zero(&s.classic), "No classic verifier")?;
+            let ctx = self.classic_ctx();
+            let ext = bn254::reduce(&ext_hash);
+            require(
+                self.verify_classic(&s.classic, p.c_proof, [&p.c_root, &p.c_null, &ctx, &ext]),
+                "Invalid classic proof",
+            )?;
+        }
+        if need_pq {
+            require(!is_zero(&s.pq), "No post-quantum verifier")?;
+            let ctx = self.ctx();
+            let ext = limbs(&ext_hash);
+            let mut public = [0u32; 4 * D];
+            for (v, x) in public
+                .iter_mut()
+                .zip(p.root.iter().chain(&p.nullifier).chain(&ctx).chain(&ext))
+            {
+                *v = *x;
+            }
+            require(self.verify_pq(&s.pq, &public, p.proof), "Invalid proof")?;
+        }
+
+        Ok(())
     }
 
     fn withdraw(&mut self, a: &Args) -> R {
@@ -428,51 +525,29 @@ impl<H: Host> Pool<'_, H> {
                 "Unknown classic root",
             )?;
             require(bn254::below_p(&c_null), "Classic nullifier out of range")?;
-            require(
-                !self.in_set(SET_C_NULLIFIER, &c_null),
-                "Note already spent (classic part)",
-            )?;
+            let state = self.key_state(KEY_CLASSIC, &classic_key(self.h, &c_null));
+            require(state != KEY_SPENT, "Note already spent (classic part)")?;
+            require(state == KEY_FREE, "Note pending in a fast-path claim")?;
         }
         if need_pq {
             require(self.is_known_root(&root), "Unknown root")?;
-            require(
-                !self.in_set(SET_NULLIFIER, &digest_bytes(&nullifier)),
-                "Note already spent",
-            )?;
+            let state = self.key_state(KEY_PQ, &pq_key(self.h, &nullifier));
+            require(state != KEY_SPENT, "Note already spent")?;
+            require(state == KEY_FREE, "Note pending in a fast-path claim")?;
         }
 
-        // One keccak of the call's ext, read two ways: limbs for the STARK, mod p for Groth16.
         let ext_words = a.data.get(32 * W_EXT..32 * (W_EXT + 5)).ok_or_else(bad)?;
-        let ext_hash = self.h.keccak(ext_words);
-        if need_classic {
-            require(!is_zero(&s.classic), "No classic verifier")?;
-            let ctx = self.classic_ctx();
-            let ext = bn254::reduce(&ext_hash);
-            require(
-                self.verify_classic(&s.classic, c_proof, [&c_root, &c_null, &ctx, &ext]),
-                "Invalid classic proof",
-            )?;
-        }
-        if need_pq {
-            require(!is_zero(&s.pq), "No post-quantum verifier")?;
-            let ctx = self.ctx();
-            let ext = limbs(&ext_hash);
-            let mut public = [0u32; 4 * D];
-            for (p, x) in public
-                .iter_mut()
-                .zip(root.iter().chain(&nullifier).chain(&ctx).chain(&ext))
-            {
-                *p = *x;
-            }
-            require(self.verify_pq(&s.pq, &public, proof), "Invalid proof")?;
-        }
+        let parts = Parts { c_root, c_null, root, nullifier, c_proof, proof };
+        self.verify_parts(&s, need_classic, need_pq, &parts, ext_words)?;
 
         // Effects before the transfers, written through before the first outgoing call.
         if need_classic {
-            self.add_to_set(SET_C_NULLIFIER, &c_null);
+            let k = classic_key(self.h, &c_null);
+            self.set_key(KEY_CLASSIC, &k, KEY_SPENT);
         }
         if need_pq {
-            self.add_to_set(SET_NULLIFIER, &digest_bytes(&nullifier));
+            let k = pq_key(self.h, &nullifier);
+            self.set_key(KEY_PQ, &k, KEY_SPENT);
         }
         self.h.flush();
 
@@ -501,12 +576,12 @@ impl<H: Host> Pool<'_, H> {
         Ok(Vec::new())
     }
 
-    fn only_guardian(&mut self) -> Result<(), Vec<u8>> {
+    pub(crate) fn only_guardian(&mut self) -> Result<(), Vec<u8>> {
         let g = self.load_address(SLOT_GUARDIAN);
         require(!is_zero(&g) && self.h.sender() == g, "Not the guardian")
     }
 
-    fn set_deposits_paused(&mut self, a: &Args) -> R {
+    pub(crate) fn set_deposits_paused(&mut self, a: &Args) -> R {
         let paused = a
             .bool(0)
             .filter(|_| a.len_is(1))
@@ -518,7 +593,7 @@ impl<H: Host> Pool<'_, H> {
         Ok(Vec::new())
     }
 
-    fn raise_payout_gas(&mut self, a: &Args) -> R {
+    pub(crate) fn raise_payout_gas(&mut self, a: &Args) -> R {
         let g = a
             .u64(0)
             .filter(|_| a.len_is(1))
@@ -571,6 +646,11 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
     let a = Args {
         data: input.get(4..).unwrap_or(&[]),
     };
+    if let Some(r) = crate::hybrid_fast::run(&mut p, s, &a) {
+        let out = r?;
+        p.h.flush();
+        return Ok(out);
+    }
     if s != sel::DEPOSIT {
         require(is_zero(&p.h.value()), "Not payable")?;
     }
@@ -606,7 +686,10 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
         sel::CLASSIC_CTX => empty(&a).map(|_| p.classic_ctx().to_vec()),
         sel::IS_KNOWN_ROOT => one_digest(&a).map(|d| word_bool(p.is_known_root(&d)).to_vec()),
         sel::IS_SPENT => {
-            one_digest(&a).map(|d| word_bool(p.in_set(SET_NULLIFIER, &digest_bytes(&d))).to_vec())
+            one_digest(&a).map(|d| {
+                let k = pq_key(p.h, &d);
+                word_bool(p.key_state(KEY_PQ, &k) == KEY_SPENT).to_vec()
+            })
         }
         sel::COMMITMENT_IN_POOL => {
             one_digest(&a).map(|d| word_bool(p.in_set(SET_COMMITMENT, &digest_bytes(&d))).to_vec())
@@ -615,7 +698,10 @@ pub fn run<H: Host>(h: &mut H, input: &[u8]) -> R {
             one_word(&a).map(|w| word_bool(p.is_known_classic_root(&w)).to_vec())
         }
         sel::IS_CLASSIC_SPENT => {
-            one_word(&a).map(|w| word_bool(p.in_set(SET_C_NULLIFIER, &w)).to_vec())
+            one_word(&a).map(|w| {
+                let k = classic_key(p.h, &w);
+                word_bool(p.key_state(KEY_CLASSIC, &k) == KEY_SPENT).to_vec()
+            })
         }
         sel::CLASSIC_COMMITMENT_IN_POOL => {
             one_word(&a).map(|w| word_bool(p.in_set(SET_C_COMMITMENT, &w)).to_vec())

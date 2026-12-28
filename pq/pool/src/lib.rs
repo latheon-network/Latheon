@@ -11,6 +11,7 @@ pub mod classic_constants;
 pub mod hash;
 pub mod host;
 pub mod hybrid;
+pub mod hybrid_fast;
 pub mod hybrid_registry;
 pub mod hybrid_router;
 pub mod pool;
