@@ -1,0 +1,83 @@
+{"step":"deploy post-quantum verifier (stage 2)","gasUsed":126066310,"gasUsedForL1":122720000,"l2":3346310,"gasLimit":183362900,"status":"0x1","codeBytes":15229}
+{"step":"activate post-quantum verifier (stage 2)","gasUsed":5050654,"gasUsedForL1":1256000,"l2":3794654,"gasLimit":7139346,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV6","gasUsed":13627438,"gasUsedForL1":13216000,"l2":411438,"gasLimit":20210724,"status":"0x1"}
+{"step":"deploy PoseidonT3 (classic hasher)","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"gasLimit":94995344,"status":"0x1"}
+{"step":"deploy hybrid registry","gasUsed":45796821,"gasUsedForL1":44472000,"l2":1324821,"gasLimit":66803560,"status":"0x1","codeBytes":5364}
+{"step":"activate hybrid registry","gasUsed":4472230,"gasUsedForL1":1256000,"l2":3216230,"gasLimit":6381427,"status":"0x1"}
+{"step":"deploy set 1 pool 100","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 1 pool 100","gasUsed":4993326,"gasUsedForL1":1256000,"l2":3737326,"gasLimit":7064228,"status":"0x1"}
+{"step":"deploy set 1 pool 50","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 1 pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 1 pool 10","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 1 pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 1 pool 1","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"gasLimit":163728461,"status":"0x1","codeBytes":13483}
+{"step":"activate set 1 pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 1 router","gasUsed":68416238,"gasUsedForL1":66520000,"l2":1896238,"gasLimit":99648981,"status":"0x1","codeBytes":8108}
+{"step":"activate set 1 router","gasUsed":4648406,"gasUsedForL1":1256000,"l2":3392406,"gasLimit":6612273,"status":"0x1"}
+{"check":"set 1: router reports its four pools and 100/50/10/1 units; every pool names the deployed PoseidonT3","ok":true}
+{"probe":"set 1 all four pools empty: estimate 18 notes (15+1+1+1)","gas":38688145}
+{"probe":"set 1 all four pools empty: estimate 25 notes (22+1+1+1)","gas":50855754}
+{"probe":"set 1 all four pools empty: estimate 29 notes (26+1+1+1)","refused":"eth_estimateGas: execution reverted"}
+{"probe":"set 1 all four pools empty: estimate 27 notes (24+1+1+1)","gas":53983178}
+{"probe":"set 1 all four pools empty: estimate 28 notes (25+1+1+1)","refused":"eth_estimateGas: execution reverted"}
+{"check":"set 1: split(2561) = 25 + 1 + 1 + 1 notes (28)","ok":true}
+{"step":"deposit set 1 all four pools empty: 2561 (28 notes, one more)","gasUsed":52462029,"gasUsedForL1":20488000,"l2":31974029,"gasLimit":100000000,"status":"0x0","set":"set 1","units":2561,"notes":28,"split":"25+1+1+1","emptyPoolsTouched":4,"calldataBytes":9124,"estimateRefused":"eth_estimateGas: execution reverted"}
+{"check":"deposit set 1 all four pools empty: 2561 (28 notes, one more): refused by the chain, nothing deposited","ok":true}
+{"check":"set 1: split(2461) = 24 + 1 + 1 + 1 notes (27)","ok":true}
+{"step":"deposit set 1 all four pools empty: 2461 (27 notes, the most that fits)","gasUsed":51266183,"gasUsedForL1":19680000,"l2":31586183,"gasLimit":70318043,"status":"0x1","set":"set 1","units":2461,"notes":27,"split":"24+1+1+1","emptyPoolsTouched":4,"calldataBytes":8804}
+{"check":"deposit set 1 all four pools empty: 2461 (27 notes, the most that fits): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit set 1 all four pools empty: 2461 (27 notes, the most that fits): every pool's classicRoot() equals the V8 SDK tree and currentRoot() the pq/sdk tree","ok":true}
+{"check":"deposit set 1 all four pools empty: 2461 (27 notes, the most that fits): L2 gas below 32M","ok":true}
+{"check":"set 1 all four pools empty: 27 notes in all four pools fit one transaction, 28 do not","ok":true}
+{"probe":"set 1 all four pools holding notes: estimate 18 notes (15+1+1+1)","gas":34239320}
+{"probe":"set 1 all four pools holding notes: estimate 25 notes (22+1+1+1)","gas":45726042}
+{"probe":"set 1 all four pools holding notes: estimate 29 notes (26+1+1+1)","gas":53162899}
+{"probe":"set 1 all four pools holding notes: estimate 31 notes (28+1+1+1)","gas":56039810}
+{"probe":"set 1 all four pools holding notes: estimate 32 notes (29+1+1+1)","gas":58046492}
+{"check":"set 1: split(2961) = 29 + 1 + 1 + 1 notes (32)","ok":true}
+{"step":"deposit set 1 all four pools holding notes: 2961 (32 notes, the router's maximum)","gasUsed":54809963,"gasUsedForL1":22872000,"l2":31937963,"gasLimit":75402115,"status":"0x1","set":"set 1","units":2961,"notes":32,"split":"29+1+1+1","emptyPoolsTouched":0,"calldataBytes":10404}
+{"check":"deposit set 1 all four pools holding notes: 2961 (32 notes, the router's maximum): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit set 1 all four pools holding notes: 2961 (32 notes, the router's maximum): every pool's classicRoot() equals the V8 SDK tree and currentRoot() the pq/sdk tree","ok":true}
+{"check":"deposit set 1 all four pools holding notes: 2961 (32 notes, the router's maximum): L2 gas below 32M","ok":true}
+{"step":"deploy set 2 pool 100","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 2 pool 100","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 2 pool 50","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 2 pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 2 pool 10","gasUsed":112560385,"gasUsedForL1":109480000,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 2 pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 2 pool 1","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"gasLimit":163728461,"status":"0x1","codeBytes":13483}
+{"step":"activate set 2 pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 2 router","gasUsed":68416250,"gasUsedForL1":66520000,"l2":1896250,"gasLimit":99648998,"status":"0x1","codeBytes":8108}
+{"step":"activate set 2 router","note":"code already activated on this chain: no gas"}
+{"check":"set 2: router reports its four pools and 100/50/10/1 units; every pool names the deployed PoseidonT3","ok":true}
+{"check":"split(3,300) is 33 notes: over the router's limit of 32","ok":true}
+{"check":"set 2: split(355) = 3 + 1 + 0 + 5 notes (9)","ok":true}
+{"step":"deposit set 2: 355 (9 notes, three of its pools empty)","gasUsed":21389207,"gasUsedForL1":8336000,"l2":13053207,"gasLimit":29555016,"status":"0x1","set":"set 2","units":355,"notes":9,"split":"3+1+0+5","emptyPoolsTouched":3,"calldataBytes":3044}
+{"check":"deposit set 2: 355 (9 notes, three of its pools empty): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit set 2: 355 (9 notes, three of its pools empty): every pool's classicRoot() equals the V8 SDK tree and currentRoot() the pq/sdk tree","ok":true}
+{"check":"deposit set 2: 355 (9 notes, three of its pools empty): L2 gas below 32M","ok":true}
+{"check":"set 2: split(161) = 1 + 1 + 1 + 1 notes (4)","ok":true}
+{"step":"deposit set 2: 161 (4 notes)","gasUsed":11436368,"gasUsedForL1":5056000,"l2":6380368,"gasLimit":16036289,"status":"0x1","set":"set 2","units":161,"notes":4,"split":"1+1+1+1","emptyPoolsTouched":1,"calldataBytes":1444}
+{"check":"deposit set 2: 161 (4 notes): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit set 2: 161 (4 notes): every pool's classicRoot() equals the V8 SDK tree and currentRoot() the pq/sdk tree","ok":true}
+{"check":"deposit set 2: 161 (4 notes): L2 gas below 32M","ok":true}
+{"check":"set 2: split(3200) = 32 + 0 + 0 + 0 notes (32)","ok":true}
+{"step":"deposit set 2: 3,200 (32 notes of 100, the largest the router allows)","gasUsed":54169871,"gasUsedForL1":23151611,"l2":31018260,"gasLimit":73417242,"status":"0x1","set":"set 2","units":3200,"notes":32,"split":"32+0+0+0","emptyPoolsTouched":0,"calldataBytes":10404}
+{"check":"deposit set 2: 3,200 (32 notes of 100, the largest the router allows): each pool received its notes' value, the router keeps nothing","ok":true}
+{"check":"deposit set 2: 3,200 (32 notes of 100, the largest the router allows): every pool's classicRoot() equals the V8 SDK tree and currentRoot() the pq/sdk tree","ok":true}
+{"check":"deposit set 2: 3,200 (32 notes of 100, the largest the router allows): L2 gas below 32M","ok":true}
+{"step":"deploy set 3 pool 100","gasUsed":112080783,"gasUsedForL1":109000398,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 3 pool 100","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 3 pool 50","gasUsed":108481366,"gasUsedForL1":105400981,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 3 pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 3 pool 10","gasUsed":108026704,"gasUsedForL1":104946319,"l2":3080385,"gasLimit":163740733,"status":"0x1","codeBytes":13483}
+{"step":"activate set 3 pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 3 pool 1","gasUsed":107578268,"gasUsedForL1":104497899,"l2":3080369,"gasLimit":163728461,"status":"0x1","codeBytes":13483}
+{"step":"activate set 3 pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy set 3 router","gasUsed":65116158,"gasUsedForL1":63219920,"l2":1896238,"gasLimit":99648981,"status":"0x1","codeBytes":8108}
+{"step":"activate set 3 router","note":"code already activated on this chain: no gas"}
+{"check":"set 3: router reports its four pools and 100/50/10/1 units; every pool names the deployed PoseidonT3","ok":true}
+{"check":"set 3: split(3200) = 32 + 0 + 0 + 0 notes (32)","ok":true}
+{"step":"deposit set 3: 3,200 (32 notes of 100, the 100-unit pool empty)","gasUsed":53845136,"gasUsedForL1":21855709,"l2":31989427,"gasLimit":100000000,"status":"0x0","set":"set 3","units":3200,"notes":32,"split":"32+0+0+0","emptyPoolsTouched":1,"calldataBytes":10404,"estimateRefused":"eth_estimateGas: execution reverted"}
+{"check":"deposit set 3: 3,200 (32 notes of 100, the 100-unit pool empty): refused by the chain, nothing deposited","ok":true}
+{"summary":true,"chainId":"412346","hasher":"0xA6E41fFD769491a42A6e5Ce453259b93983a22EF","unitWei":"10000000000000000","largestNotesAllFourPoolsEmpty":27,"l2AtThatSize":31586183,"largestNotesPoolsHoldingNotes":32,"l2AtThatSizeWithNotes":31937963,"d355":{"ok":true,"l2":13053207},"d161":{"ok":true,"l2":6380368},"d3200":{"ok":true,"l2":31018260},"d3200EmptyPool":{"ok":false,"l2":31989427}}

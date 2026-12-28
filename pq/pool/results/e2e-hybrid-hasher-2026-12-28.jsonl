@@ -1,0 +1,156 @@
+{"step":"deploy post-quantum verifier (stage 2)","gasUsed":126066310,"gasUsedForL1":122720000,"l2":3346310,"status":"0x1","codeBytes":15229}
+{"step":"activate post-quantum verifier (stage 2)","gasUsed":5050654,"gasUsedForL1":1256000,"l2":3794654,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV6 (Groth16, development keys)","gasUsed":13627438,"gasUsedForL1":13216000,"l2":411438,"status":"0x1"}
+{"step":"deploy PoseidonT3 (classic hasher)","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"status":"0x1"}
+{"step":"deploy hybrid registry A","gasUsed":45796821,"gasUsedForL1":44472000,"l2":1324821,"status":"0x1","codeBytes":5364}
+{"step":"activate hybrid registry A","gasUsed":4472230,"gasUsedForL1":1256000,"l2":3216230,"status":"0x1"}
+{"check":"PoseidonT3.hash([1, 2]) = V8 SDK hash2(1, 2)","ok":true}
+{"step":"deploy hybrid pool A","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"status":"0x1","codeBytes":13483}
+{"step":"activate hybrid pool A","gasUsed":4993326,"gasUsedForL1":1256000,"l2":3737326,"status":"0x1"}
+{"check":"registry: verifiers() = (PQ verifier, Groth16 verifier, mode BOTH)","ok":true}
+{"check":"registry: delay() = 604800, singleModesUsed() = 0","ok":true}
+{"check":"pool: denomination, registry, guardian, deployChainId, classicHasher","ok":true}
+{"check":"pool: mode() = BOTH","ok":true}
+{"step":"deploy hybrid pool without slot 10","gasUsed":112337877,"gasUsedForL1":109280000,"l2":3057877,"status":"0x1","codeBytes":13483}
+{"step":"activate hybrid pool without slot 10","note":"code already activated on this chain: no gas"}
+{"check":"a pool without slot 10 (hasher) answers \"Not initialised\"","ok":true}
+{"check":"classicCtx() = keccak256(abi.encode(\"latheon.v8.ctx\", chainId, pool)) mod p (V8 SDK poolContext)","ok":true}
+{"check":"ctx() = pq/sdk ctxOf (latheon.pq.ctx)","ok":true}
+{"check":"classicExtDataHash(ext 0) = V8 SDK computeExtDataHash (keccak mod p)","ok":true}
+{"check":"extDataHash(ext 0) = pq/sdk extDataHashOf (limbs)","ok":true}
+{"check":"classicExtDataHash(ext 1) = V8 SDK computeExtDataHash (keccak mod p)","ok":true}
+{"check":"extDataHash(ext 1) = pq/sdk extDataHashOf (limbs)","ok":true}
+{"check":"empty pool: classicRoot() = zeros[20] of the V8 SDK","ok":true}
+{"check":"empty pool: currentRoot() = empty pq/sdk tree","ok":true}
+{"step":"deploy hybrid pool E1","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"status":"0x1","codeBytes":13483}
+{"step":"activate hybrid pool E1","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool E2","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"status":"0x1","codeBytes":13483}
+{"step":"activate hybrid pool E2","note":"code already activated on this chain: no gas"}
+{"step":"deposit hybrid pool A 0","gasUsed":4931725,"gasUsedForL1":2552000,"l2":2379725,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"after deposit hybrid pool A 0: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool E1 0","gasUsed":4907725,"gasUsedForL1":2528000,"l2":2379725,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"after deposit hybrid pool E1 0: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool E2 0","gasUsed":4899714,"gasUsedForL1":2520000,"l2":2379714,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"after deposit hybrid pool E2 0: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 1","gasUsed":3812584,"gasUsedForL1":2536000,"l2":1276584,"status":"0x1","leafIndex":1,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 1: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 2","gasUsed":3820584,"gasUsedForL1":2544000,"l2":1276584,"status":"0x1","leafIndex":2,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 2: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 3","gasUsed":3795849,"gasUsedForL1":2528000,"l2":1267849,"status":"0x1","leafIndex":3,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 3: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 4","gasUsed":3828584,"gasUsedForL1":2552000,"l2":1276584,"status":"0x1","leafIndex":4,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 4: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 5","gasUsed":3803849,"gasUsedForL1":2536000,"l2":1267849,"status":"0x1","leafIndex":5,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 5: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 6","gasUsed":3803849,"gasUsedForL1":2536000,"l2":1267849,"status":"0x1","leafIndex":6,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 6: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 7","gasUsed":3795105,"gasUsedForL1":2536000,"l2":1259105,"status":"0x1","leafIndex":7,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 7: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 8","gasUsed":3836584,"gasUsedForL1":2560000,"l2":1276584,"status":"0x1","leafIndex":8,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 8: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool A 9","gasUsed":3867849,"gasUsedForL1":2600000,"l2":1267849,"status":"0x1","leafIndex":9,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 9: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"check":"pool A holds 10 deposits","ok":true}
+{"check":"deposit: classic commitment already in the pool","ok":true}
+{"check":"deposit: post-quantum commitment already in the pool","ok":true}
+{"check":"deposit: wrong amount","ok":true}
+{"check":"Groth16 public signals = [classicRoot(), nullifierHash, classicCtx(), classicExtDataHash(ext)]","ok":true}
+{"check":"WithdrawVerifierV6 accepts the exportSolidityCallData order of pB","ok":true}
+{"check":"WithdrawVerifierV6 refuses pB in snarkjs's raw order (coordinates not swapped)","ok":true}
+{"check":"pool refuses pB in raw order (\"Invalid classic proof\")","ok":true}
+{"check":"a correct BOTH withdrawal of the same note passes eth_call","ok":true}
+{"step":"withdraw BOTH 1 (no relayer)","gasUsed":492938665,"gasUsedForL1":490440000,"l2":2498665,"status":"0x1","mode":"BOTH","calldataBytes":61188}
+{"check":"withdraw BOTH 1 (no relayer): recipient got denomination - fee","ok":true}
+{"check":"withdraw BOTH 1 (no relayer): execution gas below 32M","ok":true}
+{"check":"BOTH: both nullifiers spent","ok":true}
+{"check":"BOTH: the same withdrawal again","ok":true}
+{"check":"BOTH: Groth16 proof made for another recipient","ok":true}
+{"check":"BOTH: STARK proof made for another recipient","ok":true}
+{"check":"BOTH: classic part missing","ok":true}
+{"step":"withdraw BOTH 2 (relayer fee 10%)","gasUsed":489023605,"gasUsedForL1":486488000,"l2":2535605,"status":"0x1","mode":"BOTH","calldataBytes":61188}
+{"check":"withdraw BOTH 2 (relayer fee 10%): recipient got denomination - fee, relayer got the fee","ok":true}
+{"check":"withdraw BOTH 2 (relayer fee 10%): execution gas below 32M","ok":true}
+{"step":"pause deposits (guardian)","gasUsed":1282934,"gasUsedForL1":1192000,"l2":90934,"status":"0x1"}
+{"check":"paused: deposit refused","ok":true}
+{"step":"withdraw BOTH 3 (deposits paused)","gasUsed":476135552,"gasUsedForL1":473664000,"l2":2471552,"status":"0x1","mode":"BOTH","calldataBytes":59652}
+{"check":"withdraw BOTH 3 (deposits paused): recipient got denomination - fee","ok":true}
+{"check":"withdraw BOTH 3 (deposits paused): execution gas below 32M","ok":true}
+{"check":"only the guardian pauses","ok":true}
+{"step":"resume deposits (guardian)","gasUsed":1261022,"gasUsedForL1":1192000,"l2":69022,"status":"0x1"}
+{"step":"deposit hybrid pool A 10 (after resume)","gasUsed":3795849,"gasUsedForL1":2528000,"l2":1267849,"status":"0x1","leafIndex":10,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool A 10 (after resume): classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deploy registry with a 1-day delay","gasUsed":45796821,"gasUsedForL1":44472000,"l2":1324821,"status":"0x1","codeBytes":5364}
+{"step":"activate registry with a 1-day delay","note":"code already activated on this chain: no gas"}
+{"check":"a registry with a 1-day delay refuses every proposal","ok":true}
+{"step":"propose mode PQ (registry A)","gasUsed":1562022,"gasUsedForL1":1456000,"l2":106022,"status":"0x1"}
+{"check":"mode PQ (registry A): execute before the timelock","ok":true}
+{"check":"mode PQ (registry A): the pool keeps its mode while the change waits","ok":true}
+{"step":"execute mode PQ (registry A)","gasUsed":1272733,"gasUsedForL1":1192000,"l2":80733,"status":"0x1","chainTime":1799052908}
+{"check":"mode PQ (registry A): pool reports it after the timelock","ok":true}
+{"check":"registry A: singleModesUsed() = 1 (PQ)","ok":true}
+{"check":"PQ: a withdrawal with a classic part","ok":true}
+{"step":"withdraw PQ 1 (note 3, no classic part)","gasUsed":482435785,"gasUsedForL1":480200000,"l2":2235785,"status":"0x1","mode":"PQ","calldataBytes":59908}
+{"check":"withdraw PQ 1 (note 3, no classic part): recipient got denomination - fee","ok":true}
+{"check":"withdraw PQ 1 (note 3, no classic part): execution gas below 32M","ok":true}
+{"step":"withdraw PQ 2 (note 4, no classic part)","gasUsed":473167511,"gasUsedForL1":470936000,"l2":2231511,"status":"0x1","mode":"PQ","calldataBytes":59652}
+{"check":"withdraw PQ 2 (note 4, no classic part): recipient got denomination - fee","ok":true}
+{"check":"withdraw PQ 2 (note 4, no classic part): execution gas below 32M","ok":true}
+{"step":"withdraw PQ 3 (note 5, no classic part)","gasUsed":475411522,"gasUsedForL1":473176000,"l2":2235522,"status":"0x1","mode":"PQ","calldataBytes":59908}
+{"check":"withdraw PQ 3 (note 5, no classic part): recipient got denomination - fee","ok":true}
+{"check":"withdraw PQ 3 (note 5, no classic part): execution gas below 32M","ok":true}
+{"check":"PQ: the classic nullifiers of those notes stay unspent","ok":true}
+{"check":"registry A in mode PQ: proposing CLASSIC is refused","ok":true}
+{"step":"propose mode BOTH (registry A, back from PQ)","gasUsed":1562022,"gasUsedForL1":1456000,"l2":106022,"status":"0x1"}
+{"check":"mode BOTH (registry A, back from PQ): execute before the timelock","ok":true}
+{"check":"mode BOTH (registry A, back from PQ): the pool keeps its mode while the change waits","ok":true}
+{"step":"execute mode BOTH (registry A, back from PQ)","gasUsed":1252733,"gasUsedForL1":1192000,"l2":60733,"status":"0x1","chainTime":1799657713}
+{"check":"mode BOTH (registry A, back from PQ): pool reports it after the timelock","ok":true}
+{"check":"registry A back in BOTH: singleModesUsed() still 1 (PQ)","ok":true}
+{"check":"registry A back in BOTH: proposing CLASSIC is still refused","ok":true}
+{"check":"registry A back in BOTH: a note withdrawn in mode PQ is not paid again","ok":true}
+{"step":"withdraw BOTH 4 (note 9, after the return)","gasUsed":474115421,"gasUsedForL1":471648000,"l2":2467421,"status":"0x1","mode":"BOTH","calldataBytes":59396}
+{"check":"withdraw BOTH 4 (note 9, after the return): recipient got denomination - fee","ok":true}
+{"check":"withdraw BOTH 4 (note 9, after the return): execution gas below 32M","ok":true}
+{"step":"deploy hybrid registry B","gasUsed":45796821,"gasUsedForL1":44472000,"l2":1324821,"status":"0x1","codeBytes":5364}
+{"step":"activate hybrid registry B","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool B","gasUsed":112552369,"gasUsedForL1":109472000,"l2":3080369,"status":"0x1","codeBytes":13483}
+{"step":"activate hybrid pool B","note":"code already activated on this chain: no gas"}
+{"step":"deposit hybrid pool B 0","gasUsed":4947713,"gasUsedForL1":2568000,"l2":2379713,"status":"0x1","leafIndex":0,"poolWasEmpty":true}
+{"check":"after deposit hybrid pool B 0: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool B 1","gasUsed":3812584,"gasUsedForL1":2536000,"l2":1276584,"status":"0x1","leafIndex":1,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool B 1: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool B 2","gasUsed":3836584,"gasUsedForL1":2560000,"l2":1276584,"status":"0x1","leafIndex":2,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool B 2: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool B 3","gasUsed":3883837,"gasUsedForL1":2616000,"l2":1267837,"status":"0x1","leafIndex":3,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool B 3: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"deposit hybrid pool B 4","gasUsed":3908584,"gasUsedForL1":2632000,"l2":1276584,"status":"0x1","leafIndex":4,"poolWasEmpty":false}
+{"check":"after deposit hybrid pool B 4: classicRoot() = V8 SDK tree, currentRoot() = pq/sdk tree","ok":true}
+{"step":"propose mode CLASSIC (registry B)","gasUsed":1562022,"gasUsedForL1":1456000,"l2":106022,"status":"0x1"}
+{"check":"mode CLASSIC (registry B): execute before the timelock","ok":true}
+{"check":"mode CLASSIC (registry B): the pool keeps its mode while the change waits","ok":true}
+{"step":"execute mode CLASSIC (registry B)","gasUsed":1272733,"gasUsedForL1":1192000,"l2":80733,"status":"0x1","chainTime":1800262518}
+{"check":"mode CLASSIC (registry B): pool reports it after the timelock","ok":true}
+{"check":"registry B: singleModesUsed() = 2 (CLASSIC)","ok":true}
+{"check":"CLASSIC: a withdrawal with a post-quantum part","ok":true}
+{"step":"withdraw CLASSIC 1 (pool B note 0, no post-quantum part)","gasUsed":5513032,"gasUsedForL1":5112000,"l2":401032,"status":"0x1","mode":"CLASSIC","calldataBytes":1124}
+{"check":"withdraw CLASSIC 1 (pool B note 0, no post-quantum part): recipient got denomination - fee","ok":true}
+{"check":"withdraw CLASSIC 1 (pool B note 0, no post-quantum part): execution gas below 32M","ok":true}
+{"step":"withdraw CLASSIC 2 (pool B note 1, no post-quantum part)","gasUsed":5481006,"gasUsedForL1":5080000,"l2":401006,"status":"0x1","mode":"CLASSIC","calldataBytes":1124}
+{"check":"withdraw CLASSIC 2 (pool B note 1, no post-quantum part): recipient got denomination - fee","ok":true}
+{"check":"withdraw CLASSIC 2 (pool B note 1, no post-quantum part): execution gas below 32M","ok":true}
+{"step":"withdraw CLASSIC 3 (pool B note 2, no post-quantum part)","gasUsed":5513044,"gasUsedForL1":5112000,"l2":401044,"status":"0x1","mode":"CLASSIC","calldataBytes":1124}
+{"check":"withdraw CLASSIC 3 (pool B note 2, no post-quantum part): recipient got denomination - fee","ok":true}
+{"check":"withdraw CLASSIC 3 (pool B note 2, no post-quantum part): execution gas below 32M","ok":true}
+{"check":"registry B in mode CLASSIC: proposing PQ is refused","ok":true}
+{"step":"propose mode BOTH (registry B, back from CLASSIC)","gasUsed":1562022,"gasUsedForL1":1456000,"l2":106022,"status":"0x1"}
+{"check":"mode BOTH (registry B, back from CLASSIC): execute before the timelock","ok":true}
+{"check":"mode BOTH (registry B, back from CLASSIC): the pool keeps its mode while the change waits","ok":true}
+{"step":"execute mode BOTH (registry B, back from CLASSIC)","gasUsed":1252733,"gasUsedForL1":1192000,"l2":60733,"status":"0x1","chainTime":1800867323}
+{"check":"mode BOTH (registry B, back from CLASSIC): pool reports it after the timelock","ok":true}
+{"check":"registry B back in BOTH: proposing PQ is still refused","ok":true}
+{"check":"registry B back in BOTH: a note withdrawn in mode CLASSIC is not paid again","ok":true}
+{"step":"withdraw BOTH 5 (pool B note 3, after the return)","gasUsed":483671677,"gasUsedForL1":481184000,"l2":2487677,"status":"0x1","mode":"BOTH","calldataBytes":60548}
+{"check":"withdraw BOTH 5 (pool B note 3, after the return): recipient got denomination - fee","ok":true}
+{"check":"withdraw BOTH 5 (pool B note 3, after the return): execution gas below 32M","ok":true}
+{"check":"pools A and B paid exactly one payout per withdrawn note","ok":true}
+{"summary":true,"chainId":"412346","pool":"0x525c2aBA45F66987217323E8a05EA400C65D06DC","registry":"0xe1080224B632A93951A7CFA33EeEa9Fd81558b5e","hasher":"0xA6E41fFD769491a42A6e5Ce453259b93983a22EF","pqVerifier":"0xda52b25ddB0e3B9CC393b0690Ac62245Ac772527","classicVerifier":"0x1294b86822ff4976BfE136cB06CF43eC7FCF2574","deposit":{"emptyPool":{"n":4,"min":2379713,"max":2379725,"each":[2379725,2379725,2379714,2379713]},"poolWithNotes":{"n":14,"min":1259105,"max":1276584,"each":[1276584,1276584,1267849,1276584,1267849,1267849,1259105,1276584,1267849,1267849,1276584,1276584,1267837,1276584]}},"withdraw":{"BOTH":{"l2":{"n":3,"min":2471552,"max":2535605,"each":[2498665,2535605,2471552]},"gasUsed":{"n":3,"min":476135552,"max":492938665,"each":[492938665,489023605,476135552]},"calldataBytes":{"n":3,"min":59652,"max":61188,"each":[61188,61188,59652]}},"PQ":{"l2":{"n":3,"min":2231511,"max":2235785,"each":[2235785,2231511,2235522]},"gasUsed":{"n":3,"min":473167511,"max":482435785,"each":[482435785,473167511,475411522]},"calldataBytes":{"n":3,"min":59652,"max":59908,"each":[59908,59652,59908]}},"CLASSIC":{"l2":{"n":3,"min":401006,"max":401044,"each":[401032,401006,401044]},"gasUsed":{"n":3,"min":5481006,"max":5513044,"each":[5513032,5481006,5513044]},"calldataBytes":{"n":3,"min":1124,"max":1124,"each":[1124,1124,1124]}}},"proveMs":{"groth16":{"n":15,"min":751,"max":1639,"each":[1639,826,763,766,752,787,810,796,782,812,785,771,789,781,751]},"stark":{"n":16,"min":763,"max":880,"each":[880,803,808,778,768,763,774,771,789,793,788,794,857,780,781,766]}}}
