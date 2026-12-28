@@ -51,6 +51,25 @@ What it checks before a proof is made or a transaction sent:
 - Notes carry a 4-byte checksum against typing errors (not a signature). The prover's buffer is wiped after
   each proof.
 
+## Path C off chain: claims, proof files, watcher (`src/fast.js`, `sdk.fast`)
+
+For the hybrid pool's fast path (`docs/pq-fast-path-spec.md`):
+
+- `encodeClaim`, `decodeClaim`, `splitClaims`, `pqKey`, `classicKey`, `claimExt`: the 78-byte claim and the ext its
+  proofs must be made for, checked against a claim the Rust pool built and read itself
+  (`pq/pool/tests/vectors/fast-claim.json`);
+- `proofEntry`, `proofFile`, `parseProofFile`: what `defend` needs for one claim, and the file a relayer publishes per
+  batch (`latheon-fast-proofs/1`); `publishEntry` and `fetchEntry` talk to mirrors (`POST {base}/claims`,
+  `GET {base}/claims/{claimId}.json`, `claimId` = keccak256 of the claim), so a wallet can publish its own proof
+  next to the relayer's;
+- `FastPool`: reads the pool's state, `checkEntry` checks an entry exactly as `defend` would (roots by deposit
+  index, keys, then `eth_call` on the registry's verifiers), and `plan` proposes what to send for a batch:
+  challenge (kind 1 for a proof that fails, kind 2 when no proof was found after a grace period), defend, expire,
+  finalize, with the calldata and the bond. It never sends anything itself;
+- `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize`.
+
+Not run against a chain yet; `test/fast.mjs` (30 checks) uses a stand-in RPC.
+
 ## Tests
 
 ```sh

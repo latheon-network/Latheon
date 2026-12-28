@@ -8,7 +8,7 @@
   "license": "MIT",
   "engines": { "node": ">=22" },
   "scripts": {
-    "test": "node test/unit.mjs",
+    "test": "node test/unit.mjs && node test/fast.mjs",
     "test:e2e": "node test/e2e.mjs"
   }
 }

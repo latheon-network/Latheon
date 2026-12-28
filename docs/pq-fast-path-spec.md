@@ -132,7 +132,13 @@ deposit.
   relayer is paid its posting; a watcher who challenges over a proof it could have fetched pays the posting. If
   griefing watchers turns out to pay, the fallback is to split the posting cost between relayer and watcher. This is the part an outside reviewer must look at first.
 - `M` follows the parent chain's data price, which moves; a fixed `M` can drift from the real posting cost.
-- Watcher and the relayer's publication of proofs: next part of step 3 (SDK and server).
+- Publication of proofs (SDK part written 29 December 2026, `pq/sdk/src/fast.js`): an entry per claim holds what
+  `defend` needs (both roots, both nullifiers, both proofs); a relayer publishes one file per batch
+  (`latheon-fast-proofs/1`) at the URL it registered, and the wallet may publish its own entry to mirrors
+  (`POST {base}/claims`, `GET {base}/claims/{keccak256(claim)}.json`). A watcher checks each claim exactly as
+  `defend` would, with `eth_call` on the registry's verifiers, and challenges with kind 1 when an entry fails and
+  kind 2 when none is found after a grace period (default 10 minutes). Still to do: the relayer and a mirror on
+  our server, and running the watcher there.
 - Interactive defence (b): later.
 - Gas and data per claim and per finalization: to be measured on local Nitro (estimate 60-100 k L2 gas per
   claim, about 78 bytes of data).

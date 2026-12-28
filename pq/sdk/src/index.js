@@ -10,6 +10,8 @@ import { devKeySigner, walletSigner } from './signer.js';
 
 export { loadProver, Prover, P, D, DEPTH, TAG, STATEMENT, devKeySigner, walletSigner, hex, bytes };
 export const VERSION = '0.1.0-pq';
+/** Path C of the hybrid pool, off chain: claims, proof files, watcher (src/fast.js). */
+export * as fast from './fast.js';
 const ZERO_ADDRESS = '0x' + '00'.repeat(20);
 const ZERO32 = '0x' + '00'.repeat(32);
 const MAX_PROOF = 80 * 1024;

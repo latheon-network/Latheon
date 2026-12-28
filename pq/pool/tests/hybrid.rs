@@ -1674,3 +1674,51 @@ fn bonds_change_through_the_timelock_and_running_claims_keep_theirs() {
     assert_eq!(err(fcall(&mut w, WATCHER, BOND_C, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID))), "Wrong challenge bond");
     fcall(&mut w, WATCHER, 2 * DENOM, challenge_call(b2, &claim(&xs[1], 1, 0, MODE_BOTH), 0, fast::KIND_INVALID)).unwrap();
 }
+
+/// The vector the JS SDK (pq/sdk/src/fast.js) is checked against: one claim built here and read by the pool.
+/// Regenerate with UPDATE_VECTORS=1; otherwise the file must match.
+#[test]
+fn fast_claim_vector_for_the_sdk() {
+    let (mut w, _, _) = ready(0);
+    let nullifier: Digest = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    let c_null = fe(12345);
+    let mut c = Vec::new();
+    c.extend(pq_key(&nullifier));
+    c.extend(classic_key(&c_null));
+    c.extend(7u32.to_be_bytes());
+    c.extend(addr(RECIPIENT));
+    c.extend(2500u32.to_be_bytes());
+    c.extend(1u16.to_be_bytes());
+    c.extend(REF);
+    let mut q = sel("claimExtDataHash(bytes)");
+    q.extend(word_u64(0x20));
+    q.extend(abi_bytes(&c));
+    let ext = fcall(&mut w, USER, 0, q).unwrap();
+    let classic = bn254::reduce(&ext.clone().try_into().unwrap());
+    let h = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let dec = |w: &[u8]| {
+        let mut digits = vec![0u8];
+        for &byte in w {
+            let mut carry = byte as u32;
+            for d in digits.iter_mut() {
+                let v = *d as u32 * 256 + carry;
+                *d = (v % 10) as u8;
+                carry = v / 10;
+            }
+            while carry > 0 {
+                digits.push((carry % 10) as u8);
+                carry /= 10;
+            }
+        }
+        digits.iter().rev().map(|d| (b'0' + d) as char).collect::<String>()
+    };
+    let text = format!(
+        "{{\n  \"source\": \"pq/pool/tests/hybrid.rs fast_claim_vector_for_the_sdk\",\n  \"pqNullifier\": [1, 2, 3, 4, 5, 6, 7, 8, 9],\n  \"classicNullifier\": \"12345\",\n  \"index\": 7,\n  \"recipient\": \"0x{}\",\n  \"feeUnits\": 2500,\n  \"relayerIndex\": 1,\n  \"relayer\": \"0x{}\",\n  \"reference\": \"0x{}\",\n  \"denomination\": \"{}\",\n  \"chainId\": \"{}\",\n  \"claim\": \"0x{}\",\n  \"extKeccak\": \"0x{}\",\n  \"classicExtDataHash\": \"{}\"\n}}\n",
+        h(&addr(RECIPIENT)), h(&addr(RELAYER)), h(&REF), DENOM, CHAIN, h(&c), h(&ext), dec(&classic)
+    );
+    let path = "tests/vectors/fast-claim.json";
+    if std::env::var("UPDATE_VECTORS").is_ok() {
+        std::fs::write(path, &text).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(path).unwrap(), text, "run with UPDATE_VECTORS=1 after a deliberate change");
+}
