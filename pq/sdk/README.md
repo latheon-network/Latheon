@@ -68,7 +68,46 @@ For the hybrid pool's fast path (`docs/pq-fast-path-spec.md`):
   finalize, with the calldata and the bond. It never sends anything itself;
 - `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize`.
 
-Not run against a chain yet; `test/fast.mjs` (30 checks) uses a stand-in RPC.
+`test/fast.mjs` (30 checks) uses a stand-in RPC. `test/e2e-fast-watcher.mjs` runs wallet, relayer and watcher end to
+end on a local Nitro dev chain (results of 28 December 2026 below).
+
+### Results of 28 December 2026 (local Nitro dev chain, `../pool/results/e2e-fast-watcher-2026-12-28.jsonl`)
+
+Local nitro-node v3.13.0-b72783f `--dev` only; nothing touched the test chain, its server or a live contract. One
+hybrid pool with PoseidonT3 (slot 10), `W = D = 64,800` s (slots 96-97), bonds in the registry (`C = 1` coin,
+`B = 2` coins, `M = 0.8` coin), classic verifier `WithdrawVerifierV7` (V8.1, `withdraw_v7`, development keys); six
+deposits. The wallet built both proofs for each claim's ext, the claim with `encodeClaim` and the entry with
+`proofEntry`; the relayer sent `calldata.claimBatch` (4 claims, not fronted) and published entries to a mirror (a
+local HTTP server, `publishEntry`); the watcher found entries with `fetchEntry`, asked `FastPool.plan` at each step
+and sent exactly what it proposed. 40 checks, all passed.
+
+| When | `plan` proposed (expected the same) |
+|---|---|
+| right after the claim | challenge kind 1 for claim 1 (entry with a corrupted STARK proof, reason "invalid proof", bond C) |
+| after that challenge | nothing |
+| after a third party challenged the honest claim 3 | defend claim 3; the defence passed and paid the defender C |
+| after the 10-minute grace period | challenge kind 2 for claim 2 (no entry, bond M) |
+| after that challenge | nothing |
+| after the wallet published claim 2's entry | defend claim 2; the defence passed, paid M, the relayer's count went from 0 to 1 |
+| before the window ends | nothing (nothing at any point for the honest claim 0) |
+| after 18 hours | expire claim 1; the watcher received B + C, the relayer lost B of stake |
+| after the expiry | finalize; claims 0, 2 and 3 paid `denomination - fee`, claim 1 nothing; nothing locked |
+| after finalization | nothing |
+
+`finalize` is per batch, so the honest claim 0 was paid once the batch's last dispute (the expiry of claim 1)
+closed. L2 gas (`gasUsed - gasUsedForL1`) of what was sent:
+
+| Step | L2 gas | Calldata |
+|---|---|---|
+| `claimBatch`, 4 claims, not fronted | 469,285 | 420 bytes |
+| `challenge` kind 1 / kind 2 (4-claim batch) | 177,957 / 177,957 | 484 bytes |
+| `defend`, mode BOTH (V8.1 Groth16 and STARK), claim 3 / claim 2 | 2,448,710 / 2,452,750 | 61,220 / 60,196 bytes |
+| `expire` | 129,545 | 452 bytes |
+| `finalize`, 4 claims (one expired) | 265,506 | 420 bytes |
+| `registerRelayer` / `stake` | 145,869 / 102,492 | 100 / 4 bytes |
+| Deposit into the empty pool / next five | 2,408,065 / 1,296,174-1,304,924 | 324 bytes |
+
+Nothing found that does not match the specification or `src/fast.js`.
 
 ## Tests
 

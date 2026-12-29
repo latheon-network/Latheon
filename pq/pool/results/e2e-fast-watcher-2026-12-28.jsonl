@@ -1,0 +1,65 @@
+{"step":"deploy post-quantum verifier (stage 2)","gasUsed":126747882,"gasUsedForL1":123384000,"l2":3363882,"calldataBytes":15326,"status":"0x1","codeBytes":15312}
+{"step":"activate post-quantum verifier (stage 2)","gasUsed":5050878,"gasUsedForL1":1256000,"l2":3794878,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV7 (V8.1)","gasUsed":13603210,"gasUsedForL1":13192000,"l2":411210,"calldataBytes":1688,"status":"0x1"}
+{"step":"deploy PoseidonT3","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"calldataBytes":16917,"status":"0x1"}
+{"step":"deploy hybrid registry (C, B, M)","gasUsed":52461670,"gasUsedForL1":50904000,"l2":1557670,"calldataBytes":6266,"status":"0x1","codeBytes":6132}
+{"step":"activate hybrid registry (C, B, M)","gasUsed":4532458,"gasUsedForL1":1256000,"l2":3276458,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool (fast path on)","gasUsed":188816479,"gasUsedForL1":183688000,"l2":5128479,"calldataBytes":22864,"status":"0x1","codeBytes":22747}
+{"step":"activate hybrid pool (fast path on)","gasUsed":5764530,"gasUsedForL1":1256000,"l2":4508530,"calldataBytes":36,"status":"0x1"}
+{"step":"deposit 0","gasUsed":5008065,"gasUsedForL1":2600000,"l2":2408065,"calldataBytes":324,"status":"0x1","leafIndex":0}
+{"step":"deposit 1","gasUsed":3904924,"gasUsedForL1":2600000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":1}
+{"step":"deposit 2","gasUsed":3848924,"gasUsedForL1":2544000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":2}
+{"step":"deposit 3","gasUsed":3848174,"gasUsedForL1":2552000,"l2":1296174,"calldataBytes":324,"status":"0x1","leafIndex":3}
+{"step":"deposit 4","gasUsed":3944924,"gasUsedForL1":2640000,"l2":1304924,"calldataBytes":324,"status":"0x1","leafIndex":4}
+{"step":"deposit 5","gasUsed":3832186,"gasUsedForL1":2536000,"l2":1296186,"calldataBytes":324,"status":"0x1","leafIndex":5}
+{"check":"6 deposits: pool roots equal both SDK trees","ok":true}
+{"step":"registerRelayer","gasUsed":1857869,"gasUsedForL1":1712000,"l2":145869,"calldataBytes":100,"status":"0x1"}
+{"step":"stake (10 coins)","gasUsed":1102492,"gasUsedForL1":1000000,"l2":102492,"calldataBytes":4,"status":"0x1"}
+{"check":"relayer registered with index 1","ok":true}
+{"check":"wallet: classic proof's nullifier and root match the claim (note 0)","ok":true}
+{"check":"wallet: post-quantum proof's nullifier matches the claim (note 0)","ok":true}
+{"check":"wallet: classic proof's nullifier and root match the claim (note 1)","ok":true}
+{"check":"wallet: post-quantum proof's nullifier matches the claim (note 1)","ok":true}
+{"check":"wallet: classic proof's nullifier and root match the claim (note 2)","ok":true}
+{"check":"wallet: post-quantum proof's nullifier matches the claim (note 2)","ok":true}
+{"check":"wallet: classic proof's nullifier and root match the claim (note 3)","ok":true}
+{"check":"wallet: post-quantum proof's nullifier matches the claim (note 3)","ok":true}
+{"check":"claim bytes: four 78-byte claims; claimExtDataHash on chain equals fast.extKeccak for each","ok":true}
+{"step":"claimBatch 4 claims, not fronted (fast.calldata.claimBatch)","gasUsed":4757285,"gasUsedForL1":4288000,"l2":469285,"calldataBytes":420,"status":"0x1","claims":4}
+{"check":"relayer: 4 pending claims lock 4 x B (8 coins)","ok":true}
+{"check":"relayer published 3 entries to the mirror (claim 1 with the corrupted proof; none for claim 2)","ok":true}
+{"check":"FastPool.connect: denomination, registry, W and D read from the pool","ok":true}
+{"check":"FastPool.batches: one ClaimBatch event with the four claims","ok":true}
+{"check":"plan right after the claim: [{\"action\":\"challenge\",\"k\":1,\"kind\":1}]","ok":true}
+{"check":"plan: the kind-1 challenge carries the bond C and the reason","ok":true}
+{"step":"challenge kind 1, claim 1 (corrupted proof), as planned","gasUsed":4721957,"gasUsedForL1":4544000,"l2":177957,"calldataBytes":484,"status":"0x1","action":"challenge","k":1,"kind":1}
+{"check":"challenge kind 1: watcher paid C; claim 1 CHALLENGED, kind 1","ok":true}
+{"check":"plan after the kind-1 challenge, within the grace period: []","ok":true}
+{"step":"challenge kind 1, claim 3 (honest), by a third party","gasUsed":4729957,"gasUsedForL1":4552000,"l2":177957,"calldataBytes":484,"status":"0x1","k":3,"kind":1}
+{"check":"plan after the third party's challenge: [{\"action\":\"defend\",\"k\":3}]","ok":true}
+{"step":"defend claim 3, as planned (V8.1 Groth16 and STARK)","gasUsed":493144710,"gasUsedForL1":490696000,"l2":2448710,"calldataBytes":61220,"status":"0x1","action":"defend","k":3}
+{"check":"defend claim 3: passes on chain, the defender received C, claim DEFENDED","ok":true}
+{"check":"defend claim 3 (kind 1): the missing-proof count stays 0","ok":true}
+{"check":"plan after the 10-minute grace period: [{\"action\":\"challenge\",\"k\":2,\"kind\":2}]","ok":true}
+{"check":"plan: the kind-2 challenge carries the bond M","ok":true}
+{"step":"challenge kind 2, claim 2 (no entry), as planned","gasUsed":4753957,"gasUsedForL1":4576000,"l2":177957,"calldataBytes":484,"status":"0x1","action":"challenge","k":2,"kind":2}
+{"check":"challenge kind 2: watcher paid M; claim 2 CHALLENGED, kind 2","ok":true}
+{"check":"plan after the kind-2 challenge, entry still missing: []","ok":true}
+{"check":"wallet published its entry for claim 2 to the mirror","ok":true}
+{"check":"plan after the wallet published claim 2's entry: [{\"action\":\"defend\",\"k\":2}]","ok":true}
+{"step":"defend claim 2, as planned (V8.1 Groth16 and STARK)","gasUsed":484956750,"gasUsedForL1":482504000,"l2":2452750,"calldataBytes":60196,"status":"0x1","action":"defend","k":2}
+{"check":"defend claim 2: passes on chain, the defender received M, claim DEFENDED","ok":true}
+{"check":"defend claim 2 (kind 2): the missing-proof count went from 0 to 1","ok":true}
+{"check":"plan before the window ends: []","ok":true}
+{"check":"plan after the window and the defence window: [{\"action\":\"expire\",\"k\":1}]","ok":true}
+{"step":"expire claim 1, as planned","gasUsed":4609545,"gasUsedForL1":4480000,"l2":129545,"calldataBytes":452,"status":"0x1","action":"expire","k":1}
+{"check":"expire claim 1: the watcher received B + C (3 coins), the relayer lost B of stake","ok":true}
+{"check":"plan after the expiry: [{\"action\":\"finalize\"}]","ok":true}
+{"step":"finalize the batch, as planned","gasUsed":4553506,"gasUsedForL1":4288000,"l2":265506,"calldataBytes":420,"status":"0x1","action":"finalize"}
+{"check":"finalize: claims 0, 2 and 3 paid denomination - fee; claim 1 (expired) paid nothing","ok":true}
+{"check":"finalize: the relayer received the fees of claims 0, 2 and 3","ok":true}
+{"check":"finalize: nothing locked, stake 8 coins (10 less one B)","ok":true}
+{"check":"watcher overall: paid C and M, got back B + C; the defended M went to the defender (gas aside)","ok":true}
+{"check":"plan after finalization: []","ok":true}
+{"check":"claim 1's keys are free again after the expiry: isSpent and isClassicSpent false","ok":true}
+{"summary":true,"chainId":"412346","pool":"0x525c2aBA45F66987217323E8a05EA400C65D06DC","registry":"0xe1080224B632A93951A7CFA33EeEa9Fd81558b5e","hasher":"0xA6E41fFD769491a42A6e5Ce453259b93983a22EF","deposit":{"first":2408065,"next":{"min":1296174,"max":1304924}},"claimBatch":{"claims":4,"l2":469285,"calldataBytes":420},"watcherActions":[{"step":"challenge kind 1, claim 1 (corrupted proof), as planned","action":"challenge","k":1,"kind":1,"l2":177957,"calldataBytes":484},{"step":"defend claim 3, as planned (V8.1 Groth16 and STARK)","action":"defend","k":3,"l2":2448710,"calldataBytes":61220},{"step":"challenge kind 2, claim 2 (no entry), as planned","action":"challenge","k":2,"kind":2,"l2":177957,"calldataBytes":484},{"step":"defend claim 2, as planned (V8.1 Groth16 and STARK)","action":"defend","k":2,"l2":2452750,"calldataBytes":60196},{"step":"expire claim 1, as planned","action":"expire","k":1,"l2":129545,"calldataBytes":452},{"step":"finalize the batch, as planned","action":"finalize","l2":265506,"calldataBytes":420}]}
