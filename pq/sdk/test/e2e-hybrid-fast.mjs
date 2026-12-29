@@ -12,7 +12,10 @@
 // claim that expires (the watcher gets B plus its bond); kind 2 refused on a pool whose registry has M = 0;
 // finalization after the window; a claim in mode PQ (challenged, defended with the STARK proof alone, finalized);
 // bonds changed through the registry's timelock while disputes run (they settle with the bonds they were paid with,
-// a new batch locks the new B) and a change that breaks M <= C < B refused at execution.
+// a new batch locks the new B) and a change that breaks M <= C < B refused at execution; finalize(b, claims, mask)
+// in parts (a batch with one dispute: the other claims right after the window, the disputed one later); a
+// recipient contract and a challenger contract that refuse their coin (the amount is owed, `collect` pays it once
+// they accept); the worst case of 32 recipients that burn the whole payout gas and refuse.
 // Records L2 gas and calldata of each step, and deposit gas into empty pools and pools holding notes.
 //
 // Local measurement only: nothing here touches the test chain, its server or a live contract.
@@ -220,7 +223,7 @@ async function deposit(p, label) {
 await deposit(F, '0');
 await deposit(E1, '0');
 await deposit(E2, '0');
-const N = 86; // 2 notes more for the bond change
+const N = 122; // 2 notes more for the bond change, 4 for finalize in parts, 32 for the worst case
 for (let i = 1; i < N; i++) await deposit(F, String(i));
 const LAST = N - 1; // every claim names the roots after the last deposit
 
@@ -288,7 +291,10 @@ async function challenge(x, k, kind, step) {
   return cost;
 }
 const expireData = (b, cs, k) => sel('expire(uint256,bytes,uint256)') + enc(['uint256', 'bytes', 'uint256'], [b, concatClaims(cs), k]);
-const finalizeData = (b, cs) => sel('finalize(uint256,bytes)') + enc(['uint256', 'bytes'], [b, concatClaims(cs)]);
+const ALL = 0xffffffffn;
+const finalizeData = (b, cs, mask = ALL) => sel('finalize(uint256,bytes,uint256)') + enc(['uint256', 'bytes', 'uint256'], [b, concatClaims(cs), mask]);
+const collectData = (who) => sel('collect(address)') + enc(['address'], [who]);
+const owedOf = async (who) => uintAt(await call(F.address, sel('owed(address)') + enc(['address'], [who])));
 async function defendData(b, cs, k, mode = MODE.BOTH, ext) {
   const c = cs[k], e = ext ?? c.ext;
   const cp = await classicProof(c.note, e);
@@ -305,7 +311,7 @@ const relayerView = async () => {
 };
 const batchView = async (b) => {
   const r = await call(F.address, sel('batch(uint256)') + word(b));
-  return { mode: Number(uintAt(r, 3)), fronted: uintAt(r, 4) === 1n, count: Number(uintAt(r, 5)), open: Number(uintAt(r, 6)), done: uintAt(r, 7) === 1n };
+  return { mode: Number(uintAt(r, 3)), fronted: uintAt(r, 4) === 1n, count: Number(uintAt(r, 5)), open: Number(uintAt(r, 6)), done: uintAt(r, 7) === 1n, settled: Number(uintAt(r, 8)) };
 };
 
 // ---------------------------------------------------------------- relayer
@@ -440,7 +446,7 @@ try {
 
 console.log('\nafter 18 hours');
 await advance(W);
-await refused('finalize a batch with an open challenge', F.address, finalizeData(bFalse.b, bFalse.cs), 'Open challenges');
+await refused('finalize a batch whose only claims are disputed ("Nothing to finalize")', F.address, finalizeData(bFalse.b, bFalse.cs), 'Nothing to finalize');
 for (const [k, kind] of [[0, KIND.INVALID], [1, KIND.MISSING]]) {
   const wbBefore = await balance(watcherW.address);
   const stakeBefore = (await relayerView()).stake;
@@ -454,7 +460,8 @@ for (const [k, kind] of [[0, KIND.INVALID], [1, KIND.MISSING]]) {
 check('expiry does not touch the missing-proof count (still 1)', (await relayerView()).missing === 1n);
 check('watcher overall: lost C and M on the honest claims, gained 2B on the false ones (gas aside)',
   (await balance(watcherW.address)) === wb0 - chCost1 - chCost2 - chCost3 - chCost4 - C - M - C - M + (B + C) + (B + M));
-await send(dev, F.address, finalizeData(bFalse.b, bFalse.cs), 0n, 'finalize false batch (0 paid)');
+check('a batch whose claims all expired is done: batch(b) settled mask 0b11', await (async () => { const v = await batchView(bFalse.b); return v.done && v.settled === 3; })());
+await refused('finalize of that batch is refused', F.address, finalizeData(bFalse.b, bFalse.cs), 'Batch already finalized');
 
 const relayerB0 = await balance(relayerW.address);
 const finGas = [];
@@ -466,6 +473,7 @@ for (const x of [bf1, bf8, bf32, bn1, bn8, bn32]) {
   const { row } = await send(dev, F.address, finalizeData(x.b, x.cs), 0n, `finalize ${name}`, { claims: x.cs.length, fronted: x.fronted });
   finGas.push({ name, claims: x.cs.length, fronted: x.fronted, l2: row.l2, calldataBytes: row.calldataBytes });
   check(`finalize ${name}: execution gas below 32M`, BigInt(row.l2) < TX_GAS_LIMIT, String(row.l2));
+  check(`finalize ${name}: batch done, settled mask has all ${x.cs.length} bits`, await (async () => { const v = await batchView(x.b); return v.done && v.settled === Number((1n << BigInt(x.cs.length)) - 1n); })());
   const after = await Promise.all(x.cs.map((c) => balance(c.recipient)));
   if (x.fronted) check(`finalize ${name}: vault up by one denomination per claim`, (await relayerView()).vault === vault0 + DENOM * BigInt(x.cs.length));
   else {
@@ -577,6 +585,139 @@ check('finalize of the old batch frees its old B: only the new batch\'s 3 coins 
 check('relayer at the end: stake 164 coins (three expiries of 2 coins), missing-proof count 1',
   await (async () => { const v = await relayerView(); return v.stake === 164n * COIN && v.missing === 1n; })());
 
+// ---------------------------------------------------------------- finalize in parts, refused payouts, collect
+
+console.log('\nfinalize in parts and refused payouts');
+const helperSrc = `// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+/// Refuses every coin until its owner accepts.
+contract Refuser {
+    address immutable owner = msg.sender;
+    bool public accepting;
+    function setAccepting(bool a) external { require(msg.sender == owner); accepting = a; }
+    receive() external payable { require(accepting, "refused"); }
+}
+/// A watcher that is a contract: forwards a call with value and refuses coins until its owner accepts.
+contract WatcherContract {
+    address immutable owner = msg.sender;
+    bool public accepting;
+    function setAccepting(bool a) external { require(msg.sender == owner); accepting = a; }
+    function act(address to, bytes calldata data) external payable {
+        require(msg.sender == owner);
+        (bool ok, bytes memory r) = to.call{value: msg.value}(data);
+        if (!ok) assembly { revert(add(r, 32), mload(r)) }
+    }
+    receive() external payable { require(accepting, "refused"); }
+}
+/// Burns all the gas it is given, then fails.
+contract Burner {
+    receive() external payable { while (true) {} }
+}`;
+const helperOut = JSON.parse(solc.compile(JSON.stringify({
+  language: 'Solidity', sources: { 'Helpers.sol': { content: helperSrc } },
+  settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['evm.bytecode.object', 'abi'] } } },
+})));
+if ((helperOut.errors || []).some((e) => e.severity === 'error')) throw new Error('helper contracts do not compile');
+const helper = (name) => ({ code: '0x' + helperOut.contracts['Helpers.sol'][name].evm.bytecode.object, iface: new ethers.Interface(helperOut.contracts['Helpers.sol'][name].abi) });
+async function deployHelper(name, label) {
+  const h = helper(name);
+  const { r } = await send(dev, null, h.code, 0n, label);
+  return { address: ethers.getAddress(r.contractAddress), iface: h.iface };
+}
+const refuser = await deployHelper('Refuser', 'deploy recipient contract that refuses coins');
+const watcherC = await deployHelper('WatcherContract', 'deploy watcher contract that refuses coins');
+const owedTopic = ethers.id('PayoutOwed(address,uint256)');
+const owedLogs = (r) => r.logs.filter((l) => l.topics[0] === owedTopic).map((l) => ({ who: ethers.getAddress('0x' + l.topics[1].slice(26)), amount: uintAt(l.data, 0) }));
+const collectGas = [];
+
+// Batch P (mode PQ, not fronted): claim 1 pays a contract that refuses; claim 2 is disputed late in the window.
+const pClaims = [
+  claimFor(notes[85], { mode: MODE.PQ }),
+  claimFor(notes[86], { mode: MODE.PQ, feeUnits: 5000, recipient: refuser.address }),
+  claimFor(notes[87], { mode: MODE.PQ }),
+  claimFor(notes[88], { mode: MODE.PQ, feeUnits: 5000 }),
+];
+await send(relayerW, F.address, claimBatchData(pClaims, false), 0n, 'claimBatch 4 not fronted, mode PQ (finalize in parts)', { claims: 4, fronted: false });
+const bP = { b: ++batchId, cs: pClaims };
+// Batch Q: one false claim, challenged by the watcher contract.
+const qClaim = claimFor(null, { mode: MODE.PQ, keys: { pq: ethers.hexlify(ethers.randomBytes(16)), classic: ZERO16 } });
+await send(relayerW, F.address, claimBatchData([qClaim], false), 0n, 'claimBatch 1 false claim, mode PQ (challenged by a contract)', { claims: 1, fronted: false });
+const bQ = { b: ++batchId, cs: [qClaim] };
+{
+  const { row } = await send(dev, watcherC.address, watcherC.iface.encodeFunctionData('act', [F.address, challengeData(bQ.b, bQ.cs, 0, KIND.INVALID)]), cur.C,
+    'challenge kind 1 by the watcher contract (false claim)', { kind: 1, batchClaims: 1 });
+  challengeGas.push({ step: 'challenge kind 1 by the watcher contract', kind: 1, batchClaims: 1, l2: row.l2, calldataBytes: row.calldataBytes });
+  const st = await claimState(bQ.b, 0);
+  check('challenge through the watcher contract: the contract is the recorded challenger', st.who === BigInt(watcherC.address) && st.state === 1);
+}
+await advance(W - 3600);
+await challenge(bP, 2, KIND.MISSING, 'challenge kind 2, claim 2 of batch P, an hour before the window ends');
+await advance(3600);
+await refused('finalize with a mask of only the disputed claim', F.address, finalizeData(bP.b, bP.cs, 1n << 2n), 'Nothing to finalize');
+{
+  const before = await Promise.all(pClaims.map((c) => balance(c.recipient)));
+  const rb = await balance(relayerW.address);
+  const { r, row } = await send(dev, F.address, finalizeData(bP.b, bP.cs), 0n, 'finalize batch P, all bits: 3 claims settle, the disputed one waits', { claims: 4, settled: 3 });
+  finGas.push({ name: 'batch P: 4 claims, 3 settled (one refused payout), one disputed', claims: 4, fronted: false, l2: row.l2, calldataBytes: row.calldataBytes });
+  const after = await Promise.all(pClaims.map((c) => balance(c.recipient)));
+  check('finalize in parts: claims 0 and 3 paid denomination - fee right after the window', after[0] - before[0] === DENOM && after[3] - before[3] === DENOM - feeOf(5000));
+  check('finalize in parts: the disputed claim 2 is not paid and its note not spent',
+    after[2] === before[2] && uintAt(await call(F.address, sel('isSpent(uint32[9])') + pq.nullifierOf(prover, notes[87].pq, F.pCtx).map(word).join(''))) === 0n);
+  check('finalize in parts: batch(P) settled mask 0b1011, not done', await (async () => { const v = await batchView(bP.b); return v.settled === 0b1011 && !v.done && v.open === 1; })());
+  check('refused payout: the contract got nothing; owed(contract) = denomination - fee; event PayoutOwed',
+    after[1] === 0n && (await owedOf(refuser.address)) === DENOM - feeOf(5000) && same(owedLogs(r).map((x) => [x.who, String(x.amount)]), [[refuser.address, String(DENOM - feeOf(5000))]]));
+  check('refused payout: the relayer still received both fees (claims 1 and 3)', (await balance(relayerW.address)) - rb === 2n * feeOf(5000));
+  check('refused payout: claim 1 is settled and its note spent', uintAt(await call(F.address, sel('isSpent(uint32[9])') + pq.nullifierOf(prover, notes[86].pq, F.pCtx).map(word).join(''))) === 1n);
+}
+await refused('finalize claims already settled ("Nothing to finalize")', F.address, finalizeData(bP.b, bP.cs, 0b1011n), 'Nothing to finalize');
+await refused('collect while the contract still refuses', F.address, collectData(refuser.address), 'Native transfer failed');
+await refused('collect for an address owed nothing', F.address, collectData(randomAddress()), 'Nothing owed');
+// The watcher contract's claim expires: its B + C is owed.
+{
+  const stake0 = (await relayerView()).stake;
+  const { r, row } = await send(dev, F.address, expireData(bQ.b, bQ.cs, 0), 0n, 'expire, challenger is a contract that refuses', { kind: 1, batchClaims: 1 });
+  expireGas.push({ kind: 1, batchClaims: 1, challenger: 'contract that refuses', l2: row.l2, calldataBytes: row.calldataBytes });
+  check('expire with a refusing challenger: the call goes through; owed(watcher contract) = B + C (3 + 1.2 coins); event PayoutOwed',
+    (await owedOf(watcherC.address)) === cur.B + cur.C && (await balance(watcherC.address)) === 0n && owedLogs(r).length === 1);
+  check('expire with a refusing challenger: the relayer lost B; batch Q done', (await relayerView()).stake === stake0 - cur.B && (await batchView(bQ.b)).done);
+}
+// The disputed claim is defended, then finalized on its own.
+await send(dev, F.address, await defendData(bP.b, bP.cs, 2, MODE.PQ), 0n, 'defend claim 2 of batch P (STARK only)');
+{
+  const r0 = await balance(pClaims[2].recipient);
+  const { row } = await send(dev, F.address, finalizeData(bP.b, bP.cs, 1n << 2n), 0n, 'finalize batch P, mask of claim 2 only', { claims: 4, settled: 1 });
+  finGas.push({ name: 'batch P: the disputed claim, later, mask 0b0100', claims: 4, fronted: false, l2: row.l2, calldataBytes: row.calldataBytes });
+  check('finalize later: the defended claim 2 paid; batch P done, settled 0b1111', (await balance(pClaims[2].recipient)) - r0 === DENOM && await (async () => { const v = await batchView(bP.b); return v.done && v.settled === 15; })());
+}
+await refused('finalize batch P again', F.address, finalizeData(bP.b, bP.cs), 'Batch already finalized');
+// The contracts accept; collect pays them.
+await send(dev, refuser.address, refuser.iface.encodeFunctionData('setAccepting', [true]), 0n, 'recipient contract accepts coins');
+await send(dev, watcherC.address, watcherC.iface.encodeFunctionData('setAccepting', [true]), 0n, 'watcher contract accepts coins');
+for (const [label, who, amount] of [['recipient contract', refuser.address, DENOM - feeOf(5000)], ['watcher contract', watcherC.address, cur.B + cur.C]]) {
+  const { row } = await send(watcherW, F.address, collectData(who), 0n, `collect for the ${label}, sent by a third party`);
+  collectGas.push({ who: label, l2: row.l2, calldataBytes: row.calldataBytes });
+  check(`collect for the ${label}: it received what was owed (${ethers.formatEther(amount)} coins); owed now 0`, (await balance(who)) === amount && (await owedOf(who)) === 0n);
+  await refused(`collect for the ${label} again`, F.address, collectData(who), 'Nothing owed');
+}
+
+// Worst case: 32 recipients that burn all the payout gas and refuse.
+console.log('\nworst case');
+const burners = [];
+for (let i = 0; i < 32; i++) burners.push((await deployHelper('Burner', `deploy burner ${i}`)).address);
+const wClaims = burners.map((addr, i) => claimFor(notes[89 + i], { mode: MODE.PQ, recipient: addr }));
+await send(relayerW, F.address, claimBatchData(wClaims, false), 0n, 'claimBatch 32 not fronted, mode PQ, recipients burn gas', { claims: 32, fronted: false });
+const bW = { b: ++batchId, cs: wClaims };
+await advance(W);
+{
+  const { r, row } = await send(dev, F.address, finalizeData(bW.b, bW.cs), 0n, 'finalize 32 claims, every recipient burns the payout gas and refuses', { claims: 32, fronted: false });
+  finGas.push({ name: '32 not fronted, every recipient burns the payout gas and refuses', claims: 32, fronted: false, l2: row.l2, calldataBytes: row.calldataBytes });
+  check('worst case: finalize of 32 goes through below 32M gas', BigInt(row.l2) < TX_GAS_LIMIT, String(row.l2));
+  const owed = await Promise.all(burners.map(owedOf));
+  check('worst case: 32 PayoutOwed events; owed(burner) = one denomination each; batch done',
+    owedLogs(r).length === 32 && owed.every((x) => x === DENOM) && (await batchView(bW.b)).done);
+}
+check('relayer at the very end: nothing locked', (await relayerView()).locked === 0n);
+
 // ---------------------------------------------------------------- summary
 
 const stat = (xs) => ({ n: xs.length, min: Math.min(...xs), max: Math.max(...xs) });
@@ -584,7 +725,7 @@ const summary = {
   summary: true, chainId: String(CHAIN), pool: F.address, registry, hasher,
   deposit: { emptyPool: stat(depositGas.empty), poolWithNotes: stat(depositGas.withNotes), firstThreeWithNotes: depositGas.withNotes.slice(0, 3) },
   claimBatch: claimGas, falseClaimBatch: { l2: falseRow.l2, calldataBytes: falseRow.calldataBytes }, pqClaimBatch: { l2: pqRow.l2, calldataBytes: pqRow.calldataBytes },
-  finalize: finGas, challenge: challengeGas, expire: expireGas,
+  finalize: finGas, challenge: challengeGas, expire: expireGas, collect: collectGas,
   defend: rows.filter((r) => typeof r.step === 'string' && r.step.startsWith('defend ')).map((r) => ({ step: r.step, l2: r.l2, calldataBytes: r.calldataBytes })),
 };
 rows.push(summary);
