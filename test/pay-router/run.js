@@ -3,7 +3,10 @@
  * Tests for contracts/LatheonPayRouter.sol: private payment of an exact price with change, with REAL withdraw_v6 proofs
  * (committed development keys) on a local EVM (ganache). Written at ETHChiangmai, 26 December 2026.
  *
- *   cd test/native-v8 && npm ci && cd ../pay-router && npm test          (V1 and V2; node run.js v2 for V2 only)
+ *   cd test/native-v8 && npm ci && cd ../pay-router && npm test          (V1, V2 and V3; node run.js v2 or v3 for one)
+ *
+ * V3 runs on nine V8.1 pools (10000 to 1) behind LatheonDistributionPoolV81Native, with withdraw_v7 proofs, and also
+ * checks that router itself.
  *
  * Internal tests, not an audit. Exit code 0 means every check passed.
  */
@@ -13,19 +16,21 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const req = createRequire(path.join(ROOT, 'test', 'native-v8', 'run.js'));
 const solc = req('solc'), ganache = req('ganache'), snarkjs = req('snarkjs');
 const { ethers } = req('ethers');
-const { poseidon2, poseidon3 } = req('poseidon-lite');
+const { poseidon2, poseidon3, poseidon4 } = req('poseidon-lite');
 const { canonicalSplit } = require('../../sdk/distribution.js');
 
 const P = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
-const E18 = 10n ** 18n, D = [100n, 50n, 10n, 1n].map((x) => x * E18), LEVELS = 20, Z = ethers.ZeroAddress;
-const V2 = process.argv[2] === 'v2', NAME = V2 ? 'LatheonPayRouterV2' : 'LatheonPayRouter';   // V2 adds the one-time payer key
+const E18 = 10n ** 18n, LEVELS = 20, Z = ethers.ZeroAddress;
+const V3 = process.argv[2] === 'v3', V2 = V3 || process.argv[2] === 'v2', NAME = V3 ? 'LatheonPayRouterV3' : V2 ? 'LatheonPayRouterV2' : 'LatheonPayRouter';   // V2 adds the one-time payer key
+const D = (V3 ? [10000n, 5000n, 1000n, 500n, 100n, 50n, 10n, 5n, 1n] : [100n, 50n, 10n, 1n]).map((x) => x * E18), at = (lth) => D.indexOf(BigInt(lth) * E18);
+const POOL = V3 ? 'LatheonShieldedPoolV81Native' : 'LatheonShieldedPoolV8Native', DIST = V3 ? 'LatheonDistributionPoolV81Native' : 'LatheonDistributionPoolV8Native', VER = V3 ? 'WithdrawVerifierV7' : 'WithdrawVerifierV6', CIRC = V3 ? 'withdraw_v7' : 'withdraw_v6';
 const abi = ethers.AbiCoder.defaultAbiCoder();
 const rnd = () => BigInt('0x' + crypto.randomBytes(31).toString('hex'));
 const salt = () => ethers.hexlify(crypto.randomBytes(32));
 const newAddr = () => ethers.Wallet.createRandom().address;
 const tag = (s) => BigInt(ethers.keccak256(ethers.toUtf8Bytes(s))) % P;
 const T_COMMIT = tag('latheon.v8.commit'), T_NULL = tag('latheon.v8.null');
-const BUILD = path.join(ROOT, 'circuits', 'build', 'withdraw_v6', 'withdraw_v6');
+const BUILD = path.join(ROOT, 'circuits', 'build', CIRC, CIRC);
 const src = (f) => ({ content: fs.readFileSync(path.join(ROOT, 'contracts', f), 'utf8') });
 
 const DOUBLES = `// SPDX-License-Identifier: MIT
@@ -47,13 +52,13 @@ async function main() {
   const rec = (name, ok, note) => { results.push(!!ok); console.log((ok ? 'PASS ' : 'FAIL ') + name + (note ? '   [' + note + ']' : '')); };
   const out = JSON.parse(solc.compile(JSON.stringify({
     language: 'Solidity',
-    sources: { 'contracts/ILatheonV8.sol': src('ILatheonV8.sol'), 'contracts/Pool.sol': src('LatheonShieldedPoolV8Native.sol'), 'contracts/Dist.sol': src('LatheonDistributionPoolV8Native.sol'),
-      'contracts/PoseidonT3.sol': src('PoseidonT3.sol'), 'contracts/Ver.sol': src('WithdrawVerifierV6.sol'), 'contracts/Pay.sol': src(NAME + '.sol'), 'contracts/Doubles.sol': { content: DOUBLES } },
+    sources: { 'contracts/ILatheonV8.sol': src('ILatheonV8.sol'), 'contracts/Pool.sol': src(POOL + '.sol'), 'contracts/Dist.sol': src(DIST + '.sol'),
+      'contracts/PoseidonT3.sol': src('PoseidonT3.sol'), 'contracts/Ver.sol': src(VER + '.sol'), 'contracts/Pay.sol': src(NAME + '.sol'), 'contracts/Doubles.sol': { content: DOUBLES } },
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.bytecode.linkReferences'] } } },
   })));
   const errors = (out.errors || []).filter((e) => e.severity === 'error');
   if (errors.length) { errors.forEach((e) => console.log(e.formattedMessage)); throw new Error('compilation failed'); }
-  const warn = (out.errors || []).filter((e) => /contracts\/Pay\.sol/.test(e.formattedMessage));
+  const warn = (out.errors || []).filter((e) => (V3 ? /contracts\/(Pay|Dist)\.sol/ : /contracts\/Pay\.sol/).test(e.formattedMessage));
   rec(NAME + ' compiles with solc 0.8.39 and no warnings', warn.length === 0, warn.map((w) => w.message).join('; '));
   const K = (f, n) => out.contracts['contracts/' + f][n];
 
@@ -68,15 +73,15 @@ async function main() {
     const x = await new ethers.ContractFactory(c.abi, '0x' + code, deployer).deploy(...args); await x.waitForDeployment(); return x;
   };
   const PoseidonT3 = (await deploy(K('PoseidonT3.sol', 'PoseidonT3'))).target;
-  const ver = await deploy(K('Ver.sol', 'WithdrawVerifierV6'));
-  const pools = []; for (const d of D) pools.push(await deploy(K('Pool.sol', 'LatheonShieldedPoolV8Native'), [ver.target, d, Z], { PoseidonT3 }));
-  const dist = await deploy(K('Dist.sol', 'LatheonDistributionPoolV8Native'), [pools.map((p) => p.target)]);
+  const ver = await deploy(K('Ver.sol', VER));
+  const pools = []; for (const d of D) pools.push(await deploy(K('Pool.sol', POOL), [ver.target, d, Z], { PoseidonT3 }));
+  const dist = await deploy(K('Dist.sol', DIST), [pools.map((p) => p.target)]);
   const pay = await deploy(K('Pay.sol', NAME), [dist.target]);
-  rec('constructor: the router reads the four pools of the V8 distribution router', (await Promise.all([0, 1, 2, 3].map((i) => pay.pools(i)))).every((a, i) => a === pools[i].target), '');
+  rec('constructor: the router reads the pools of the distribution router', (await Promise.all(D.map((d, i) => i).map((i) => pay.pools(i)))).every((a, i) => a === pools[i].target), '');
 
   // ---- notes and proofs
   const zeros = [0n]; for (let i = 0; i < LEVELS; i++) zeros.push(poseidon2([zeros[i], zeros[i]]));
-  const leaves = [[], [], [], []];
+  const leaves = D.map(() => []);
   const record = (rc) => { for (const lg of rc.logs) { const i = pools.findIndex((p) => p.target === lg.address); if (i < 0) continue; const ev = pools[i].interface.parseLog(lg); if (ev && ev.name === 'Deposit') leaves[i][Number(ev.args.leafIndex)] = ev.args.commitment; } return rc; };
   const note = (pool) => { const sk = rnd(), vk = rnd(); return { pool, sk, vk, commitment: poseidon3([T_COMMIT, sk, vk]) }; };
   const fund = async (lth) => { // deposit an amount as notes, like the demo
@@ -88,7 +93,7 @@ async function main() {
     const pool = pools[n.pool], L = leaves[n.pool], leaf = L.indexOf(n.commitment); if (leaf < 0) throw new Error('note not in pool');
     let cur = L.slice(), k = leaf; const el = [], idx = [];
     for (let l = 0; l < LEVELS; l++) { el.push(String(cur[k ^ 1] ?? zeros[l])); idx.push(k & 1); const up = []; for (let j = 0; j < Math.max(1, Math.ceil(cur.length / 2)); j++) up.push(poseidon2([cur[2 * j] ?? zeros[l], cur[2 * j + 1] ?? zeros[l]])); cur = up; k >>= 1; }
-    const ctx = await pool.ctx(), nullifierHash = poseidon3([T_NULL, n.sk, ctx]);
+    const ctx = await pool.ctx(), nullifierHash = V3 ? poseidon4([T_NULL, n.sk, n.vk, ctx]) : poseidon3([T_NULL, n.sk, ctx]);
     const extDataHash = BigInt(ethers.keccak256(abi.encode(['address', 'address', 'uint256', 'bytes32', 'uint256'], [recipient, Z, 0n, ref, chainId]))) % P;
     const { proof, publicSignals } = await snarkjs.groth16.fullProve({ root: String(cur[0]), nullifierHash: String(nullifierHash), ctx: String(ctx), extDataHash: String(extDataHash), spendKey: String(n.sk), viewKey: String(n.vk), pathElements: el, pathIndices: idx }, BUILD + '.wasm', BUILD + '_final.zkey');
     const [a, b, c] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
@@ -134,8 +139,8 @@ async function main() {
     r = await refused(alt(4, Z), 'No payer key'); rec('V2: a payment without a payer key is refused', r.ok, r.note);
   }
   const it = p1.items[0]; let msg = '';
-  try { await pools[0].connect(stranger).withdraw.staticCall(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS); } catch (e) { msg = e.message; }
-  let direct = false; try { direct = (await (await pools[0].connect(stranger).withdraw(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS)).wait()).status === 0; } catch { direct = true; }
+  try { await pools[at(100)].connect(stranger).withdraw.staticCall(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS); } catch (e) { msg = e.message; }
+  let direct = false; try { direct = (await (await pools[at(100)].connect(stranger).withdraw(it.proof, it.root, it.nullifierHash, [pay.target, Z, 0n, p1.ref, chainId], GAS)).wait()).status === 0; } catch { direct = true; }
   rec('front-running with a direct pool.withdraw to the router fails and the note stays unspent', direct && msg.includes('Native transfer failed') && !(await spent(it)), msg.slice(0, 50));
 
   const rc1 = await send(p1.args()), ev = paidEvent(rc1);
@@ -148,15 +153,15 @@ async function main() {
   r = await refused(again.args(), 'Order already paid'); rec('an order that is already paid cannot be paid with another note, which stays unspent', r.ok && !(await spent(again.items[0])), r.note);
 
   // ---- the change is real money: pay with it, exactly
-  const tens = p1.change.filter((n) => n.pool === 2), ones = p1.change.filter((n) => n.pool === 3);
+  const tens = p1.change.filter((n) => n.pool === at(10)), ones = p1.change.filter((n) => n.pool === at(1));
   const p2 = await build([tens[0], ones[0], ones[1]], 12); const rc2 = await send(p2.args());
   rec('the change notes can be spent: 12 paid exactly with 10+1+1, no change', p2.commitments.length === 0 && (await bal(p2.order.merchant)) === 12n * E18 && paidEvent(rc2).args.change === 0n, 'gas ' + rc2.gasUsed);
 
   // ---- other amounts
   const p3 = await build([m100], 1); const rc3 = await send(p3.args());
-  rec('price 1 from a 100 note: 14 change notes (99)', p3.commitments.length === 14 && (await bal(p3.order.merchant)) === E18, 'gas ' + rc3.gasUsed);
+  rec('price 1 from a 100 note: ' + (V3 ? 10 : 14) + ' change notes (99)', p3.commitments.length === (V3 ? 10 : 14) && (await bal(p3.order.merchant)) === E18, 'gas ' + rc3.gasUsed);
   const f110 = await fund(110); const p4 = await build(f110, 101); const rc4 = await send(p4.args());
-  rec('two notes (100+10), price 101: change 9', (await bal(p4.order.merchant)) === 101n * E18 && p4.commitments.length === 9, 'gas ' + rc4.gasUsed);
+  rec('two notes (100+10), price 101: change 9', (await bal(p4.order.merchant)) === 101n * E18 && p4.commitments.length === (V3 ? 5 : 9), 'gas ' + rc4.gasUsed);
 
   // ---- underpayment and partial sending
   const [f50] = await fund(50); const low = await build([f50], 76, { change: [] });
@@ -180,6 +185,34 @@ async function main() {
   rec('a shop that calls pay() again while being paid is stopped and is paid once', (await re.tried()) && (await re.blocked()) && (await bal(re.target)) === 76n * E18, '');
   let plain = false; try { plain = (await (await stranger.sendTransaction({ to: pay.target, value: E18, gasLimit: 100000 })).wait()).status === 0; } catch { plain = true; }
   rec('a plain transfer to the router is refused; it holds nothing at the end', plain && (await bal(pay.target)) === 0n, '');
+
+  if (V3) {
+    // ---- big notes
+    const [big] = await fund(10000); const p7 = await build([big], 1); const rc7 = await send(p7.args());
+    rec('price 1 from a 10,000 note: the change 9,999 is 20 notes, the most any payment from one note needs', p7.commitments.length === 20 && p7.change.every((n) => leaves[n.pool].includes(n.commitment)) && (await bal(p7.order.merchant)) === E18, 'gas ' + rc7.gasUsed);
+    let worst = 0; for (let a = 1; a < 10000; a++) worst = Math.max(worst, Number(canonicalSplit(BigInt(a) * E18, D).total));
+    rec('no amount below 10,000 needs more than 20 notes', worst === 20, String(worst));
+
+    // ---- the router with a list of pools
+    rec('router: poolCount() is 9; every pool and denomination in order; one more index reverts', (await dist.poolCount()) === 9n && (await Promise.all(D.map(async (d, i) => (await dist.pools(i)) === pools[i].target && (await dist.denominations(i)) === d))).every(Boolean) && await dist.pools(9).then(() => false, () => true), '');
+    let same = true; for (const a of [1n, 5n, 999n, 9999n, 10000n, 16661n, 31234n, ...Array.from({ length: 30 }, () => rnd() % 40000n + 1n)]) { const [c, t] = await dist.split(a * E18), m = canonicalSplit(a * E18, D); same = same && t === m.total && c.length === 9 && c.every((x, i) => x === m.counts[i]); }
+    rec('router: split() equals sdk/distribution.js', same, '');
+    const no = async (f, text) => { try { await f(); return false; } catch (e) { const m = [e.reason, e.shortMessage, e.message, e.info && JSON.stringify(e.info), e.error && e.error.message].join('|'); if (!m.includes(text)) console.log('  got: ' + m.slice(0, 400)); return m.includes(text); } };
+    const A9 = pools.map((p) => p.target), mk = (list) => () => deploy(K('Dist.sol', DIST), [list]);
+    rec('router constructor: no pools, 17 pools, a zero address, a wrong order and a repeated pool are refused', (await no(mk([]), 'Bad number of pools')) && (await no(mk(Array(17).fill(A9[0])), 'Bad number of pools')) && (await no(mk([Z]), 'Zero pool')) && (await no(mk([A9[8], A9[7]]), 'descending')) && (await no(mk([A9[0], A9[0]]), 'descending')), '');
+    const p300 = await deploy(K('Pool.sol', POOL), [ver.target, 300n * E18, Z], { PoseidonT3 });
+    rec('router constructor: a denomination that does not divide the one before is refused', await no(mk([A9[3], p300.target]), 'divide each other'), '');
+    const cs = (n) => Array.from({ length: n }, () => rnd());
+    rec('router deposit: more than 32 notes, a wrong number of commitments, a repeated commitment and a wrong value are refused', (await no(() => dist.deposit.staticCall(330000n * E18, cs(33), { value: 330000n * E18, ...GAS }), 'Too many notes'))
+      && (await no(() => dist.deposit.staticCall(6n * E18, cs(1), { value: 6n * E18 }), 'Wrong number')) && (await no(() => dist.deposit.staticCall(2n * E18, [5n, 5n], { value: 2n * E18 }), 'Duplicate')) && (await no(() => dist.deposit.staticCall(6n * E18, cs(2), { value: E18 }), 'must equal')), '');
+    const all = await fund(16666); rec('router: 16,666 is one note in each of the nine pools', all.length === 9 && all.every((n, i) => n.pool === i), '');
+    const rcpt = newAddr(), refs = all.map(() => salt()), items = [];
+    for (let i = 0; i < all.length; i++) { const x = await prove(all[i], rcpt, refs[i]); items.push([x.pool, x.proof, x.root, x.nullifierHash, 0n, refs[i]]); }
+    await (await pools[8].withdraw(items[8][1], items[8][2], items[8][3], [rcpt, Z, 0n, refs[8], chainId], GAS)).wait();
+    const badPool = items.map((x) => x.slice()); badPool[0][0] = 9; rec('router withdrawMany: an unknown pool index is refused', await no(() => dist.withdrawMany.staticCall(badPool, rcpt, Z, GAS), 'Unknown pool'), '');
+    const wm = await (await dist.connect(sender).withdrawMany(items, rcpt, Z, GAS)).wait(), evs = wm.logs.filter((l) => l.address === dist.target).map((l) => dist.interface.parseLog(l));
+    rec('router withdrawMany over all nine pools: the note already withdrawn is skipped, the other eight are paid', (await bal(rcpt)) === 16666n * E18 && evs.some((e) => e.name === 'NoteSkipped' && e.args.pool === 8n) && evs.some((e) => e.name === 'WithdrawnMany' && e.args.paid === 8n && e.args.skipped === 1n) && (await bal(dist.target)) === 0n, 'gas ' + wm.gasUsed);
+  }
 
   const bad = results.filter((x) => !x).length;
   console.log('\n' + (results.length - bad) + ' of ' + results.length + ' checks passed');
