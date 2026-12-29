@@ -13,13 +13,24 @@ const BUNDLES = { 'https://esm.run/ethers': 'ethers', 'https://esm.run/poseidon-
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/*', (route) => {
     const u = route.request().url();
-    if (u === 'https://latheon.test/demo/') return route.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(DEMO + '/index.html', 'utf8') });
+    if (u.split('?')[0] === 'https://latheon.test/demo/') return route.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(DEMO + '/index.html', 'utf8') });
     if (u === 'https://latheon.test/demo/deployments.json') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cfg) });
     if (u.startsWith('https://latheon.test/demo/vendor/')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(DEMO + '/vendor/' + u.split('/').pop(), 'utf8') });
     if (BUNDLES[u]) return route.fulfill({ status: 200, contentType: 'application/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(__dirname + '/bundles/' + BUNDLES[u] + '.mjs', 'utf8') });
     return route.abort();
   });
+  // the page as visitors see it: one way to deposit, any amount, one master key
   await page.goto('https://latheon.test/demo/');
+  await page.waitForFunction(() => document.querySelectorAll('#poolSelect option').length > 0, null, { timeout: 60000 });
+  rec('the deposit tab offers only "any amount": no mode switch, no pool list, no one-note button', (await page.isVisible('#daAmount')) && !(await page.isVisible('#depModes')) && !(await page.isVisible('#poolRow')) && !(await page.isVisible('#depositBtn')));
+  const r81 = cfg.routers.find((r) => r.version === 'v8.1'), routerText = () => page.textContent('#daRouter');
+  rec('deposits go to the V8.1 router', (await routerText()).includes(r81.address.slice(0, 6)), await routerText());
+  await page.click('#tab-withdraw');
+  rec('a single note can still be withdrawn: the pool list is on the withdraw tab', (await page.isVisible('#poolRow')) && (await page.isVisible('#noteInput')));
+  await page.selectOption('#poolSelect', cfg.pools.find((p) => p.version === 'v8-native' && p.amount === 10).id);
+  const onWithdraw = await page.isVisible('#legacyBanner'); await page.click('#tab-deposit'); await page.fill('#daAmount', '1');
+  rec('a closed pool chosen for a withdrawal does not close the deposit tab', onWithdraw && !(await page.isVisible('#legacyBanner')) && (await routerText()).includes(r81.address.slice(0, 6)) && /1/.test(await page.textContent('#daPreview')) && !/closed/i.test(await page.textContent('#daHint')));
+  await page.goto('https://latheon.test/demo/?fixed=1');
   await page.waitForFunction(() => document.querySelectorAll('#poolSelect option').length > 0, null, { timeout: 60000 });
   const opts = await page.$$eval('#poolSelect option', (o) => o.map((x) => ({ id: x.value, label: x.textContent, sel: x.selected })));
   const cur = opts.find((o) => o.sel);

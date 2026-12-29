@@ -230,7 +230,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const cors = { 'access-control-allow-origin': '*' };
     const routeAll = async (route) => {
       const url = route.request().url();
-      if (url === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
+      if (url.split('?')[0] === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
       if (url.startsWith('https://latheon.test/demo/vendor/')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: rd(DEMO + '/vendor/' + url.split('/').pop()) });
       if (url === 'https://latheon.test/demo/deployments.json') return route.fulfill({ status: 200, contentType: 'application/json', body: cfgJson });
       if (BUNDLES[url]) return route.fulfill({ status: 200, contentType: 'application/javascript', headers: cors, body: rd(__dirname + '/bundles/' + BUNDLES[url] + '.mjs') });
@@ -257,7 +257,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const pickNT = async (n, tok) => { await page.click('#tab-deposit'); await page.click('#depMode-fixed'); await page.selectOption('#netSelect', n); await page.selectOption('#tokSelect', tok); await page.waitForTimeout(500); };
     const stepTexts = (id) => page.$$eval('#' + id + ' li span:first-child', (els) => els.map((e) => e.textContent.trim()));
 
-    await page.goto('https://latheon.test/demo/');
+    await page.goto('https://latheon.test/demo/?fixed=1');
     await waitText('#poolInfo', /contract 0x/, 60000);
     const nets = await page.$$eval('#netSelect option', (o) => o.map((x) => x.value).join());
     rec('N0. Both networks listed; native pools (v5-native) are accepted as V5 pools', nets === 'ethereum-sepolia,latheon-testnet' && !pageErrors.length, nets);
@@ -338,7 +338,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const note2 = (await page.textContent('#noteText')).trim();
     const page2 = await ctx.newPage(); const errs2 = []; page2.on('pageerror', (e) => errs2.push(e.message));
     await page2.route('**/*', routeAll);   // same files and endpoints, and no wallet injected at all
-    await page2.goto('https://latheon.test/demo/'); await page2.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
+    await page2.goto('https://latheon.test/demo/?fixed=1'); await page2.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
     await page2.click('#tab-withdraw'); await page2.click('#wdMode-one');
     const r3 = fresh(3);
     await page2.fill('#noteInput', note2); await page2.fill('#recipientInput', r3);

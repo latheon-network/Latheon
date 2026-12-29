@@ -191,6 +191,7 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
 .note-list div:first-child { border-top: 0; }
 .note-list b { font-family: 'IBM Plex Mono', monospace; color: var(--gold); font-weight: 500; }
 .note-list code { word-break: break-all; color: var(--text-muted); }
+#legacyBanner.off { display:none !important; }
 </style>
 </head>
 <body>
@@ -286,11 +287,11 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
   <!-- 1. deposit -->
   <section class="panel" id="panel-deposit" role="tabpanel" aria-labelledby="tab-deposit">
     <h3 data-i18n="dep.h3">Deposit</h3>
-    <div class="seg" role="group" aria-label="Deposit mode">
-      <button type="button" id="depMode-fixed" aria-pressed="true" data-i18n="mode.dep.fixed">One fixed pool</button>
-      <button type="button" id="depMode-any" aria-pressed="false" data-i18n="mode.dep.any">Any amount</button>
+    <div class="seg" id="depModes" role="group" aria-label="Deposit mode" hidden>
+      <button type="button" id="depMode-fixed" aria-pressed="false" data-i18n="mode.dep.fixed">One fixed pool</button>
+      <button type="button" id="depMode-any" aria-pressed="true" data-i18n="mode.dep.any">Any amount</button>
     </div>
-    <div id="depFixed">
+    <div id="depFixed" hidden>
     <p class="lead"><span data-i18n="dep.lead1">Locks</span> <strong id="depositAmountOut">—</strong> <span data-i18n="dep.lead2">into the pool. A <code>spendKey</code> and a <code>viewKey</code> are generated in your browser; only their fingerprint (the commitment) goes on-chain.</span></p>
     <div class="btn-row">
       <button id="depositBtn" data-i18n="btn.deposit" disabled>Deposit</button>
@@ -299,7 +300,7 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
     <ul class="steps" id="depSteps" aria-live="polite"></ul>
     <div id="depositResult"></div>
     </div>
-    <div id="depAny" hidden>
+    <div id="depAny">
       <p class="lead" data-i18n="da.lead">Enter any amount.</p>
       <div id="daRouter" class="status info"></div>
       <label class="field-label" for="daAmount" id="daAmountLabel">Amount</label>
@@ -720,7 +721,7 @@ const I18N = {
     'mode.dep.any': 'Any amount',
     'mode.wd.one': 'One note',
     'mode.wd.any': 'By amount and key',
-    'da.lead': 'Enter any amount. The router splits it into notes of 100, 50, 10 and 1 and deposits them into the four pools in one transaction. You get one master key for all of them.',
+    'da.lead': 'Enter any amount. The router splits it into notes of 100, 50, 10 and 1 and deposits them into the four pools in one transaction. You get one master key for all of them, even for a single note: it is what you paste into Latheon Pay.',
     'da.router': 'Router on {net} for {token}: {addr}',
     'da.noRouter': 'No router for {token} on {net} (legacy pools have none). Pick a V8.1 pool above.',
     'da.amount': 'Amount ({token})',
@@ -980,7 +981,7 @@ const I18N = {
     'mode.dep.any': 'Любая сумма',
     'mode.wd.one': 'Одна нота',
     'mode.wd.any': 'По сумме и ключу',
-    'da.lead': 'Введите любую сумму. Роутер разобьёт её на ноты 100, 50, 10 и 1 и внесёт в четыре пула одной транзакцией. На всё вы получите один мастер-ключ.',
+    'da.lead': 'Введите любую сумму. Роутер разобьёт её на ноты 100, 50, 10 и 1 и внесёт в четыре пула одной транзакцией. На всё, даже на одну ноту, вы получите один мастер-ключ: его вы вставите в Latheon Pay.',
     'da.router': 'Роутер в {net} для {token}: {addr}',
     'da.noRouter': 'Для {token} в {net} роутера нет (у старых пулов его нет). Выберите пул V8.1 выше.',
     'da.amount': 'Сумма ({token})',
@@ -1240,7 +1241,7 @@ const I18N = {
     'mode.dep.any': '任意金额',
     'mode.wd.one': '单张凭证',
     'mode.wd.any': '按金额与密钥',
-    'da.lead': '输入任意金额。路由器会把它拆成 100、50、10、1 的凭证，并在一笔交易中存入四个池。你只会得到一个主密钥。',
+    'da.lead': '输入任意金额。路由器会把它拆成 100、50、10、1 的凭证，并在一笔交易中存入四个池。你只会得到一个主密钥，即使只有一张凭证；在 Latheon Pay 中粘贴的就是它。',
     'da.router': '{net} 上 {token} 的路由器：{addr}',
     'da.noRouter': '{net} 上的 {token} 没有路由器（旧版池没有）。请在上方选择 V8.1 池。',
     'da.amount': '金额（{token}）',
@@ -1759,8 +1760,10 @@ function updatePoolRow() {
   const any = (sel('tab-deposit') && !$('depAny').hidden) || (sel('tab-withdraw') && !$('wdAny').hidden) || sel('tab-payout') || sel('tab-auditor');
   $('poolRow').hidden = any;
   $('poolInfo').style.display = any ? 'none' : '';
+  // the banner is about the chosen pool; it says nothing useful where the deposit goes to an open one
+  const dp = depositPool(); $('legacyBanner').classList.toggle('off', !FIXED_DEPOSITS && sel('tab-deposit') && !!dp && !dp.frozen && !dp.legacy);
 }
-function selectPool(id) { currentPoolId = id; syncPoolControls(); updatePoolUI(); }
+function selectPool(id) { currentPoolId = id; syncPoolControls(); updatePoolUI(); updatePoolRow(); }
 
 function updatePoolUI() {
   const p = currentPool(); if (!p) return;
@@ -2174,8 +2177,9 @@ function syncDepositBtn() {
   const frozen = !!(currentPool() && currentPool().frozen);   // deposits into pre-V7 / deprecated / legacy pools are frozen
   $('depositBtn').disabled = !signer || unsavedNote || frozen;
   $('depositHint').textContent = frozen ? t(frozenKey(currentPool())) : unsavedNote ? t('dep.hint') : '';
-  $('daDepositBtn').disabled = !signer || unsavedNote || !daPlan || frozen;
-  $('daHint').textContent = frozen ? t(frozenKey(currentPool())) : unsavedNote ? t('da.hint') : '';
+  const dp = depositPool(), daFrozen = !!(dp && dp.frozen);
+  $('daDepositBtn').disabled = !signer || unsavedNote || !daPlan || daFrozen;
+  $('daHint').textContent = daFrozen ? t(frozenKey(dp)) : unsavedNote ? t('da.hint') : '';
   syncWaButtons();
 }
 
@@ -2503,6 +2507,16 @@ const units = (amount, dec) => ethers.parseUnits(String(amount), dec);
 const fmt = (v, dec) => { const x = ethers.formatUnits(v, dec); return x.replace(/\.0$/, ''); };
 const partsText = (counts, denoms) => counts.map((c, i) => [c, denoms[i]]).filter((x) => x[0] > 0).map((x) => x[0] + '×' + x[1]).join(' + ');
 
+// Every deposit goes through the router and gives a master key: one flow, and QR payments need the key for their change.
+// The one-note deposit into a chosen pool stays in the code for the browser tests, behind ?fixed=1.
+const FIXED_DEPOSITS = new URLSearchParams(location.search).get('fixed') === '1';
+// The pool whose router takes deposits: the newest open generation of the chosen network and token, whatever pool is
+// chosen for a withdrawal on the other tab. With nothing open it is the chosen pool, which explains why.
+function depositPool() {
+  const p = CONFIG && currentPool(); if (!p || FIXED_DEPOSITS) return p;
+  const r = routersOf(p.network, p.token).find((x) => !x.pools.some((q) => q.frozen));
+  return r ? r.pools[0] : p;
+}
 function setDepMode(m) {
   $('depMode-fixed').setAttribute('aria-pressed', String(m === 'fixed')); $('depMode-any').setAttribute('aria-pressed', String(m === 'any'));
   $('depFixed').hidden = m !== 'fixed'; $('depAny').hidden = m !== 'any';
@@ -2517,13 +2531,14 @@ function setWdMode(m) {
 }
 $('depMode-fixed').addEventListener('click', () => setDepMode('fixed'));
 $('depMode-any').addEventListener('click', () => setDepMode('any'));
+if (FIXED_DEPOSITS) { $('depModes').hidden = false; setDepMode('fixed'); }
 $('wdMode-one').addEventListener('click', () => setWdMode('one'));
 $('wdMode-any').addEventListener('click', () => setWdMode('any'));
 
 // -- deposit preview
 function refreshDepositAny() {
   daPlan = null;
-  const pool = CONFIG && currentPool();
+  const pool = depositPool();
   const router = routerFor(pool);
   if (!pool) return;
   if (!router || pool.legacy || pool.frozen) { setStatus('daRouter', t(pool && pool.frozen ? frozenKey(pool) : 'da.noRouter', { token: pool.token, net: pool.net && pool.net.name }), pool && pool.frozen ? 'info' : 'err'); $('daPreview').style.display = 'none'; syncDepositBtn(); return; }
@@ -2557,7 +2572,7 @@ document.querySelectorAll('input[name="daRound"]').forEach((r) => r.addEventList
 // -- deposit through the router
 $('daDepositBtn').addEventListener('click', async () => {
   const btn = $('daDepositBtn'); btn.disabled = true;
-  if (currentPool() && currentPool().frozen) { setStatus('daRouter', t(frozenKey(currentPool())), 'err'); btn.disabled = false; return; }
+  if (depositPool() && depositPool().frozen) { setStatus('daRouter', t(frozenKey(depositPool())), 'err'); btn.disabled = false; return; }
   const st = Steps('depAnySteps', ['da.s1', daPlan && daPlan.router.tok.native ? 'da.s2n' : 'da.s2', 'da.s3', 'da.s4']);
   $('depAnyResult').innerHTML = '';
   let shown = false, confirmed = false;   // key on screen / deposit seen in a block

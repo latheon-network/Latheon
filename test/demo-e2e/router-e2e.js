@@ -111,7 +111,7 @@ const POOLX = ['function nextIndex() view returns (uint256)', 'function nullifie
     const cors = { 'access-control-allow-origin': '*' };
     await page.route('**/*', async (route) => {
       const url = route.request().url();
-      if (url === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
+      if (url.split('?')[0] === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
       if (url.startsWith('https://latheon.test/demo/vendor/')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: rd(DEMO + '/vendor/' + url.split('/').pop()) });
       if (url === 'https://latheon.test/demo/deployments.json') return route.fulfill({ status: 200, contentType: 'application/json', body: cfgJson });
       if (BUNDLES[url]) return route.fulfill({ status: 200, contentType: 'application/javascript', headers: cors, body: rd(__dirname + '/bundles/' + BUNDLES[url] + '.mjs') });
@@ -164,7 +164,7 @@ const POOLX = ['function nextIndex() view returns (uint256)', 'function nullifie
       return (await page.textContent('#waStatus')).trim();
     };
 
-    await page.goto('https://latheon.test/demo/');
+    await page.goto('https://latheon.test/demo/?fixed=1');
     await waitText('#poolInfo', /contract 0x/, 60000);
     rec('A0. Page loads, 4 routers read from deployments.json', await page.evaluate(() => true) && !pageErrors.length, pageErrors.join('|').slice(0, 100));
     await pick('ethereum-sepolia:LTH-50');
