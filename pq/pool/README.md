@@ -225,7 +225,10 @@ shares the pool's nullifier state:
 - `challenge` within `W`, of two kinds: invalid proof (bond `C`) or missing proof (bond `M`, about the cost of
   posting a defence; a defended one adds to the relayer's public count, `relayer(i)`); `defend` by anyone with both proofs within `D` (path A's verifiers, the
   batch's mode); `expire` cancels an undefended claim (its keys become free, the relayer's `B` goes to the
-  challenger); `finalize` after `W` with no open challenge;
+  challenger); `finalize(b, claims, mask)` after `W` settles the chosen undisputed claims one by one, so a dispute
+  delays only its own claim; in `finalize` and `expire` a payout its receiver refuses is recorded as owed
+  (`owed`, `collect`) instead of reverting the batch (29 December 2026; the gas tables below are from before this
+  change);
 - windows `W` and `D` in slots 96-97 (fixed, `W = 0` turns the fast path off); the bonds `C`, `B` and `M` in the
   hybrid registry (`bonds()`, kinds 4-6, timelocked, `M <= C < B`); each batch and challenge keeps its own bonds.
 
@@ -236,7 +239,7 @@ with real STARK proofs (wrong recipient, nullifier and roots refused); a false c
 the watcher while the honest notes stay withdrawable; a valid claim left undefended (the front is the relayer's
 loss, the pool's deposits stay whole); a claim in mode PQ defended with the STARK proof alone.
 
-Size: hybrid pool 60,396 bytes wasm, 22,261 brotli (under ArbOS 51's 24 KB, ArbOS 61 allows 96 KB). Gas and data
+Size: hybrid pool 64,027 bytes wasm, 23,385 brotli on 29 December 2026 (ArbOS 51's limit is 24,576, ArbOS 61 allows 96 KB). Gas and data
 per claim not measured. Not reviewed, not audited, not for real funds.
 
 ### Results of 28 December 2026 (local Nitro dev chain, `results/e2e-hybrid-fast-2026-12-28.jsonl`)

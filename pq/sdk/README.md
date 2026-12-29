@@ -66,9 +66,12 @@ For the hybrid pool's fast path (`docs/pq-fast-path-spec.md`):
   index, keys, then `eth_call` on the registry's verifiers), and `plan` proposes what to send for a batch:
   challenge (kind 1 for a proof that fails, kind 2 when no proof was found after a grace period), defend, expire,
   finalize, with the calldata and the bond. It never sends anything itself;
-- `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize`.
+- `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize` (with a mask of claims), `collect`.
 
-`test/fast.mjs` (30 checks) uses a stand-in RPC. `test/e2e-fast-watcher.mjs` runs wallet, relayer and watcher end to
+Since 29 December 2026 `finalize` settles claims one by one and `plan` proposes it for the undisputed claims while
+others are still disputed. The run below is from before that change.
+
+`test/fast.mjs` (34 checks) uses a stand-in RPC. `test/e2e-fast-watcher.mjs` runs wallet, relayer and watcher end to
 end on a local Nitro dev chain (results of 28 December 2026 below).
 
 ### Results of 28 December 2026 (local Nitro dev chain, `../pool/results/e2e-fast-watcher-2026-12-28.jsonl`)

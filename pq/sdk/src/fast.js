@@ -171,7 +171,10 @@ export const calldata = {
   },
   expire: (prover, batch, claims, k) =>
     hex(concat(sel(prover, 'expire(uint256,bytes,uint256)'), wordUint(batch), wordUint(0x60), wordUint(k), abiBytes(bytes(claims)))),
-  finalize: (prover, batch, claims) => hex(concat(sel(prover, 'finalize(uint256,bytes)'), wordUint(batch), wordUint(0x40), abiBytes(bytes(claims)))),
+  /** `mask`: bit k settles claim k; the pool passes over claims that are disputed or settled already. */
+  finalize: (prover, batch, claims, mask = 0xffffffff) =>
+    hex(concat(sel(prover, 'finalize(uint256,bytes,uint256)'), wordUint(batch), wordUint(0x60), wordUint(mask), abiBytes(bytes(claims)))),
+  collect: (prover, who) => hex(concat(sel(prover, 'collect(address)'), wordAddress(who))),
   claimBatch: (prover, claims, fronted) => hex(concat(sel(prover, 'claimBatch(bytes,bool)'), wordUint(0x40), wordUint(fronted ? 1 : 0), abiBytes(bytes(claims)))),
   defend: (prover, batch, k, claims, e) => {
     const c = abiBytes(bytes(claims));
@@ -232,7 +235,7 @@ export class FastPool {
   async batch(b) {
     const r = await this.call('batch(uint256)', [wordUint(b)]);
     const n = (i) => Number(readUint(r, i));
-    return { hash: hex(r.slice(0, 32)), relayer: n(1), time: n(2), mode: n(3), fronted: n(4) === 1, count: n(5), open: n(6), done: n(7) === 1 };
+    return { hash: hex(r.slice(0, 32)), relayer: n(1), time: n(2), mode: n(3), fronted: n(4) === 1, count: n(5), open: n(6), done: n(7) === 1, settled: n(8) };
   }
 
   async claimState(b, k) {
@@ -302,7 +305,8 @@ export class FastPool {
    * file then mirrors) and the time now (seconds). Proposes, never sends:
    *   challenge (kind 1 if an entry exists and fails, kind 2 if none was found) while the window is open;
    *   defend a challenged claim when a valid entry is at hand; expire a challenge whose defence window is over;
-   *   finalize once the window is over and nothing is open.
+   *   finalize, once the window is over, every claim that is neither disputed nor settled (`mask`), without
+   *   waiting for the disputed ones.
    * `graceSeconds`: how long after the claim a missing entry is tolerated before a kind-2 challenge.
    */
   async plan(ev, { findEntry, now, graceSeconds = 600 }) {
@@ -313,8 +317,10 @@ export class FastPool {
     const claims = splitClaims(ev.claims);
     const actions = [];
     const windowOpen = now < b.time + this.window;
+    let mask = 0;
     for (let k = 0; k < claims.length; k++) {
       const st = await this.claimState(ev.batch, k);
+      if (!windowOpen && (st.state === CLAIM_STATE.OPEN || st.state === CLAIM_STATE.DEFENDED) && !((b.settled >>> k) & 1)) mask = (mask | (1 << k)) >>> 0;
       if (st.state === CLAIM_STATE.OPEN && windowOpen) {
         const entry = await findEntry(claims[k]);
         if (!entry) {
@@ -332,7 +338,7 @@ export class FastPool {
         }
       }
     }
-    if (!windowOpen && b.open === 0 && !actions.length) actions.push({ action: 'finalize', data: calldata.finalize(this.prover, ev.batch, ev.claims) });
+    if (mask) actions.push({ action: 'finalize', mask, data: calldata.finalize(this.prover, ev.batch, ev.claims, mask) });
     return actions;
   }
 }

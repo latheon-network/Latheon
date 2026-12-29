@@ -70,7 +70,7 @@ check('fetchEntry ignores an entry for another claim', (await fast.fetchEntry(pr
 const POOL = '0x' + '11'.repeat(20), REG = '0x' + '22'.repeat(20), PQV = '0x' + '33'.repeat(20), CV = '0x' + '44'.repeat(20);
 const S = (s) => hex(prover.keccak(new TextEncoder().encode(s)).slice(0, 4));
 const W = 18 * 3600;
-function chain({ pqOk = true, classicOk = true, rootsOk = true, batchTime = 1000, state = {}, open = 0, done = false }) {
+function chain({ pqOk = true, classicOk = true, rootsOk = true, batchTime = 1000, state = {}, open = 0, done = false, settled = 0 }) {
   const rootsHash = rootsOk ? hex(prover.keccak(concat(wordUint(11n), new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((x) => [0, 0, 0, x]))))) : hex(new Uint8Array(32));
   const answers = {
     [S('denomination()')]: () => wordUint(BigInt(v.denomination)),
@@ -81,7 +81,7 @@ function chain({ pqOk = true, classicOk = true, rootsOk = true, batchTime = 1000
     [S('verifiers()')]: () => concat(wordAddress(PQV), wordAddress(CV), wordUint(1)),
     [S('relayer(uint256)')]: () => concat(wordAddress(v.relayer), wordUint(0), wordUint(0), wordUint(0), wordUint(0)),
     [S('rootsHash(uint256)')]: () => bytes(rootsHash),
-    [S('batch(uint256)')]: () => concat(new Uint8Array(32), wordUint(1), wordUint(batchTime), wordUint(1), wordUint(0), wordUint(2), wordUint(open), wordUint(done ? 1 : 0)),
+    [S('batch(uint256)')]: () => concat(new Uint8Array(32), wordUint(1), wordUint(batchTime), wordUint(1), wordUint(0), wordUint(2), wordUint(open), wordUint(done ? 1 : 0), wordUint(settled)),
     [S('claimState(uint256,uint256)')]: (data) => { const k = Number(readUint(bytes(data).slice(4), 1)); const s = state[k] || { state: 0, time: 0 }; return concat(wordAddress('0x' + '55'.repeat(20)), wordUint(s.time), wordUint(s.state), wordUint(1)); },
   };
   return {
@@ -118,9 +118,17 @@ check('plan: no entry after the grace: challenge kind 2 with bond M', a.length =
 a = await plan({ state: { 0: { state: 1, time: t0 + 100 } }, open: 1 }, async () => good, t0 + 200);
 check('plan: a challenged claim with a valid entry: defend it', a.length === 1 && a[0].action === 'defend' && a[0].k === 0);
 a = await plan({ state: { 1: { state: 1, time: t0 + 100 } }, open: 1 }, async () => null, t0 + 100 + W);
-check('plan: a challenge whose defence window is over: expire', a.length === 1 && a[0].action === 'expire' && a[0].k === 1);
+check('plan: a challenge whose defence window is over: expire it, and finalize the other claim', a.length === 2 && a[0].action === 'expire' && a[0].k === 1 && a[1].action === 'finalize' && a[1].mask === 1);
+a = await plan({ state: { 1: { state: 1, time: t0 + W - 10 } }, open: 1 }, async () => null, t0 + W);
+check('plan: window over with a dispute still running: finalize only the undisputed claim', a.length === 1 && a[0].action === 'finalize' && a[0].mask === 1);
+a = await plan({ state: { 1: { state: 1, time: t0 + W - 10 } }, open: 1, settled: 1 }, async () => null, t0 + W);
+check('plan: … and once it is settled, nothing more until the dispute ends', a.length === 0);
+a = await plan({ state: { 1: { state: 2, time: t0 + W } }, settled: 1 }, async () => good, t0 + W + 5);
+check('plan: a defended claim: finalize it alone', a.length === 1 && a[0].mask === 2);
+const fi = bytes(fast.calldata.finalize(prover, 5, claims, 0xffffffff)).slice(4);
+check('finalize: batch, offset 0x60, mask, then the claims', readUint(fi, 0) === 5n && readUint(fi, 1) === 0x60n && readUint(fi, 2) === 0xffffffffn && readUint(fi, 3) === 156n);
 a = await plan({}, async () => good, t0 + W);
-check('plan: window over, nothing open: finalize', a.length === 1 && a[0].action === 'finalize');
+check('plan: window over, nothing open: finalize', a.length === 1 && a[0].action === 'finalize' && a[0].mask === 3);
 a = await plan({ done: true }, async () => good, t0 + W);
 check('plan: a finalized batch: nothing', a.length === 0);
 
