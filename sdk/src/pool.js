@@ -37,7 +37,7 @@ async function feeOverrides(provider) {
 /**
  * True when `commitment` was already deposited into `pool` (one eth_getLogs query on the Deposit event, whose commitment
  * is indexed). The same note twice in one pool can be withdrawn only once (both leaves have the same nullifier; review
- * finding I-2, fixed in the V8.1 contract, not deployed), so deposits with caller-supplied keys check first.
+ * finding I-2, fixed in V8.1, whose pools refuse it themselves), so deposits with caller-supplied keys check first.
  */
 async function commitmentInPool(provider, pool, commitment) {
   const c = poolContract(pool, providerOf(provider));

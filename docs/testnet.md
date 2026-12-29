@@ -2,9 +2,11 @@
 
 Latheon's own test chain: an Arbitrum Orbit chain that settles to Arbitrum Sepolia, with **test LTH as its gas coin**. The pools and the distribution router run on it in their native-coin form: you deposit LTH itself, with no approval step, and a withdrawal to an empty address leaves that address with LTH it can pay gas with.
 
-**Current generation: V8** (circuits `withdraw_v6`, `disclose_v2`, `disclose_link`): four pools of 100 / 50 / 10 / 1 LTH and the V8 router, deployed 24 November 2026. Their addresses are in the [V8 table](#current-contracts-v8) below and, machine-readable, in [`sdk/deployments.json`](../sdk/deployments.json) (entries with version `v8-native` / `v8`). **Deposit only into V8.**
+**Current generation: V8.1** (circuits `withdraw_v7`, `disclose_v2`, `disclose_link_v2`): four pools of 100 / 50 / 10 / 1 LTH and a router, deployed 29 December 2026. Their addresses are in the [V8.1 table](#current-contracts-v81) below and, machine-readable, in [`sdk/deployments.json`](../sdk/deployments.json) (entries with version `v8.1-native` / `v8.1`). **Deposit into V8.1.**
 
-**V7 is closed for deposits** in our interface since 25 November 2026 (`"frozen": true`). It is not forgeable (it has the circuit fix of 27 October); V7 notes can be withdrawn, or moved to V8 with the demo's "Move to V8".
+**V8 is superseded** (`"supersededBy": "v8.1"`): the demo no longer deposits into it, its notes can be withdrawn, and QR payments (Latheon Pay) still use it.
+
+**V7 is closed for deposits** in our interface since 25 November 2026 (`"frozen": true`). It is not forgeable (it has the circuit fix of 27 October); V7 notes can be withdrawn, or moved to V8.1 with the demo's "Move to V8.1".
 
 **The older V5 and V6 sets on this chain are deprecated and forgeable.** Every circuit before V7 let a crafted proof withdraw without a deposit (STATUS §7, THREAT-MODEL §8.0). Our demo no longer deposits into them, but their contracts have no pause and still accept deposits from any other client, so a deposit made there can be taken by anyone. They stay listed only so notes already in them can be withdrawn; `deployments.json` marks them `"frozen": true, "forgeable": true`. If you hold such a note, withdraw it; never make a new deposit there.
 
@@ -20,7 +22,7 @@ Latheon's own test chain: an Arbitrum Orbit chain that settles to Arbitrum Sepol
 | Currency | LTH (test), 18 decimals |
 | Block explorer | https://explorer.testnet.latheon.xyz |
 | Faucet | https://explorer.testnet.latheon.xyz/faucet |
-| Demo | https://latheon.xyz/demo (network "Latheon Testnet", listed first; the V8 pools are the default, V5/V6/V7 are shown as frozen) |
+| Demo | https://latheon.xyz/demo (network "Latheon Testnet", listed first; the V8.1 pools are the default, V8 is shown as closed and V5/V6/V7 as frozen) |
 | Bridge | https://latheon.xyz/bridge (test LTH between Arbitrum Sepolia and this chain) |
 | Settles to | Arbitrum Sepolia (421614), Rollup mode |
 
@@ -32,9 +34,9 @@ The demo adds the network to your wallet when you connect. To add it by hand, us
 
 1. Open the faucet, paste your address, receive 300 LTH.
 2. Open the demo, pick **Latheon Testnet**, connect your wallet.
-3. Deposit into a V8 fixed pool (100 / 50 / 10 / 1 LTH), or any whole amount through the V8 router; save the note or the master key. The demo offers deposits only into V8; the V5/V6/V7 entries marked "frozen" are there for withdrawals of old notes.
+3. Deposit into a V8.1 fixed pool (100 / 50 / 10 / 1 LTH), or any whole amount through the V8.1 router; save the note or the master key. The demo offers deposits only into V8.1; the V8 entries marked "closed" and the V5/V6/V7 entries marked "frozen" are there for withdrawals of old notes.
 4. Withdraw to a fresh, empty address, through the relayer (the default; no wallet needed). It receives the LTH and can use it for gas right away.
-5. Optional: create a disclosure proof for an auditor and check it in the auditor tab. For a V8 note you can also make a receipt, which shows the auditor that note's withdrawal too.
+5. Optional: create a disclosure proof for an auditor and check it in the auditor tab. For a V8 or V8.1 note you can also make a receipt, which shows the auditor that note's withdrawal too.
 
 ## Bridge
 
@@ -58,15 +60,31 @@ Confirmed on 14 November 2026: a deposit of 1 LTH from Arbitrum Sepolia (`0xa9ce
 
 ## Testnet quests
 
-https://explorer.testnet.latheon.xyz/quests checks steps for quest platforms (Zealy, Galxe): LTH received from the faucet, a deposit into a current (V8 or V7) pool or router (task `deposit`) or into V8 only (task `deposit-v8`, since 27 November 2026), and a disclosure report (tasks `report` and `report-v8`; receipts are not accepted, since they would show the withdrawal) for one deposit, made for a one-time code tied to the participant's address and for a deposit sent from that address. Withdrawals are never checked: that would require linking a deposit wallet to a withdrawal address. The service reads only public data (explorer API, RPC); it keeps the addresses with an accepted report and the time. Code: `testnet/quests` in `latheon-network/l2-eval-ci`.
+https://explorer.testnet.latheon.xyz/quests checks steps for quest platforms (Zealy, Galxe): LTH received from the faucet, a deposit into a current (V8 or V7) pool or router (task `deposit`) or into V8 or V8.1 only (task `deposit-v8`, since 27 November 2026; V8.1 from the service version of 29 December 2026), and a disclosure report (tasks `report` and `report-v8`; receipts are not accepted, since they would show the withdrawal) for one deposit, made for a one-time code tied to the participant's address and for a deposit sent from that address. Withdrawals are never checked: that would require linking a deposit wallet to a withdrawal address. The service reads only public data (explorer API, RPC); it keeps the addresses with an accepted report and the time. Code: `testnet/quests` in `latheon-network/l2-eval-ci`.
 
 ## Contracts
 
 Machine-readable, and the source of truth for addresses: [`sdk/deployments.json`](../sdk/deployments.json) (the same file as `demo/deployments.json`). If this page and that file ever differ, the file is right.
 
-### Current contracts (V8)
+### Current contracts (V8.1)
 
-**Deposit here.** Deployed 24 November 2026 (blocks 27300–27308) from Latheon commit `c8c35ff`, solc 0.8.39, optimizer 200 runs, EVM version paris. Circuits `withdraw_v6` (domain-tagged Poseidon; nullifier bound to this chain and pool; recipient, relayer, fee, payment reference and destination chain bound through one hash; the V7 per-level bit check kept), `disclose_v2` and `disclose_link` (a receipt). Development keys: [`dev-ceremony-v8.md`](dev-ceremony-v8.md). Every root stays known for the pool's life. Deployment details (guardian, build, transactions): [`sdk/deployments-v8.json`](../sdk/deployments-v8.json).
+**Deposit here.** Deployed 29 December 2026 (blocks 27578–27584) from Latheon commit `38cc8df`, solc 0.8.39, optimizer 200 runs, EVM version paris. The V8 pool with two changes: a second deposit of the same commitment is refused, and the nullifier also contains the `viewKey` (circuit `withdraw_v7`; receipts `disclose_link_v2`). Commitments, tags, trees and public inputs are as in V8. Development keys: [`dev-ceremony-v81.md`](dev-ceremony-v81.md). Transactions: `deployTx` in [`sdk/deployments.json`](../sdk/deployments.json).
+
+| Contract | Address |
+|---|---|
+| Pool 100 LTH (`LatheonShieldedPoolV81Native`) | `0x4E9Fe3BF8675af6Afed72a0F30815741BC47fC69` |
+| Pool 50 LTH | `0x2b666DD1643dA62Feed0f635119F71A90686d54D` |
+| Pool 10 LTH | `0x9C9A59330Bb35Af1581f8069f259fa38C9F7E706` |
+| Pool 1 LTH | `0xae9Fcbd4Bf236648CA9CdC2a035b2D75B362b7c9` |
+| Router (`LatheonDistributionPoolV8Native` over the V8.1 pools) | `0xcB44A83A9AD6dE27af7936A4fEbBEDb25c58db02` |
+| Withdrawal verifier (`withdraw_v7`) | `0xAaE2C4734AE248Ef9d0b2E33Ae73cE235BeC3Bb5` |
+| Receipt verifier (`disclose_link_v2`) | `0x3576680B674D337694e7AbCC7690c73010B56bA6` |
+
+The disclosure verifier (`disclose_v2`), the guardian and PoseidonT3 are the V8 ones (next table). The pools hold 999 LTH left by the deploy-day smoke test (a 23-note router deposit). The router's address equals that of the bridge's LTH token on Arbitrum Sepolia: the same deployer and nonce on two chains give the same address, but they are different contracts.
+
+### Superseded: V8 (QR payments and withdrawals)
+
+**Not for new deposits, except through Latheon Pay; use V8.1.** Deployed 24 November 2026 (blocks 27300–27308) from Latheon commit `c8c35ff`, solc 0.8.39, optimizer 200 runs, EVM version paris. Circuits `withdraw_v6` (domain-tagged Poseidon; nullifier bound to this chain and pool; recipient, relayer, fee, payment reference and destination chain bound through one hash; the V7 per-level bit check kept), `disclose_v2` and `disclose_link` (a receipt). Development keys: [`dev-ceremony-v8.md`](dev-ceremony-v8.md). Every root stays known for the pool's life. Deployment details (guardian, build, transactions): [`sdk/deployments-v8.json`](../sdk/deployments-v8.json).
 
 | Contract | Address |
 |---|---|
@@ -84,7 +102,7 @@ The PoseidonT3 library (`0x8caC8633D6399cDe24d58e1c42cfc55ab00830CF`) is shared 
 
 ### Closed for deposits: V7 (withdrawal of existing notes only)
 
-**Do not deposit here; use V8.** Not forgeable. Deployed 27 October 2026 from Latheon commit `129a4c0`; the current generation from 27 October to 24 November 2026, closed for deposits in our interface since 25 November. Circuit `withdraw_v5`: like `withdraw_v4` (20-level trees, the recipient, the relayer and the relayer's fee bound into the proof), plus the Merkle path selector constrained to a bit, which closes the flaw of every earlier circuit (a non-binary path let anyone withdraw without a deposit; see STATUS §7 and THREAT-MODEL §8.0). The note format is unchanged. A pool holds up to 1,048,576 deposits and keeps its last 100 roots.
+**Do not deposit here; use V8.1.** Not forgeable. Deployed 27 October 2026 from Latheon commit `129a4c0`; the current generation from 27 October to 24 November 2026, closed for deposits in our interface since 25 November. Circuit `withdraw_v5`: like `withdraw_v4` (20-level trees, the recipient, the relayer and the relayer's fee bound into the proof), plus the Merkle path selector constrained to a bit, which closes the flaw of every earlier circuit (a non-binary path let anyone withdraw without a deposit; see STATUS §7 and THREAT-MODEL §8.0). The note format is unchanged. A pool holds up to 1,048,576 deposits and keeps its last 100 roots.
 
 | Contract | Address |
 |---|---|
@@ -129,7 +147,7 @@ Chain contracts on Arbitrum Sepolia: rollup `0xdDcA9a000d2DE69D6C11050B9e8fe90B5
 
 ## Measured gas
 
-Measured on this chain with real proofs (V5 on 20 October 2026, V6 on 26 October, V7 on 27 October, V8 on 24 and 26 November). "Total" includes the charge for publishing the transaction's data to Arbitrum Sepolia, which is most of it; "execution" is the EVM work alone.
+Measured on this chain with real proofs (V5 on 20 October 2026, V6 on 26 October, V7 on 27 October, V8 on 24 and 26 November, V8.1 on 29 December). "Total" includes the charge for publishing the transaction's data to Arbitrum Sepolia, which is most of it; "execution" is the EVM work alone.
 
 | Operation | Execution | Total |
 |---|---|---|
@@ -147,6 +165,10 @@ Measured on this chain with real proofs (V5 on 20 October 2026, V6 on 26 October
 | V8 one-note withdrawal (smoke test) | 306,417 | 62,151,976 |
 | V8 `withdrawMany` paying 2 notes and skipping 1 (smoke test) | 630,865 | 140,834,646 |
 | V8 router deposit, 23 notes (smoke test) | 16,251,744 | 115,122,589 |
+| V8.1 router deposit, 3 notes (29 December, smoke test) | 2,503,884 | 52,886,595 |
+| V8.1 one-note withdrawal (smoke test) | 306,090 | 94,656,323 |
+| V8.1 `withdrawMany` paying 2 notes and skipping 1 (smoke test) | 630,151 | 214,678,442 |
+| V8.1 router deposit, 23 notes (smoke test) | 16,766,967 | 167,602,166 |
 | V8 router deposit through the SDK, 12 LTH as 3 notes (26 November) | — | 35,778,331 |
 | V8 `withdrawMany` of 2 notes through the relayer (SDK, 26 November) | — | 104,799,039 |
 
@@ -167,7 +189,7 @@ At the chain's minimum price of 0.1 gwei these cost about 0.001 to 0.005 LTH. A 
 - **Capacity:** a V7 pool (like a V6 pool) takes 1,048,576 deposits and keeps its last 100 roots; a deprecated V5 pool takes at most 256 and keeps 30. A proof names one root: if that many deposits land in the pool between making the proof and sending it, the pool refuses it ("Unknown root") and nothing is spent; the demo then makes a new proof on its own. The router takes at most 32 notes per deposit and 16 per `withdrawMany`.
 - **Availability:** a single server; it can be down or reset. Test LTH and test notes may be lost if the chain has to be recreated.
 - **Older pools are forgeable:** the V5 and V6 pools on this chain (and every pool before V7 on other networks) carry the circuit flaw described above; their contracts still accept deposits. Deposit only into V7.
-- **No audit, development keys:** the circuits use keys from a single-party setup (V8: `docs/dev-ceremony-v8.md`; V7: `docs/dev-ceremony-v5.md`; earlier: `docs/dev-ceremony-v4.md`, `docs/dev-ceremony-v3.md`); see `THREAT-MODEL.md` for what is and is not protected. Neither V8 nor V7 has had an independent review (an internal review of V8 on 25 November 2026 is not one).
+- **No audit, development keys:** the circuits use keys from a single-party setup (V8.1: `docs/dev-ceremony-v81.md`; V8: `docs/dev-ceremony-v8.md`; V7: `docs/dev-ceremony-v5.md`; earlier: `docs/dev-ceremony-v4.md`, `docs/dev-ceremony-v3.md`); see `THREAT-MODEL.md` for what is and is not protected. Neither V8 nor V7 has had an independent review (an internal review of V8 on 25 November 2026 is not one).
 
 ## Report a problem
 

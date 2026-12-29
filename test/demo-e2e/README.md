@@ -35,6 +35,7 @@ DEMO=/path/to/demo node native-e2e.js
 V6=1 DEMO=/path/to/demo node native-e2e.js
 V7=1 DEMO=/path/to/demo node native-e2e.js
 V8=1 DEMO=/path/to/demo node native-e2e.js
+V8=1 V81=1 DEMO=/path/to/demo node native-e2e.js
 ```
 
 `V8=1` runs the V8 pools and router (`withdraw_v6`, tagged hashes, recipient, relayer, fee, payment reference and chain
@@ -43,6 +44,14 @@ first attempt pays); a receipt (`disclose_link`) and a plain V8 disclosure (`dis
 V8 proof presented as a V7 disclosure is refused; a report with receipts (version 2, no keys); "Move to V8" for a V7
 master key and for a single V7 note. It compiles the V8 contracts with solc 0.8.39 from `test/native-v8/node_modules`, so
 run `npm install` there first. The bundles must export `poseidon3` (`build-bundles.sh` does since 24 November 2026).
+
+`V8=1 V81=1` is the V8 run on the V8.1 pools, verifiers and circuits (`withdraw_v7`, `disclose_link_v2`), registered the
+way `deployments.json` lists them.
+
+## The real registry: `registry-e2e.js`
+
+Opens the demo with the real `deployments.json` and no network, and checks which generation is the default, which ones
+the interface keeps open, and the V8 explanation in three languages (7 checks, a few seconds): `node registry-e2e.js`.
 
 ## Router features: `router-e2e.js`
 

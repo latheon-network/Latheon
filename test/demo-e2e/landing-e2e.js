@@ -1,12 +1,12 @@
 // Browser test of the landing page's live counters ("Verify it yourself"): the card must show the sum of nextIndex()
-// over the test chain's pools, V5 to V8, read with eth_call from the RPC in demo/deployments.json; no explorer API is used; the
+// over the test chain's pools, V5 to V8.1, read with eth_call from the RPC in demo/deployments.json; no explorer API is used; the
 // label is translated (EN/RU/ZH); a network that does not answer shows a dash and a link to its explorer; no JS errors.
 // RPC answers are mocked, so the numbers here are test values. Needs Playwright with Chromium:  node landing-e2e.js
 const fs = require('fs'), path = require('path'), R = path.resolve(__dirname, '..', '..');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/usr/lib/node_modules/playwright')); }
 const cfg = JSON.parse(fs.readFileSync(R + '/demo/deployments.json', 'utf8'));
 const { cspLanding } = require('../../tools/make-headers.js');
-const nextIdx = {}; cfg.pools.filter(p => p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native').forEach((p, i) => nextIdx[p.address.toLowerCase()] = i % 4);
+const nextIdx = {}; cfg.pools.filter(p => p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native' || p.version === 'v8.1-native').forEach((p, i) => nextIdx[p.address.toLowerCase()] = i % 4);
 (async () => {
   const results = []; const rec = (n, ok, note) => { results.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (note ? '   [' + note + ']' : '')); };
   for (const mode of ['ok', 'chainDown']) {
@@ -35,9 +35,9 @@ const nextIdx = {}; cfg.pools.filter(p => p.version === 'v5' || p.version === 'v
     await page.goto('https://latheon.test/');
     await page.waitForTimeout(6000);
     const cards = await page.$$eval('#xNets [data-net]', els => els.map(e => [e.getAttribute('data-net'), e.querySelector('.x-num').textContent, e.querySelector('small').textContent]));
-    const want = {}; for (const n of Object.keys(cfg.networks)) want[n] = cfg.pools.filter(p => p.network === n && (p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native')).reduce((a, p) => a + nextIdx[p.address.toLowerCase()], 0);
+    const want = {}; for (const n of Object.keys(cfg.networks)) want[n] = cfg.pools.filter(p => p.network === n && (p.version === 'v5' || p.version === 'v5-native' || p.version === 'v6-native' || p.version === 'v7-native' || p.version === 'v8-native' || p.version === 'v8.1-native')).reduce((a, p) => a + nextIdx[p.address.toLowerCase()], 0);
     if (mode === 'ok') {
-      want.v8 = cfg.pools.filter(p => p.network === 'latheon-testnet' && p.version === 'v8-native').reduce((a, p) => a + nextIdx[p.address.toLowerCase()], 0); want.block = 29000;
+      want.v8 = cfg.pools.filter(p => p.network === 'latheon-testnet' && (p.version === 'v8-native' || p.version === 'v8.1-native')).reduce((a, p) => a + nextIdx[p.address.toLowerCase()], 0); want.block = 29000;
       rec('counters: sum of nextIndex() over all pools and over V8, and the latest block', cards.every(([n, v]) => Number(v.replace(/,/g, '')) === want[n]), cards.map(c => c[0] + '=' + c[1]).join(' '));
       rec('label reads "deposits in the pools"', cards.slice(0, 2).every(c => c[2] === 'deposits in the pools') && /test network/.test(cards[2][2]));
       rec('no request goes to an explorer API', seen.explorer === 0, seen.explorer + ' requests');

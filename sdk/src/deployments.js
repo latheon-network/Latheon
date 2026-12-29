@@ -120,7 +120,7 @@ function findRouter(registry, chainId, address) {
 function routerById(registry, id) { return registry.routers.find((r) => r.id === id) || null; }
 /** The router that serves `pool` (same network, token and generation), or null. */
 function routerFor(registry, pool) {
-  return registry.routers.find((r) => r.network === pool.network && r.token === pool.token && r.version === pool.version) || null;
+  return registry.routers.find((r) => r.network === pool.network && r.token === pool.token && r.generation === pool.generation) || null;
 }
 /** The pool a decoded note belongs to; throws when the registry does not list it. */
 function poolForNote(registry, note) {

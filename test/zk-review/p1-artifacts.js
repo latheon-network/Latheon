@@ -148,11 +148,15 @@ async function main() {
     t.rec('contracts/ and circuits/ (except the later-published ptau): every file of the deployed commit 129a4c0 unchanged in this checkout', diff === '', diff.split('\n').pop());
     const added = git('diff', '--name-only', '--diff-filter=A', DEPLOYED, 'HEAD', ...SCOPE).trim().split('\n').filter(Boolean);
     // Of those, the files that exist at c8c35ff are the deployed V8 generation and must be unchanged; files added later
-    // (V8.1, not deployed) are listed, not compared.
+    // that exist at 38cc8df are the deployed V8.1 generation (29 December 2026), compared the same way; the rest are listed.
     const atV8 = new Set(git('ls-tree', '-r', '--name-only', DEPLOYED_V8, '--', 'contracts', 'circuits').trim().split('\n'));
     const deployed8 = added.filter((f) => atV8.has(f)), later = added.filter((f) => !atV8.has(f));
     const diff8 = deployed8.length ? git('diff', '--stat', DEPLOYED_V8, 'HEAD', '--', ...deployed8).trim() : '';
-    t.rec('files added after 129a4c0 that exist at c8c35ff (' + deployed8.length + ', the V8 generation) = the V8 deployed commit' + (later.length ? '; later, not deployed: ' + later.join(', ') : ''), deployed8.length > 0 && diff8 === '', diff8.split('\n').pop());
+    t.rec('files added after 129a4c0 that exist at c8c35ff (' + deployed8.length + ', the V8 generation) = the V8 deployed commit' , deployed8.length > 0 && diff8 === '', diff8.split('\n').pop());
+    const V81 = '38cc8dfcb05428a8e167f4b94fdf8fc450ea3e19', atV81 = new Set(git('ls-tree', '-r', '--name-only', V81, '--', 'contracts', 'circuits').trim().split('\n'));
+    const deployed81 = later.filter((f) => atV81.has(f) && /V81|VerifierV7|LinkVerifierV2|_v81|withdraw_v7|disclose_link_v2/.test(f)), rest = later.filter((f) => !deployed81.includes(f));
+    const diff81 = deployed81.length ? git('diff', '--stat', V81, 'HEAD', '--', ...deployed81).trim() : '';
+    t.rec('V8.1 files (' + deployed81.length + ') = the V8.1 deployed commit 38cc8df' + (rest.length ? '; not compared: ' + rest.join(', ') : ''), deployed81.length > 0 && diff81 === '', diff81.split('\n').pop());
   } catch (e) { t.skip('129a4c0 vs HEAD', 'commit not in this checkout'); }
   if (art) {
     const srcFiles = Object.keys(art.source.sha256);

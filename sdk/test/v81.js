@@ -1,6 +1,6 @@
 // V8.1 nullifier in the SDK (review of 20 December 2026, finding 1): Poseidon(TAG_NULL, spendKey, viewKey, ctx),
 // circuits withdraw_v7 and disclose_link_v2 with the development keys in circuits/build. No chain. The V8.1 pools and
-// router below are made up (addresses 0x81…) until V8.1 is deployed and listed in deployments.json.
+// router are the ones deployed on the test chain on 29 December 2026, read from deployments.json.
 //   node test/v81.js
 const path = require('path');
 const { poseidon3, poseidon4 } = require('poseidon-lite');
@@ -13,18 +13,15 @@ const vkey = (c) => path.resolve(__dirname, '..', '..', 'circuits', 'build', c, 
 
 (async () => {
   const cfg = JSON.parse(JSON.stringify(require('../deployments.json')));
-  const net = cfg.networks['latheon-testnet'];
-  net.v81Verifier = '0x' + '81'.repeat(19) + '01'; net.v81DiscloseLinkVerifier = '0x' + '81'.repeat(19) + '02';
-  const v8pools = cfg.pools.filter((p) => p.version === 'v8-native');
-  cfg.pools = cfg.pools.concat(v8pools.map((p, i) => Object.assign({}, p, { id: p.id.replace(':v8', ':v8.1'), version: 'v8.1-native', address: '0x' + '81'.repeat(19) + (16 + i).toString(16) })));
-  cfg.routers = cfg.routers.concat([Object.assign({}, cfg.routers.find((r) => r.version === 'v8'), { id: 'latheon-testnet:LTH:v8.1', version: 'v8.1', address: '0x' + '81'.repeat(19) + '20' })]);
   const reg = sdk.loadDeployments(cfg);
   const p81 = sdk.poolById(reg, 'latheon-testnet:LTH-10:v8.1'), p8 = sdk.poolById(reg, 'latheon-testnet:LTH-10:v8');
   const r81 = sdk.routerById(reg, 'latheon-testnet:LTH:v8.1'), r8 = sdk.routerById(reg, 'latheon-testnet:LTH:v8');
 
-  ok('registry: a V8.1 pool is generation v8.1, version v8, nullifierV81, circuit withdraw_v7, its own verifiers', p81 && p81.version === 'v8' && p81.generation === 'v8.1' && p81.nullifierV81 === true && p81.circuit === 'withdraw_v7' && p81.discloseLinkCircuit === 'disclose_link_v2' && p81.verifierAddr === sdk.loadDeployments(cfg).networks['latheon-testnet'].v81Verifier.replace(/^0x81/, '0x81') && !!p81.discloseLinkVerifierAddr);
+  ok('registry: a V8.1 pool is generation v8.1, version v8, nullifierV81, circuit withdraw_v7, its own verifiers', p81 && p81.version === 'v8' && p81.generation === 'v8.1' && p81.nullifierV81 === true && p81.circuit === 'withdraw_v7' && p81.discloseLinkCircuit === 'disclose_link_v2' && p81.verifierAddr === cfg.networks['latheon-testnet'].v81Verifier && p81.discloseLinkVerifierAddr === cfg.networks['latheon-testnet'].v81DiscloseLinkVerifier);
   ok('registry: the V8 pool is unchanged (withdraw_v6, no nullifierV81)', p8.generation === 'v8' && !p8.nullifierV81 && p8.circuit === 'withdraw_v6' && p8.discloseLinkCircuit === 'disclose_link');
   ok('registry: the V8 and the V8.1 router each get their own four pools', r81 && r8 && r81.pools.every((p) => p.generation === 'v8.1') && r8.pools.every((p) => p.generation === 'v8') && r81.circuit === 'withdraw_v7' && r81.nullifierV81);
+  ok('routerFor(pool) keeps the generations apart: a V8 pool gets the V8 router, a V8.1 pool the V8.1 router', sdk.routerFor(reg, p8) === r8 && sdk.routerFor(reg, p81) === r81);
+  ok('V8.1 is the default for deposits; V8 is superseded but still accepts them (QR payments)', sdk.listRouters(reg, { depositable: true })[0] === r81 && p8.supersededBy === 'v8.1' && !p8.frozen && !r8.frozen);
   ok('registry: V8.1 is listed first (newest generation)', reg.routers[0].id === r81.id && reg.pools[0].generation === 'v8.1');
 
   const TAGN = sdk.TAG_V8.NULL, sk = 111n, vkA = 222n, vkB = 333n, ctx = sdk.contextOf(p81);
