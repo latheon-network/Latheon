@@ -6,7 +6,7 @@ This document describes the privacy goals, mechanics, assumptions, and limitatio
 
 ## 2. How the shielded pool works today (🟢 LIVE)
 
-1. **Deposit** — a user locks a fixed amount into the pool (current pool sizes: 100 / 50 / 10 / 1 tokens). Fixed denominations exist specifically so that no deposit reveals more than any other by its size. The deposit's commitment is inserted into an **on-chain** incremental Merkle tree in the same transaction, using an on-chain Poseidon hash implementation — no operator or off-chain step is involved.
+1. **Deposit** — a user locks a fixed amount into the pool (current pool sizes: 10000 / 5000 / 1000 / 500 / 100 / 50 / 10 / 5 / 1 LTH; more sizes mean fewer notes per amount but fewer deposits in each pool to hide among). Fixed denominations exist specifically so that no deposit reveals more than any other by its size. The deposit's commitment is inserted into an **on-chain** incremental Merkle tree in the same transaction, using an on-chain Poseidon hash implementation — no operator or off-chain step is involved.
 2. **Prove** — off-chain, the depositor (or anyone they've shared the secret with) generates a zero-knowledge proof (Groth16) asserting "I know a secret corresponding to a deposit in this pool" without stating which deposit.
 3. **Verify** — the on-chain `Groth16Verifier` checks the proof against the pool contract's own known-root history. It never receives or sees the underlying secret.
 4. **Withdraw** — on a valid proof, funds release to the address the proof was made for. In V5 and later pools (V6, V7, V8 and V8.1, the current generation on the Latheon test chain) the recipient is bound into the proof (a public input up to V7; in V8 through one hash with the relayer, fee, payment reference and destination chain); in the older V3/V4 pools it is not (see §8.1). That address does not need to be, and typically is not, the original depositor's address.
@@ -89,7 +89,7 @@ An L2 faces a leak that the cryptography does not cover: funding an L2 wallet th
 
 ### 8.3 Distribution router and master key (V5, V6 and V7 routers; testnets, not independently reviewed)
 
-The router (`LatheonDistributionPool`) places ordinary notes in the four fixed pools of its generation (today the V7 router on the Latheon test chain) and can pay several of them out in one transaction. What this does and does not protect:
+The router (`LatheonDistributionPool`) places ordinary notes in the fixed pools of its generation (today the V8.1 router on the Latheon test chain, nine pools) and can pay several of them out in one transaction. What this does and does not protect:
 
 - **Linkage by design.** All notes of one `withdrawMany` go to one recipient in one transaction, so an observer can see that they belong together. The anonymity of each note inside its pool is unchanged, but the group is visible. For unlinked payouts, withdraw notes separately to different addresses (the demo has a "show separate notes" mode).
 - **Amount pattern.** Depositing a round amount in one transaction places a recognisable set of notes. Rounding down to a step and withdrawing in different shapes lowers this; the numbers in `docs/distribution-pool-architecture.md` come from a toy model and are not guarantees.

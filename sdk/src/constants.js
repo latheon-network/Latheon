@@ -85,7 +85,7 @@ const CIRCUITS = {
 };
 
 // Router limits (contracts/LatheonDistributionPoolV7Native.sol).
-const POOL_COUNT = 4;
+const POOL_COUNT = 4;   // pools of a router up to V8; a V8.1 router has router.pools.length of them
 const MAX_NOTES = 32;         // notes in one router deposit
 const MAX_WITHDRAWALS = 16;   // notes in one withdrawMany
 
@@ -167,6 +167,8 @@ ROUTER_ABI.v8 = ROUTER_COMMON_ABI.filter((x) => !/WithdrawnMany/.test(x)).concat
   'event WithdrawnMany(address indexed recipient, uint256 paid, uint256 skipped)',
   'event NoteSkipped(uint256 indexed pool, uint256 nullifierHash)',
 ]);
+// The V8.1 router has any number of pools (LatheonDistributionPoolV81Native): split() returns a list, poolCount() its length.
+ROUTER_ABI['v8.1'] = ROUTER_ABI.v8.map((x) => (/^function split/.test(x) ? 'function split(uint256 amount) view returns (uint256[] counts, uint256 total)' : x)).concat(['function poolCount() view returns (uint256)']);
 
 module.exports = {
   FIELD_SIZE, VERSIONS, CURRENT_VERSION, DEPOSIT_VERSIONS, LEVELS, levelsOf, ROOT_HISTORY, feeVersion, CIRCUIT_OF, CIRCUIT_OF_V81, circuitOf, DISCLOSE_OF, PUBLIC_SIGNALS,

@@ -83,14 +83,14 @@ function loadDeployments(config) {
 
   const routers = [];
   for (const r of cfg.routers || []) {
-    const version = r.version === 'v8' || isV81(r.version) ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
+    const version = r.version === 'v8' || isV81(r.version) ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the pools of its own generation
     const generation = isV81(r.version) ? 'v8.1' : version;
     const net = networks[r.network];
     if (!net) throw new Error('deployments.json: router ' + r.id + ' names unknown network ' + r.network);
     const tok = net.tokens && net.tokens[r.token];
     if (!tok) throw new Error('deployments.json: router ' + r.id + ' names unknown token ' + r.token);
     const rpools = pools.filter((p) => p.network === r.network && p.token === r.token && p.generation === generation).sort((a, b) => b.amount - a.amount);
-    if (rpools.length !== 4) continue;   // a router without its four pools is unusable
+    if (generation === 'v8.1' ? !rpools.length : rpools.length !== 4) continue;   // up to V8 a router has exactly four pools; without them it is unusable
     routers.push(Object.assign({}, r, {
       net, tok, version, generation, nullifierV81: generation === 'v8.1', native: !!tok.native, decimals: tok.decimals, levels: levelsOf(version), circuit: generation === 'v8.1' ? CIRCUIT_OF_V81.withdraw : circuitOf(version), feeVersion: feeVersion(version),
       address: getAddress(r.address), pools: rpools, denominations: rpools.map((p) => p.denomination),

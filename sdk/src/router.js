@@ -1,10 +1,10 @@
 'use strict';
 /*
- * The distribution router: any amount in one transaction (split into notes of 100 / 50 / 10 / 1 under one master key),
+ * The distribution router: any amount in one transaction (split into notes of the pools' sizes under one master key),
  * and withdrawMany: up to MAX_WITHDRAWALS (16) notes paid to one recipient in one transaction.
  */
 const { Contract, ZeroAddress, getAddress, parseUnits, formatUnits } = require('ethers');
-const { ROUTER_ABI, ERC20_ABI, MAX_NOTES, MAX_WITHDRAWALS, POOL_COUNT } = require('./constants');
+const { ROUTER_ABI, ERC20_ABI, MAX_NOTES, MAX_WITHDRAWALS } = require('./constants');
 const dist = require('../distribution');
 const { assertDepositable } = require('./deployments');
 const { randomFieldElement, computeZeroCascade, nullifierFor, contextOf } = require('./poseidon');
@@ -14,7 +14,7 @@ const { loadCircuit, buildWithdrawInput, proveWithdraw } = require('./prove');
 const { relayWithdrawMany, hasRelayer } = require('./relayer');
 const { sendWithGasMargin, feeOverrides, isStaleRoot, ROOT_RETRIES, isSigner, providerOf, poolContract, assertNotDeposited } = require('./pool');
 
-const routerContract = (router, runner) => new Contract(router.address, ROUTER_ABI[router.version], runner);
+const routerContract = (router, runner) => new Contract(router.address, ROUTER_ABI[router.generation] || ROUTER_ABI[router.version], runner);
 
 /** Token amount text ('160', '0.5') -> base units of the router's token. */
 const toUnits = (router, text) => parseUnits(String(text), router.decimals);
@@ -35,14 +35,15 @@ function planDeposit(router, amount, opts = {}) {
 }
 
 /**
- * Checks that the router on chain is the one deployments.json describes: token, the four pools, their denominations,
+ * Checks that the router on chain is the one deployments.json describes: token, the pools, their denominations,
  * and that split(amount) agrees with the client mirror. Throws on any mismatch.
  */
 async function checkRouterOnChain(provider, router, amount) {
   const rd = routerContract(router, providerOf(provider));
   const tokenOnChain = await rd.token();
   if (getAddress(tokenOnChain) !== getAddress(router.tok.address)) throw new Error('Router token on chain differs from deployments.json');
-  for (let i = 0; i < POOL_COUNT; i++) {
+  if (router.generation === 'v8.1' && (await rd.poolCount()) !== BigInt(router.pools.length)) throw new Error('Router pool count on chain differs from deployments.json');
+  for (let i = 0; i < router.pools.length; i++) {
     if (getAddress(await rd.pools(i)) !== router.pools[i].address) throw new Error(`Router pool ${i} on chain differs from deployments.json`);
     if ((await rd.denominations(i)) !== router.denominations[i]) throw new Error(`Router denomination ${i} on chain differs from deployments.json`);
   }
@@ -82,12 +83,12 @@ async function depositAny(signer, router, amount, opts = {}) {
 }
 
 /**
- * The notes of a master key in a router's four pools, with their spent status.
+ * The notes of a master key in a router's pools, with their spent status.
  * Scans the pools' deposits, derives notes 0 .. MASTER_SCAN_LIMIT-1 and keeps those found on chain.
  * @param {string|object} masterKey   text or parseMasterKey() result; its router must be `router`
  * @param {object} [opts]  { scanOpts, scanLimit, minBlock, deposits, spent }: minBlock = the deposit's receipt.blockNumber when scanning right after depositing;
- *   deposits = the four pools' fetchDeposits() results, to reuse one scan for several master keys (never reuse `spent`,
- *   the four pools' fetchSpent() results, across a withdrawal: it would be out of date)
+ *   deposits = the pools' fetchDeposits() results, to reuse one scan for several master keys (never reuse `spent`,
+ *   the pools' fetchSpent() results, across a withdrawal: it would be out of date)
  * @returns {Promise<{notes: object[], deposits: object[][], spent: Set<bigint>[], unspent: object[], total: bigint}>}
  *   notes[i] = { index, poolIndex, pool, leafIndex, value (whole tokens), spendKey, viewKey, commitment, nullifierHash, note, spent }
  */
@@ -109,7 +110,7 @@ async function findNotes(provider, router, masterKey, opts = {}) {
     const pool = router.pools[hit.pi];
     notes.push(Object.assign(k, { poolIndex: hit.pi, pool, leafIndex: hit.leafIndex, timestamp: hit.timestamp, value: pool.amount, nullifierHash: nullifierFor(pool, k.spendKey, k.viewKey), note: encodeNote(pool, k.spendKey, k.viewKey) }));
   }
-  // Spent or not: from all withdrawals of the four pools (fetchSpent), never by asking about these notes one by one,
+  // Spent or not: from all withdrawals of the router's pools (fetchSpent), never by asking about these notes one by one,
   // which would show the RPC endpoint that they belong to one owner.
   const spent = opts.spent || await Promise.all(router.pools.map((pool) => fetchSpent(p, pool, scanOpts)));
   for (const n of notes) n.spent = spent[n.poolIndex].has(n.nullifierHash);
@@ -145,7 +146,7 @@ function selectNotesForAmount(notes, amountTokens) {
 
 /** One withdrawMany item (array form, exactly what the contract tuple and the relayer take). V8: fee and payment reference come from the proof's extData. */
 function buildWithdrawManyItem(router, poolIndex, proof, fee = 0n) {
-  if (!Number.isInteger(poolIndex) || poolIndex < 0 || poolIndex >= POOL_COUNT) throw new Error('poolIndex must be 0..3');
+  if (!Number.isInteger(poolIndex) || poolIndex < 0 || poolIndex >= router.pools.length) throw new Error(`poolIndex must be 0..${router.pools.length - 1}`);
   if (router.version === 'v8') {
     if (!proof.ext) throw new Error('This V8 proof carries no extData (make it with proveWithdraw)');
     return [poolIndex, [proof.pA, proof.pB, proof.pC], proof.pubSignals[0], proof.pubSignals[1], proof.ext.fee, proof.ext.paymentRef];

@@ -9,7 +9,7 @@ async function run(text) {
   const p = proofFrom(text); if (!p) { say($('c-err'), 'This is not a proof of a payment.'); return; }
   stopCamera(); say($('r-title'), 'Checking…'); $('r-ok').hidden = true; $('r-card').hidden = true; say($('r-text'), ''); $('r-text').className = 'soft'; show('result');
   try {
-    const { side, payment: x, notes } = await check({ text: p, code: store.get('check-code'), provider: env.provider, router: env.router, payRouters: env.payRouters });
+    const { side, payment: x, notes } = await check({ text: p, code: store.get('check-code'), provider: env.provider, payRouters: env.payRouters });
     say($('r-title'), 'Proved'); $('r-ok').hidden = false; $('r-card').hidden = false;
     say($('r-text'), side === 'shop' ? 'The person who gave you this proof received this payment.' : 'The person who gave you this proof made this payment.');
     $('r-price').textContent = x.price + ' LTH'; say($('r-time'), '{0}', new Date(x.time * 1000)); $('r-shop').textContent = short(x.shop); $('r-shop').href = env.explorer + '/address/' + x.shop; $('r-order').textContent = short(x.orderRef); $('r-tx').href = env.explorer + '/tx/' + x.tx;

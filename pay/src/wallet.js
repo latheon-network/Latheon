@@ -20,13 +20,19 @@ const changeMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint
  *  and the master key alone can make it again. */
 const payerKeyFor = (master, orderRef) => keccak256(abi.encode(['string', 'uint256', 'bytes32'], ['latheon.pay.payer', master, orderRef]));
 
-/** All notes of the wallet's keys, with their change. keys: texts of master keys and of single notes. */
-async function scan(provider, router, keys, opts = {}) {
+/** The pools' deposits and withdrawals. */
+async function readPools(provider, router, opts = {}) {
   const so = opts.minBlock ? { minBlock: opts.minBlock } : {};
   // Deposits last: a change note must not be missing while its payment is already counted as spent.
   const spent = await Promise.all(router.pools.map((p) => fetchSpent(provider, p, so)));
   const deposits = await Promise.all(router.pools.map((p) => fetchDeposits(provider, p, so)));
-  const known = new Set(deposits.flatMap((l) => l.map((d) => d.commitment)));
+  return { deposits, spent };
+}
+/** All notes of the wallet's keys in one generation of pools, with their change. keys: texts of master keys and of single notes. */
+async function scan(provider, router, keys, opts = {}) {
+  const { deposits, spent } = opts.read || await readPools(provider, router, opts);
+  // Change numbers are counted over all generations (known), so that one number is never used twice.
+  const known = opts.known || knownIn([{ deposits }]);
   const notes = [], nextChange = {}, seen = new Set();
   const add = async (text) => {
     const r = await findNotes(provider, router, text, { deposits, spent, anyRouter: true });
@@ -35,7 +41,7 @@ async function scan(provider, router, keys, opts = {}) {
   for (const text of keys) {
     if (isNote(text)) {   // one note of a fixed pool; it has no change of its own (change goes to the first master key)
       const d = decodeNote(text), pi = router.pools.findIndex((p) => p.address === d.address);
-      if (d.chainId !== router.net.chainId || pi < 0) throw new Error('One of the notes is not from the current V8 pools');
+      if (d.chainId !== router.net.chainId || pi < 0) continue;   // a note of the other generation
       const pool = router.pools[pi], commitment = commitmentFor(router.version, d.spendKey, d.viewKey), hit = deposits[pi].find((x) => x.commitment === commitment); if (!hit) continue;
       const nullifierHash = nullifierFor(pool, d.spendKey, d.viewKey), id = pi + ':' + nullifierHash; if (seen.has(id)) continue; seen.add(id);
       notes.push({ poolIndex: pi, pool, leafIndex: hit.leafIndex, spendKey: d.spendKey, viewKey: d.viewKey, commitment, nullifierHash, note: text, spent: spent[pi].has(nullifierHash) }); continue;
@@ -54,21 +60,39 @@ async function scan(provider, router, keys, opts = {}) {
   return { notes, unspent, deposits, nextChange, balance: unspent.reduce((s, n) => s + n.pool.amount, 0) };
 }
 
-/** The fewest notes that reach the price; among those, the smallest sum. Null when the wallet has too little. */
-function chooseNotes(unspent, price) {
-  const byValue = [100, 50, 10, 1].map((v) => unspent.filter((n) => n.pool.amount === v));
-  let best = null;
-  const try_ = (c, sum, count) => { if (sum >= price && (!best || count < best.count || (count === best.count && sum < best.sum))) best = { c, sum, count }; };
-  const [h, f, t, o] = byValue.map((l) => Math.min(l.length, MAX_IN));
-  for (let a = 0; a <= h; a++) for (let b = 0; a + b <= MAX_IN && b <= f; b++) for (let c = 0; a + b + c <= MAX_IN && c <= t; c++) {
-    const s = a * 100 + b * 50 + c * 10, d = Math.max(0, price - s);
-    if (d <= o && a + b + c + d <= MAX_IN) try_([a, b, c, d], s + d, a + b + c + d);
-  }
-  if (!best) return null;
-  return { notes: best.c.flatMap((n, i) => byValue[i].slice(0, n)), sum: best.sum, change: best.sum - price };
+const knownIn = (reads) => new Set(reads.flatMap((r) => r.deposits.flatMap((l) => l.map((d) => d.commitment))));
+/** The wallet over several generations of pools. sets: [{ router, payRouter, v }], the current one first. */
+async function scanAll(provider, sets, keys, opts = {}) {
+  const reads = await Promise.all(sets.map((s) => readPools(provider, s.router, opts))), known = knownIn(reads);
+  const states = []; for (let i = 0; i < sets.length; i++) states.push(await scan(provider, sets[i].router, keys, { read: reads[i], known }));
+  return { sets, states, unspent: states.flatMap((s) => s.unspent), nextChange: states[0].nextChange, balance: states.reduce((s, x) => s + x.balance, 0), most: Math.max(...states.map((s) => s.balance)) };
+}
+/** Which generation pays: the oldest one that can, so old money is used up first. Null when none can alone. */
+function choosePayment(all, price) {
+  for (let i = all.sets.length - 1; i >= 0; i--) { const pick = chooseNotes(all.states[i].unspent, price); if (pick) return { ...all.sets[i], state: all.states[i], pick }; }
+  return null;
 }
 
-/** Everything pay() needs, with proofs. artifacts: { wasm, zkey } bytes of withdraw_v6. */
+/** The fewest notes that reach the price; among those, the smallest sum. Null when the wallet has too little. Any set of note sizes. */
+function chooseNotes(unspent, price) {
+  const sizes = [...new Set(unspent.map((n) => n.pool.amount))].sort((a, b) => b - a), byValue = sizes.map((v) => unspent.filter((n) => n.pool.amount === v));
+  // How many notes at least: the largest ones first until the price is reached.
+  let need = 0, sum = 0; for (const l of byValue) for (const n of l) if (sum < price) { sum += n.pool.amount; need++; }
+  if (sum < price || need > MAX_IN) return null;
+  // reach[i][k]: the most that k notes of sizes[i], sizes[i+1], ... can add up to; cuts the search below.
+  const reach = sizes.map((_, i) => { const r = [0]; for (let x = i; x < sizes.length; x++) for (let c = 0; c < byValue[x].length && r.length <= need; c++) r.push(r[r.length - 1] + sizes[x]); return r; });
+  let best = null;
+  const go = (i, left, total, c) => {
+    if (best && (best.sum === price || (total >= best.sum && left >= 0))) return;
+    if (!left) { if (total >= price) best = { c: c.slice(), sum: total }; return; }
+    if (i === sizes.length || reach[i].length <= left || total + reach[i][left] < price) return;
+    for (let k = Math.min(left, byValue[i].length); k >= 0; k--) { c[i] = k; go(i + 1, left - k, total + k * sizes[i], c); } c[i] = 0;
+  };
+  go(0, need, 0, sizes.map(() => 0));
+  return { notes: best.c.flatMap((n, x) => byValue[x].slice(0, n)), sum: best.sum, change: best.sum - price };
+}
+
+/** Everything pay() needs, with proofs. artifacts: { wasm, zkey } bytes of the router's circuit (router.circuit). */
 async function buildPayment({ provider, router, payRouter, v = 1, order, state, key, changeIndex, snarkjs, artifacts, onProof }) {
   const price = Number(order.price / LTH), pick = chooseNotes(state.unspent, price);
   if (!pick) throw new Error('Not enough private money for this price');
@@ -85,14 +109,14 @@ async function buildPayment({ provider, router, payRouter, v = 1, order, state, 
     if (!trees[pi]) { const leaves = []; for (const d of state.deposits[pi]) leaves[d.leafIndex] = d.commitment; trees[pi] = buildTreeLevels(leaves, zeros); }
     const { pathElements, pathIndices, root } = getMerklePath(trees[pi], n.leafIndex, zeros);
     if (!(await new Contract(n.pool.address, POOL_ABI.v8, provider).isKnownRoot(root))) throw new Error('The list of deposits is out of date. Please try again.');
-    const input = buildWithdrawInput({ version: 'v8', spendKey: n.spendKey, viewKey: n.viewKey, pathElements, pathIndices, root, nullifierHash: n.nullifierHash, recipient: payRouter, ctx: contextOf(n.pool), destChainId: router.net.chainId, paymentRef });
+    const input = buildWithdrawInput({ version: 'v8', nullifierV81: router.nullifierV81, spendKey: n.spendKey, viewKey: n.viewKey, pathElements, pathIndices, root, nullifierHash: n.nullifierHash, recipient: payRouter, ctx: contextOf(n.pool), destChainId: router.net.chainId, paymentRef });
     const { proof, publicSignals } = await snarkjs.groth16.fullProve(input, artifacts.wasm, artifacts.zkey);
     const [pA, pB, pC, pub] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
-    checkWithdrawBinding(pub, input, 'withdraw_v6');
+    checkWithdrawBinding(pub, input, router.circuit);
     items.push([pi, [pA, pB, pC], pub[0], pub[1]]);
     if (onProof) onProof(items.length, pick.notes.length);
   }
   const data = new Interface(abiOf(v)).encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments, ...(payerKey ? [payerKey] : [])]);
   return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments, payerKey };
 }
-module.exports = { scan, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };
+module.exports = { scan, scanAll, choosePayment, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };

@@ -41,7 +41,7 @@ async function proveBuyer({ receipt, code, router, snarkjs, artifacts, onProof }
   const parts = [receipt.tx];
   for (const text of receipt.notes) {
     const n = decodeNote(text), pi = router.pools.findIndex((p) => p.address === n.address); if (pi < 0) throw new Error('Unknown pool');
-    const input = buildDiscloseLinkInput({ spendKey: n.spendKey, viewKey: n.viewKey, ctx: contextOf(router.pools[pi]), auditorNonce: BigInt('0x' + code) });
+    const input = buildDiscloseLinkInput({ spendKey: n.spendKey, viewKey: n.viewKey, ctx: contextOf(router.pools[pi]), auditorNonce: BigInt('0x' + code), nullifierV81: router.nullifierV81 });
     const { proof, publicSignals } = await snarkjs.groth16.fullProve(input, artifacts.wasm, artifacts.zkey);
     const [a, b, c, s] = JSON.parse('[' + (await snarkjs.groth16.exportSolidityCallData(proof, publicSignals)) + ']');
     parts.push(toBeHex(pi, 1), ...[s[0], s[1], s[4], ...a, ...b[0], ...b[1], ...c].map((x) => toBeHex(BigInt(x), 32)));
@@ -55,10 +55,12 @@ async function paymentIn(provider, payRouters, receipt) {
   const paid = payRouters.flatMap((r) => receipt.logs.filter((l) => l.address === r.address).map((l) => parse(payOf[r.v], 'Paid', l))).filter(Boolean);
   if (receipt.status !== 1 || paid.length !== 1) throw new Error('This transaction is not one Latheon payment');
   const block = await provider.getBlock(receipt.blockNumber), e = paid[0].args;
-  return { orderRef: e.orderRef, shop: e.merchant, price: Number(formatEther(e.price)), change: Number(formatEther(e.change)), payerKey: paid[0].fragment.inputs.length > 4 ? e.payerKey : null, tx: receipt.hash, time: Number(block.timestamp) };
+  return { orderRef: e.orderRef, shop: e.merchant, price: Number(formatEther(e.price)), change: Number(formatEther(e.change)), payerKey: paid[0].fragment.inputs.length > 4 ? e.payerKey : null, by: payRouters.find((r) => receipt.logs.some((l) => l.address === r.address)), tx: receipt.hash, time: Number(block.timestamp) };
 }
 /** Checks a proof made for `code`. Returns { side, payment, notes } or throws with the reason. */
-async function check({ text, code, provider, router, payRouters }) {
+/** payRouters: [{ address, block, v, router }], router = the pools that contract works over. */
+async function check({ text, code, provider, payRouters }) {
+  const chainId = payRouters[0].router.net.chainId;
   if (!code) throw new Error('There is no code yet. Show your code first, then ask for a new proof.');
   const kind = text[0]; let data; try { data = unb64(text.slice(1)); } catch { throw new Error('This proof is damaged'); }
   if (kind === 'S' || kind === 'P') {
@@ -67,17 +69,17 @@ async function check({ text, code, provider, router, payRouters }) {
     for (const r of payRouters) if (!logs.length && (kind === 'S' || r.v === 2)) { const c = new Contract(r.address, abiOf(r.v), provider); logs = await c.queryFilter(c.filters.Paid(orderRef), r.block || 0); at = r; }
     if (!logs.length) throw new Error('This order is not paid');
     const payment = await paymentIn(provider, [at], await provider.getTransactionReceipt(logs[0].transactionHash));
-    const said = (kind === 'S' ? shopText : payerText)({ chainId: router.net.chainId, payRouter: at.address, orderRef, code });
+    const said = (kind === 'S' ? shopText : payerText)({ chainId, payRouter: at.address, orderRef, code });
     let who = null; try { who = verifyMessage(said, dataSlice(data, 32)); } catch { /* not a signature */ }
     if (payment.orderRef !== orderRef || !who || who !== (kind === 'S' ? payment.shop : payment.payerKey)) throw new Error(kind === 'S' ? 'This proof was not made for your code, or not by the shop that was paid' : 'This proof was not made for your code, or not by the person who paid');
     return { side: kind === 'S' ? 'shop' : 'payer', payment };
   }
   const len = dataLength(data) - 32; if (kind !== 'B' || len < ITEM || len % ITEM || len / ITEM > 16) throw new Error('This proof is damaged');
   const receipt = await provider.getTransactionReceipt(dataSlice(data, 0, 32)); if (!receipt) throw new Error('This transaction does not exist');
-  const payment = await paymentIn(provider, payRouters, receipt), nonce = BigInt('0x' + code), notes = [];
+  const payment = await paymentIn(provider, payRouters, receipt), { router } = payment.by, nonce = BigInt('0x' + code), notes = [];
   // Every note spent in this transaction must be proved, each one once.
   const spent = new Map(); for (const l of receipt.logs) { const pi = router.pools.findIndex((p) => p.address === l.address), e = pi >= 0 && parse(pool, 'Withdrawal', l); if (e) { if (!payRouters.some((r) => r.address === e.args.to)) throw new Error('This transaction is not one Latheon payment'); spent.set(pi + ':' + e.args.nullifierHash, router.pools[pi].amount); } }
-  const verifier = new Contract(router.net.v8DiscloseLinkVerifier, LINK_ABI, provider);
+  const verifier = new Contract(router.pools[0].discloseLinkVerifierAddr, LINK_ABI, provider);
   for (let o = 32; o < 32 + len; o += ITEM) {
     const pi = Number(dataSlice(data, o, o + 1)), w = Array.from({ length: 11 }, (_, i) => BigInt(dataSlice(data, o + 1 + 32 * i, o + 33 + 32 * i)));
     const id = pi + ':' + w[1]; if (!spent.has(id)) throw new Error('A note in this proof did not pay this order');

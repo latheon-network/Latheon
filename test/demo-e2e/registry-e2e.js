@@ -35,11 +35,11 @@ const BUNDLES = { 'https://esm.run/ethers': 'ethers', 'https://esm.run/poseidon-
   const opts = await page.$$eval('#poolSelect option', (o) => o.map((x) => ({ id: x.value, label: x.textContent, sel: x.selected })));
   const cur = opts.find((o) => o.sel);
   rec('a V8.1 pool is selected by default', !!cur && /^V8\.1 · /.test(cur.label), cur && cur.label);
-  rec('the four V8.1 pools come first, then V8, marked closed', opts.slice(0, 4).every((o) => /^V8\.1 · /.test(o.label)) && opts.slice(4, 8).every((o) => /^V8 \(closed\) · /.test(o.label)), opts.slice(0, 9).map((o) => o.label).join(' | '));
+  rec('the nine V8.1 pools come first, then V8, marked closed', opts.slice(0, 9).every((o) => /^V8\.1 · /.test(o.label)) && opts.slice(9, 13).every((o) => /^V8 \(closed\) · /.test(o.label)), opts.slice(0, 13).map((o) => o.label).join(' | '));
   const banner = () => page.$eval('#legacyBanner', (e) => (e.style.display === 'none' ? '' : e.textContent));
   rec('no closed-pool banner on a V8.1 pool', (await banner()) === '');
   const v8 = cfg.pools.find((p) => p.version === 'v8-native' && p.amount === 10);
-  for (const [lang, re] of [['en', /V8 pool is closed for new deposits.*V8\.1.*QR payments/], ['ru', /пул V8 закрыт для новых депозитов.*V8\.1.*QR/], ['zh', /V8 资金池.*V8\.1.*二维码/]]) {
+  for (const [lang, re] of [['en', /V8 pool is closed for new deposits.*V8\.1.*Latheon Pay/], ['ru', /пул V8 закрыт для новых депозитов.*V8\.1.*Latheon Pay/], ['zh', /V8 资金池.*V8\.1.*Latheon Pay/]]) {
     await page.evaluate((l) => { try { localStorage.setItem('latheon-lang', l); } catch (e) { /* private mode */ } }, lang);
     await page.reload(); await page.waitForFunction(() => document.querySelectorAll('#poolSelect option').length > 0, null, { timeout: 60000 });
     await page.evaluate((id) => { const s = document.getElementById('poolSelect'); s.value = id; s.dispatchEvent(new Event('change', { bubbles: true })); }, v8.id);

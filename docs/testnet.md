@@ -2,9 +2,9 @@
 
 Latheon's own test chain: an Arbitrum Orbit chain that settles to Arbitrum Sepolia, with **test LTH as its gas coin**. The pools and the distribution router run on it in their native-coin form: you deposit LTH itself, with no approval step, and a withdrawal to an empty address leaves that address with LTH it can pay gas with.
 
-**Current generation: V8.1** (circuits `withdraw_v7`, `disclose_v2`, `disclose_link_v2`): four pools of 100 / 50 / 10 / 1 LTH and a router, deployed 29 December 2026. Their addresses are in the [V8.1 table](#current-contracts-v81) below and, machine-readable, in [`sdk/deployments.json`](../sdk/deployments.json) (entries with version `v8.1-native` / `v8.1`). **Deposit into V8.1.**
+**Current generation: V8.1** (circuits `withdraw_v7`, `disclose_v2`, `disclose_link_v2`): nine pools of 10000 / 5000 / 1000 / 500 / 100 / 50 / 10 / 5 / 1 LTH and a router, deployed 29 December 2026. Their addresses are in the [V8.1 table](#current-contracts-v81) below and, machine-readable, in [`sdk/deployments.json`](../sdk/deployments.json) (entries with version `v8.1-native` / `v8.1`). **Deposit into V8.1.**
 
-**V8 is superseded** (`"supersededBy": "v8.1"`): the demo no longer deposits into it, its notes can be withdrawn, and QR payments (Latheon Pay) still use it.
+**V8 is superseded** (`"supersededBy": "v8.1"`): the demo no longer deposits into it, its notes can be withdrawn, or spent in Latheon Pay, which uses the V8.1 pools for everything new.
 
 **V7 is closed for deposits** in our interface since 25 November 2026 (`"frozen": true`). It is not forgeable (it has the circuit fix of 27 October); V7 notes can be withdrawn, or moved to V8.1 with the demo's "Move to V8.1".
 
@@ -34,7 +34,7 @@ The demo adds the network to your wallet when you connect. To add it by hand, us
 
 1. Open the faucet, paste your address, receive 300 LTH.
 2. Open the demo, pick **Latheon Testnet**, connect your wallet.
-3. Deposit into a V8.1 fixed pool (100 / 50 / 10 / 1 LTH), or any whole amount through the V8.1 router; save the note or the master key. The demo offers deposits only into V8.1; the V8 entries marked "closed" and the V5/V6/V7 entries marked "frozen" are there for withdrawals of old notes.
+3. Deposit any whole amount through the V8.1 router; save the master key (one key for the whole deposit, also for a single note). The demo offers deposits only into V8.1; the V8 entries marked "closed" and the V5/V6/V7 entries marked "frozen" are there for withdrawals of old notes.
 4. Withdraw to a fresh, empty address, through the relayer (the default; no wallet needed). It receives the LTH and can use it for gas right away.
 5. Optional: create a disclosure proof for an auditor and check it in the auditor tab. For a V8 or V8.1 note you can also make a receipt, which shows the auditor that note's withdrawal too.
 
@@ -68,23 +68,31 @@ Machine-readable, and the source of truth for addresses: [`sdk/deployments.json`
 
 ### Current contracts (V8.1)
 
-**Deposit here.** Deployed 29 December 2026 (blocks 27578–27584) from Latheon commit `38cc8df`, solc 0.8.39, optimizer 200 runs, EVM version paris. The V8 pool with two changes: a second deposit of the same commitment is refused, and the nullifier also contains the `viewKey` (circuit `withdraw_v7`; receipts `disclose_link_v2`). Commitments, tags, trees and public inputs are as in V8. Development keys: [`dev-ceremony-v81.md`](dev-ceremony-v81.md). Transactions: `deployTx` in [`sdk/deployments.json`](../sdk/deployments.json).
+**Deposit here.** Deployed 29 December 2026: the pools of 100, 50, 10 and 1 LTH and the verifiers in blocks 27578–27583 from Latheon commit `38cc8df`; the pools of 10000, 5000, 1000, 500 and 5 LTH, the router over all nine and the pay router in blocks 27593–27599 from `38999bb`; solc 0.8.39, optimizer 200 runs, EVM version paris. The V8 pool with two changes: a second deposit of the same commitment is refused, and the nullifier also contains the `viewKey` (circuit `withdraw_v7`; receipts `disclose_link_v2`). Commitments, tags, trees and public inputs are as in V8. Development keys: [`dev-ceremony-v81.md`](dev-ceremony-v81.md). Transactions: `deployTx` in [`sdk/deployments.json`](../sdk/deployments.json).
 
 | Contract | Address |
 |---|---|
-| Pool 100 LTH (`LatheonShieldedPoolV81Native`) | `0x4E9Fe3BF8675af6Afed72a0F30815741BC47fC69` |
+| Pool 10000 LTH (`LatheonShieldedPoolV81Native`) | `0xe2b5aaaaaE19e1130598350D652a88261e8dDBDe` |
+| Pool 5000 LTH | `0xD1Aef62631441eD2962e90C5373b392C3Dc073D9` |
+| Pool 1000 LTH | `0x20D6ee7FaFD7FE553B6A2B285DEA0B0229AEBBC6` |
+| Pool 500 LTH | `0x229e53AaE14CA0027e1CE88362069BD5B9e55E75` |
+| Pool 100 LTH | `0x4E9Fe3BF8675af6Afed72a0F30815741BC47fC69` |
 | Pool 50 LTH | `0x2b666DD1643dA62Feed0f635119F71A90686d54D` |
 | Pool 10 LTH | `0x9C9A59330Bb35Af1581f8069f259fa38C9F7E706` |
+| Pool 5 LTH | `0x903A6a3b11f5A6C6fBa35c04691Eb330A5fF6aFA` |
 | Pool 1 LTH | `0xae9Fcbd4Bf236648CA9CdC2a035b2D75B362b7c9` |
-| Router (`LatheonDistributionPoolV8Native` over the V8.1 pools) | `0xcB44A83A9AD6dE27af7936A4fEbBEDb25c58db02` |
+| Router (`LatheonDistributionPoolV81Native`, any number of pools) | `0xAB09D265f8d5D46dC9f11Ffe65678eC24261E2b3` |
+| Pay router for QR payments (`LatheonPayRouterV3`) | `0x9968364f15CbA73976AaB85c7169d698D3551e0C` |
 | Withdrawal verifier (`withdraw_v7`) | `0xAaE2C4734AE248Ef9d0b2E33Ae73cE235BeC3Bb5` |
 | Receipt verifier (`disclose_link_v2`) | `0x3576680B674D337694e7AbCC7690c73010B56bA6` |
 
-The disclosure verifier (`disclose_v2`), the guardian and PoseidonT3 are the V8 ones (next table). The pools hold 999 LTH left by the deploy-day smoke test (a 23-note router deposit). The router's address equals that of the bridge's LTH token on Arbitrum Sepolia: the same deployer and nonce on two chains give the same address, but they are different contracts.
+The disclosure verifier (`disclose_v2`), the guardian and PoseidonT3 are the V8 ones (next table). The pools hold 999 LTH left by the deploy-day smoke test (a 23-note router deposit). A first router over four of these pools (`0xcB44A83A9AD6dE27af7936A4fEbBEDb25c58db02`, block 27584) was replaced the same day and never listed; its address equals that of the bridge's LTH token on Arbitrum Sepolia (same deployer and nonce on two chains), but they are different contracts.
 
-### Superseded: V8 (QR payments and withdrawals)
+**Privacy of the large pools:** a pool hides a note only among the other deposits in the same pool. A payment from a pool that holds one deposit points to that deposit, and the change of a payment goes back into the pools in the same transaction, visibly. The faucet gives 100 LTH at a time, so the pools from 500 LTH up are almost empty.
 
-**Not for new deposits, except through Latheon Pay; use V8.1.** Deployed 24 November 2026 (blocks 27300–27308) from Latheon commit `c8c35ff`, solc 0.8.39, optimizer 200 runs, EVM version paris. Circuits `withdraw_v6` (domain-tagged Poseidon; nullifier bound to this chain and pool; recipient, relayer, fee, payment reference and destination chain bound through one hash; the V7 per-level bit check kept), `disclose_v2` and `disclose_link` (a receipt). Development keys: [`dev-ceremony-v8.md`](dev-ceremony-v8.md). Every root stays known for the pool's life. Deployment details (guardian, build, transactions): [`sdk/deployments-v8.json`](../sdk/deployments-v8.json).
+### Superseded: V8 (withdrawals)
+
+**Not for new deposits; use V8.1.** Deployed 24 November 2026 (blocks 27300–27308) from Latheon commit `c8c35ff`, solc 0.8.39, optimizer 200 runs, EVM version paris. Circuits `withdraw_v6` (domain-tagged Poseidon; nullifier bound to this chain and pool; recipient, relayer, fee, payment reference and destination chain bound through one hash; the V7 per-level bit check kept), `disclose_v2` and `disclose_link` (a receipt). Development keys: [`dev-ceremony-v8.md`](dev-ceremony-v8.md). Every root stays known for the pool's life. Deployment details (guardian, build, transactions): [`sdk/deployments-v8.json`](../sdk/deployments-v8.json).
 
 | Contract | Address |
 |---|---|
@@ -169,6 +177,10 @@ Measured on this chain with real proofs (V5 on 20 October 2026, V6 on 26 October
 | V8.1 one-note withdrawal (smoke test) | 306,090 | 94,656,323 |
 | V8.1 `withdrawMany` paying 2 notes and skipping 1 (smoke test) | 630,151 | 214,678,442 |
 | V8.1 router deposit, 23 notes (smoke test) | 16,766,967 | 167,602,166 |
+| V8.1 nine-pool router: deposit of 2 notes, 6 LTH (29 December, second smoke test) | 1,778,366 | 46,560,085 |
+| V8.1 nine-pool router: deposit of 9 notes, 16,666 LTH | 7,806,401 | 87,641,396 |
+| V8.1 nine-pool router: `withdrawMany` of 9 notes | 2,382,331 | 543,005,775 |
+| QR payment through `LatheonPayRouterV3`: one note in, 3 change notes | 2,631,491 | 123,387,713 |
 | V8 router deposit through the SDK, 12 LTH as 3 notes (26 November) | — | 35,778,331 |
 | V8 `withdrawMany` of 2 notes through the relayer (SDK, 26 November) | — | 104,799,039 |
 

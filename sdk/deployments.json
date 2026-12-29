@@ -131,6 +131,50 @@
   },
   "pools": [
     {
+      "id": "latheon-testnet:LTH-10000:v8.1",
+      "network": "latheon-testnet",
+      "version": "v8.1-native",
+      "token": "LTH",
+      "amount": 10000,
+      "address": "0xe2b5aaaaaE19e1130598350D652a88261e8dDBDe",
+      "deployBlock": 27593,
+      "deployTx": "0xd71b0625b47e54f35c065321b7281e514658f82fde46217b53c20dbc3d713aae",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
+    },
+    {
+      "id": "latheon-testnet:LTH-5000:v8.1",
+      "network": "latheon-testnet",
+      "version": "v8.1-native",
+      "token": "LTH",
+      "amount": 5000,
+      "address": "0xD1Aef62631441eD2962e90C5373b392C3Dc073D9",
+      "deployBlock": 27594,
+      "deployTx": "0xb3267acdb9575fdd921ecd84c0351e23ccaba4795b02e590e45c9cd31591912e",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
+    },
+    {
+      "id": "latheon-testnet:LTH-1000:v8.1",
+      "network": "latheon-testnet",
+      "version": "v8.1-native",
+      "token": "LTH",
+      "amount": 1000,
+      "address": "0x20D6ee7FaFD7FE553B6A2B285DEA0B0229AEBBC6",
+      "deployBlock": 27595,
+      "deployTx": "0x538bb1ee984ffdea7ffe4054e535d1e26b57697d8f4f59944971aff03e7fa75a",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
+    },
+    {
+      "id": "latheon-testnet:LTH-500:v8.1",
+      "network": "latheon-testnet",
+      "version": "v8.1-native",
+      "token": "LTH",
+      "amount": 500,
+      "address": "0x229e53AaE14CA0027e1CE88362069BD5B9e55E75",
+      "deployBlock": 27596,
+      "deployTx": "0xc5a05401adeaca04bd7a949f2bd76cc4bacb5c15e1be8ae949aa6790501397b8",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
+    },
+    {
       "id": "latheon-testnet:LTH-100:v8.1",
       "network": "latheon-testnet",
       "version": "v8.1-native",
@@ -162,6 +206,17 @@
       "deployBlock": 27582,
       "deployTx": "0xb169024617ead281811ad082b83ebe1e85631b8656887ab4b17e80a903d5f8ec",
       "commit": "38cc8dfcb05428a8e167f4b94fdf8fc450ea3e19"
+    },
+    {
+      "id": "latheon-testnet:LTH-5:v8.1",
+      "network": "latheon-testnet",
+      "version": "v8.1-native",
+      "token": "LTH",
+      "amount": 5,
+      "address": "0x903A6a3b11f5A6C6fBa35c04691Eb330A5fF6aFA",
+      "deployBlock": 27597,
+      "deployTx": "0x30f9ee57cfef86b4de4eb0de4b7e30c7dc52e31e6969735e960978113f093850",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
     },
     {
       "id": "latheon-testnet:LTH-1:v8.1",
@@ -610,10 +665,10 @@
       "token": "LTH",
       "native": true,
       "version": "v8.1",
-      "address": "0xcB44A83A9AD6dE27af7936A4fEbBEDb25c58db02",
-      "deployBlock": 27584,
-      "deployTx": "0x778570dd7b61bc9c60194a6e56754b64348a7f1f213a323e249032f63ef23bd3",
-      "commit": "38cc8dfcb05428a8e167f4b94fdf8fc450ea3e19"
+      "address": "0xAB09D265f8d5D46dC9f11Ffe65678eC24261E2b3",
+      "deployBlock": 27598,
+      "deployTx": "0x115b229c1a78761fde954d1e66f4cb5f88a68a5d69471ebff82e2689bb4c14dc",
+      "commit": "38999bb98df7b2da145349529a14dafefba1db11"
     },
     {
       "id": "latheon-testnet:LTH:v8",

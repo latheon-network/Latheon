@@ -12,6 +12,7 @@ const GEN = process.env.V8 === '1' ? 'v8' : process.env.V7 === '1' ? 'v7' : proc
 const V6 = GEN !== 'v5';   // relayer and fee in the proof (V6, V7 and V8); V7 only fixes the circuit
 const V8 = GEN === 'v8';
 const V81 = V8 && process.env.V81 === '1';   // the V8 run with the V8.1 pools, verifiers and circuits
+const AMOUNTS = V81 ? [10000, 5000, 1000, 500, 100, 50, 10, 5, 1] : [100, 50, 10, 1];   // V8.1 has nine pools behind the router for any number of them
 const LINK_KIND = V81 ? 'disclose_link_v2' : 'disclose_link';
 const V7 = GEN === 'v7' || V8;   // in the V8 run the V7 pools are deployed too (the generation users move from)
 const fs = require('fs'), path = require('path');
@@ -50,7 +51,7 @@ const K = (f, n) => out.contracts['contracts/' + f][n];
 let out8 = null;
 if (V8) {
   const solc8 = require(path.join(REPO, 'test', 'native-v8', 'node_modules', 'solc'));
-  const s8 = {}; for (const f of ['ILatheonV8.sol', 'PoseidonT3.sol', 'LatheonShieldedPoolV8Native.sol', 'LatheonDistributionPoolV8Native.sol', 'WithdrawVerifierV6.sol', 'DiscloseVerifierV2.sol', 'DiscloseLinkVerifier.sol', 'LatheonShieldedPoolV81Native.sol', 'WithdrawVerifierV7.sol', 'DiscloseLinkVerifierV2.sol']) s8[f] = { content: rd(REPO + '/contracts/' + f) };
+  const s8 = {}; for (const f of ['ILatheonV8.sol', 'PoseidonT3.sol', 'LatheonShieldedPoolV8Native.sol', 'LatheonDistributionPoolV8Native.sol', 'WithdrawVerifierV6.sol', 'DiscloseVerifierV2.sol', 'DiscloseLinkVerifier.sol', 'LatheonShieldedPoolV81Native.sol', 'WithdrawVerifierV7.sol', 'DiscloseLinkVerifierV2.sol', 'LatheonDistributionPoolV81Native.sol']) s8[f] = { content: rd(REPO + '/contracts/' + f) };
   out8 = JSON.parse(solc8.compile(JSON.stringify({ language: 'Solidity', sources: s8, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.bytecode.linkReferences'] } } } })));
   if ((out8.errors || []).some((e) => e.severity === 'error')) { say(out8.errors.filter((e) => e.severity === 'error').map((e) => e.formattedMessage).join('\n')); process.exit(1); }
 }
@@ -62,7 +63,7 @@ const C = {
   Pool6N: K('V6N.sol', 'LatheonShieldedPoolV6Native'), Dist6N: K('Dist6N.sol', 'LatheonDistributionPoolV6Native'), Ver4: K('VerifierV4.sol', 'WithdrawVerifierV4'),
   Pool7N: K('V7N.sol', 'LatheonShieldedPoolV7Native'), Dist7N: K('Dist7N.sol', 'LatheonDistributionPoolV7Native'), Ver5c: K('VerifierV5c.sol', 'WithdrawVerifierV5'),
 };
-if (V8) Object.assign(C, { Pool8N: V81 ? K8('LatheonShieldedPoolV81Native.sol', 'LatheonShieldedPoolV81Native') : K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), Dist8N: K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'),
+if (V8) Object.assign(C, { Pool8N: V81 ? K8('LatheonShieldedPoolV81Native.sol', 'LatheonShieldedPoolV81Native') : K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), Dist8N: V81 ? K8('LatheonDistributionPoolV81Native.sol', 'LatheonDistributionPoolV81Native') : K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'),
   Ver6: V81 ? K8('WithdrawVerifierV7.sol', 'WithdrawVerifierV7') : K8('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), Disc2: K8('DiscloseVerifierV2.sol', 'DiscloseVerifierV2'), Link: V81 ? K8('DiscloseLinkVerifierV2.sol', 'DiscloseLinkVerifierV2') : K8('DiscloseLinkVerifier.sol', 'DiscloseLinkVerifier'), Poseidon8: K8('PoseidonT3.sol', 'PoseidonT3') });
 const linked = (c, libs) => { let code = c.evm.bytecode.object; const refs = c.evm.bytecode.linkReferences; for (const f in refs) for (const l in refs[f]) for (const { start, length } of refs[f][l]) code = code.slice(0, start * 2) + libs[l].slice(2).toLowerCase() + code.slice(start * 2 + length * 2); return code; };
 // The native network uses the Latheon test chain's real chainId; the wallet does not know it until the demo adds it.
@@ -100,7 +101,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
         const lib8 = await d(C.Poseidon8), libs8 = { PoseidonT3: lib8.addr };
         const ver6 = await d(C.Ver6), disc2 = await d(C.Disc2), link = await d(C.Link);
         const ps7 = [], pools7 = {};
-        for (const a of [100, 50, 10, 1]) { const p = await d(C.Pool8N, [ver6.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); pools['LTH-' + a] = p; ps.push(p.addr); }
+        for (const a of AMOUNTS) { const p = await d(C.Pool8N, [ver6.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); pools['LTH-' + a] = p; ps.push(p.addr); }
         for (const a of [100, 50, 10, 1]) { const p = await d(C.Pool7N, [ver5.addr, BigInt(a) * E18], libs); pools7['LTH-' + a] = p; ps7.push(p.addr); }
         dep[k] = { ver5, ver6, disc2, link, pools, pools7, router: await d(C.Dist8N, [ps]), router7: await d(C.Dist7N, [ps7]) };
       } else if (k === 'latheon-testnet') {
@@ -128,7 +129,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       pools: [], routers: [],
     };
     for (const k of Object.keys(CHAINS)) {
-      for (const a of [100, 50, 10, 1]) { const p = dep[k].pools['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a, network: k, version: k === 'latheon-testnet' ? (V81 ? 'v8.1-native' : V8 ? 'v8-native' : V7 ? 'v7-native' : V6 ? 'v6-native' : 'v5-native') : 'v5', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
+      for (const a of (k === 'latheon-testnet' ? AMOUNTS : [100, 50, 10, 1])) { const p = dep[k].pools['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a, network: k, version: k === 'latheon-testnet' ? (V81 ? 'v8.1-native' : V8 ? 'v8-native' : V7 ? 'v7-native' : V6 ? 'v6-native' : 'v5-native') : 'v5', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
       cfg.routers.push({ id: k + ':LTH', network: k, token: 'LTH', native: k === 'latheon-testnet' || undefined, version: k === 'latheon-testnet' ? (V81 ? 'v8.1' : V8 ? 'v8' : V7 ? 'v7' : V6 ? 'v6' : undefined) : undefined, address: dep[k].router.addr, deployBlock: dep[k].router.block });
       if (k === 'latheon-testnet' && V8) {
         for (const a of [100, 50, 10, 1]) { const p = dep[k].pools7['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a + ':v7', network: k, version: 'v7-native', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }

@@ -524,8 +524,8 @@ const $ = (id) => document.getElementById(id);
 const I18N = {
   en: {
     'dep.closedV8': "Deposits into the V8 pools are closed in this demo: V8.1 is the current generation. Notes in V8 pools can still be withdrawn. Deposit into a V8.1 pool instead.",
-    'pool.closedV8Banner': "This V8 pool is closed for new deposits in this demo because V8.1 supersedes it. Its notes can be withdrawn as before. QR payments still use the V8 pools.",
-    'au.closedV8': "V8 pool, closed for new deposits in the demo (superseded by V8.1; still used by QR payments)",
+    'pool.closedV8Banner': "This V8 pool is closed for new deposits in this demo because V8.1 supersedes it. Its notes can be withdrawn, or spent in Latheon Pay, as before.",
+    'au.closedV8': "V8 pool, closed for new deposits in the demo (superseded by V8.1)",
     'dep.frozenV7': "Deposits into the V7 pools are closed in our interface: V8.1 is the current generation. Notes in V7 pools can still be withdrawn, or moved to V8.1 from the Withdraw tab. Deposit into a V8.1 pool instead.",
     'pool.frozenV7Banner': "This V7 pool is closed for new deposits in our interface because V8.1 supersedes it. V7 has the circuit fix; its notes can be withdrawn as before, or moved to V8.1 from the Withdraw tab.",
     'au.frozenV7': "V7 pool, closed for new deposits (superseded by V8.1; not affected by the pre-V7 flaw)",
@@ -721,7 +721,7 @@ const I18N = {
     'mode.dep.any': 'Any amount',
     'mode.wd.one': 'One note',
     'mode.wd.any': 'By amount and key',
-    'da.lead': 'Enter any amount. The router splits it into notes of 100, 50, 10 and 1 and deposits them into the four pools in one transaction. You get one master key for all of them, even for a single note: it is what you paste into Latheon Pay.',
+    'da.lead': 'Enter any amount. The router splits it into notes of fixed sizes and deposits each into the pool of its size, in one transaction. You get one master key for all of them, even for a single note: it is what you paste into Latheon Pay.',
     'da.router': 'Router on {net} for {token}: {addr}',
     'da.noRouter': 'No router for {token} on {net} (legacy pools have none). Pick a V8.1 pool above.',
     'da.amount': 'Amount ({token})',
@@ -760,7 +760,7 @@ const I18N = {
     'wa.find': 'Find my notes',
     'wa.go': 'Prove & withdraw (one transaction)',
     'wa.sep': 'Show separate notes',
-    'wa.s1': 'Read deposits from the four pools',
+    'wa.s1': 'Read deposits from the pools',
     'wa.s2': 'Match notes to your key',
     'wa.s3': 'Choose notes for the amount',
     'wa.s4': 'Generate proofs',
@@ -784,8 +784,8 @@ const I18N = {
   },
   ru: {
     'dep.closedV8': "Депозиты в пулы V8 в этом демо закрыты: текущее поколение — V8.1. Ноты в пулах V8 по-прежнему можно вывести. Внесите депозит в пул V8.1.",
-    'pool.closedV8Banner': "Этот пул V8 закрыт для новых депозитов в демо, потому что его сменил V8.1. Его ноты можно вывести как раньше. Оплата по QR по-прежнему работает на пулах V8.",
-    'au.closedV8': "пул V8, в демо закрыт для новых депозитов (сменён V8.1; оплата по QR ещё работает на нём)",
+    'pool.closedV8Banner': "Этот пул V8 закрыт для новых депозитов в демо, потому что его сменил V8.1. Его ноты можно, как раньше, вывести или потратить в Latheon Pay.",
+    'au.closedV8': "пул V8, в демо закрыт для новых депозитов (сменён V8.1)",
     'dep.frozenV7': "Депозиты в пулы V7 закрыты в нашем интерфейсе: текущее поколение — V8.1. Ноты в пулах V7 можно вывести или перенести в V8.1 во вкладке «Вывод». Внесите депозит в пул V8.1.",
     'pool.frozenV7Banner': "Этот пул V7 закрыт для новых депозитов в нашем интерфейсе, потому что его сменил V8.1. В V7 ошибка схемы исправлена; его ноты можно выводить как прежде или перенести в V8.1 во вкладке «Вывод».",
     'au.frozenV7': "пул V7, закрыт для новых депозитов (сменён V8.1; ошибка до V7 его не касается)",
@@ -981,7 +981,7 @@ const I18N = {
     'mode.dep.any': 'Любая сумма',
     'mode.wd.one': 'Одна нота',
     'mode.wd.any': 'По сумме и ключу',
-    'da.lead': 'Введите любую сумму. Роутер разобьёт её на ноты 100, 50, 10 и 1 и внесёт в четыре пула одной транзакцией. На всё, даже на одну ноту, вы получите один мастер-ключ: его вы вставите в Latheon Pay.',
+    'da.lead': 'Введите любую сумму. Роутер разобьёт её на ноты фиксированных номиналов и внесёт каждую в пул её номинала одной транзакцией. На всё, даже на одну ноту, вы получите один мастер-ключ: его вы вставите в Latheon Pay.',
     'da.router': 'Роутер в {net} для {token}: {addr}',
     'da.noRouter': 'Для {token} в {net} роутера нет (у старых пулов его нет). Выберите пул V8.1 выше.',
     'da.amount': 'Сумма ({token})',
@@ -1020,7 +1020,7 @@ const I18N = {
     'wa.find': 'Найти мои ноты',
     'wa.go': 'Доказать и вывести (одна транзакция)',
     'wa.sep': 'Показать отдельные ноты',
-    'wa.s1': 'Чтение депозитов четырёх пулов',
+    'wa.s1': 'Чтение депозитов из пулов',
     'wa.s2': 'Сопоставление нот с ключом',
     'wa.s3': 'Подбор нот под сумму',
     'wa.s4': 'Создание доказательств',
@@ -1044,8 +1044,8 @@ const I18N = {
   },
   zh: {
     'dep.closedV8': "本演示已关闭向 V8 资金池存款：当前一代是 V8.1。V8 资金池中的凭证仍可取出。请改向 V8.1 资金池存款。",
-    'pool.closedV8Banner': "此 V8 资金池在本演示中已停止接受新存款，因为已被 V8.1 取代。其凭证可照常取出。二维码付款仍使用 V8 资金池。",
-    'au.closedV8': "V8 资金池，演示中已停止新存款（已被 V8.1 取代；二维码付款仍在使用）",
+    'pool.closedV8Banner': "此 V8 资金池在本演示中已停止接受新存款，因为已被 V8.1 取代。其凭证仍可照常取出，或在 Latheon Pay 中使用。",
+    'au.closedV8': "V8 资金池，演示中已停止新存款（已被 V8.1 取代）",
     'dep.frozenV7': "我们的界面已关闭向 V7 资金池存款：当前一代是 V8.1。V7 资金池中的凭证仍可取出，或在“取款”标签页中迁移到 V8.1。请改向 V8.1 资金池存款。",
     'pool.frozenV7Banner': "此 V7 资金池在我们的界面中已停止接受新存款，因为已被 V8.1 取代。V7 已包含电路修复；其凭证可照常取出，或在“取款”标签页中迁移到 V8.1。",
     'au.frozenV7': "V7 资金池，已停止新存款（已被 V8.1 取代；不受 V7 之前缺陷影响）",
@@ -1241,7 +1241,7 @@ const I18N = {
     'mode.dep.any': '任意金额',
     'mode.wd.one': '单张凭证',
     'mode.wd.any': '按金额与密钥',
-    'da.lead': '输入任意金额。路由器会把它拆成 100、50、10、1 的凭证，并在一笔交易中存入四个池。你只会得到一个主密钥，即使只有一张凭证；在 Latheon Pay 中粘贴的就是它。',
+    'da.lead': '输入任意金额。路由器会把它拆成固定面额的凭证，并在一笔交易中分别存入对应面额的资金池。你只会得到一个主密钥，即使只有一张凭证；在 Latheon Pay 中粘贴的就是它。',
     'da.router': '{net} 上 {token} 的路由器：{addr}',
     'da.noRouter': '{net} 上的 {token} 没有路由器（旧版池没有）。请在上方选择 V8.1 池。',
     'da.amount': '金额（{token}）',
@@ -1280,7 +1280,7 @@ const I18N = {
     'wa.find': '查找我的凭证',
     'wa.go': '生成证明并提取（一笔交易）',
     'wa.sep': '显示单独凭证',
-    'wa.s1': '读取四个池的存款',
+    'wa.s1': '读取各资金池的存款',
     'wa.s2': '用密钥匹配凭证',
     'wa.s3': '按金额选择凭证',
     'wa.s4': '生成证明',
@@ -1720,7 +1720,7 @@ async function loadConfig() {
   const hasV8 = (p) => POOLS.some((q) => q.network === p.network && q.token === p.token && q.version === 'v8');
   for (const p of POOLS) {
     const secure = p.version === 'v7' || p.version === 'v8';
-    // supersededBy: a sound generation this demo no longer deposits into (V8 once V8.1 is listed; QR payments still use it)
+    // supersededBy: a sound generation this demo no longer deposits into (V8 once V8.1 is listed)
     p.frozen = !!p.frozen || !!p.supersededBy || (!secure && (!!p.legacy || !!p.net.deprecated || hasV7(p)));   // deployments.json marks pre-V7 pools frozen; older files are inferred
     if (p.version === 'v8' && POOLS.some((q) => q.network === p.network && q.token === p.token && q.version !== 'v8' && !q.legacy)) p.label = (p.generation === 'v8.1' ? 'V8.1 · ' : p.frozen ? 'V8 (closed) · ' : 'V8 · ') + p.label;
     else if (p.version === 'v7' && hasV8(p)) p.label = (p.frozen ? 'V7 (frozen) · ' : 'V7 · ') + p.label;
@@ -2485,17 +2485,25 @@ const ROUTER_ABI_V6 = ROUTER_ABI.map((f) => f.startsWith('function withdrawMany'
 // spent and returns how many it paid (it refuses a batch in which nothing is left to pay).
 const ROUTER_ABI_V8 = ROUTER_ABI.map((f) => f.startsWith('function withdrawMany') ? `function withdrawMany(tuple(uint256 pool, ${PROOF_T} proof, uint256 root, uint256 nullifierHash, uint256 fee, bytes32 paymentRef)[] items, address recipient, address relayer) returns (uint256 paid)` : f);
 const routerAbi = (router) => (isV8(router.version) ? ROUTER_ABI_V8 : feeVer(router.version) ? ROUTER_ABI_V6 : ROUTER_ABI);
+// What the page reads from a router. The V8.1 router has any number of pools: split() returns a list of counts.
+const routerReadAbi = (router) => (router.generation === 'v8.1' ? ROUTER_ABI.map((f) => f.replace('uint256[4] counts', 'uint256[] counts')).concat(['function poolCount() view returns (uint256)']) : ROUTER_ABI);
+// Do the router's pools on chain match the page's list, in number, order and size?
+async function samePools(rd, router) {
+  if (router.generation === 'v8.1' && Number(await rd.poolCount()) !== router.pools.length) return false;
+  for (let i = 0; i < router.pools.length; i++) if (ethers.getAddress(await rd.pools(i)) !== router.pools[i].address || (await rd.denominations(i)) !== router.pools[i].denomination) return false;
+  return true;
+}
 const ROUTER_IFACE = new ethers.Interface(['event Distributed(address indexed depositor, uint256 amount, uint256 notes)']);
 function loadRouters() {
   ROUTERS = (CONFIG.routers || []).map((r) => {
     const net = CONFIG.networks[r.network], tok = net.tokens[r.token];
     const v81 = r.version === 'v8.1';
-    const version = r.version === 'v8' || v81 ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the four pools of its own version
+    const version = r.version === 'v8' || v81 ? 'v8' : r.version === 'v7' ? 'v7' : r.version === 'v6' ? 'v6' : 'v5';   // a router serves the pools of its own generation
     const generation = v81 ? 'v8.1' : version;
     const circuit = v81 ? 'v7' : version === 'v8' ? 'v6' : version === 'v7' ? 'v5' : version === 'v6' ? 'v4' : 'v3';
     const pools = POOLS.filter((p) => p.network === r.network && p.token === r.token && p.generation === generation && !p.legacy).sort((a, b) => b.amount - a.amount);
     return Object.assign({}, r, { net, tok, decimals: tok.decimals, address: ethers.getAddress(r.address), pools, version, generation, nullifierV81: v81, circuit });
-  }).filter((r) => r.pools.length === 4);
+  }).filter((r) => (r.generation === 'v8.1' ? r.pools.length > 0 : r.pools.length === 4));
 }
 // The router for a pool: the one of the pool's own generation, else the newest one on its network and token.
 const ROUTER_RANK = { 'v8.1': 0, v8: 1, v7: 2, v6: 3, v5: 4 };
@@ -2551,7 +2559,7 @@ function refreshDepositAny() {
     if (!/^\d+(\.\d+)?$/.test(txt) || Number(txt) <= 0) throw new Error(t('da.errNum'));
     const dec = router.decimals, mode = document.querySelector('input[name="daRound"]:checked').value;
     const amount = units(txt, dec), denoms = router.pools.map((p) => p.denomination);
-    if (mode === 'exact' && amount % denoms[3] !== 0n) throw new Error(t('da.errWhole', { token: router.token }));
+    if (mode === 'exact' && amount % denoms[denoms.length - 1] !== 0n) throw new Error(t('da.errWhole', { token: router.token }));
     const step = BigInt($('daStep').value) * 10n ** BigInt(dec);
     let plan;
     try { plan = planDeposit(amount, denoms, mode, step); } catch (e) { throw new Error(t('da.errZero')); }
@@ -2582,11 +2590,9 @@ $('daDepositBtn').addEventListener('click', async () => {
     await ensureCorrectNetwork({ net: router.net });
     st.go(0);
     // the page's idea of the router must match the chain: token, pools, denominations, split
-    const rd = new ethers.Contract(router.address, ROUTER_ABI, provider);
+    const rd = new ethers.Contract(router.address, routerReadAbi(router), provider);
     if (ethers.getAddress(await rd.token()) !== ethers.getAddress(router.tok.address)) throw new Error(t('da.mismatch'));
-    for (let i = 0; i < 4; i++) {
-      if (ethers.getAddress(await rd.pools(i)) !== router.pools[i].address || (await rd.denominations(i)) !== router.pools[i].denomination) throw new Error(t('da.mismatch'));
-    }
+    if (!(await samePools(rd, router))) throw new Error(t('da.mismatch'));
     const onchain = await rd.split(plan.amount);
     if (onchain.total !== plan.total || onchain.counts.some((c, i) => c !== plan.counts[i])) throw new Error(t('da.mismatch'));
     const native = !!router.tok.native;
@@ -2894,8 +2900,8 @@ async function moveToV8(which) {
     const { router, rp, deps, notes } = ctx, target = v8RouterOf(router.network, router.token), dec = target.decimals;
     const amount = notes.reduce((x, n) => x + router.pools[n.pi].denomination, 0n);
     // the V8 router must take this amount in one deposit (at most MAX_NOTES notes) and match the page's idea of it
-    const rd = new ethers.Contract(target.address, ROUTER_ABI, rp);
-    for (let i = 0; i < 4; i++) if (ethers.getAddress(await rd.pools(i)) !== target.pools[i].address || (await rd.denominations(i)) !== target.pools[i].denomination) throw new Error(t('da.mismatch'));
+    const rd = new ethers.Contract(target.address, routerReadAbi(target), rp);
+    if (!(await samePools(rd, target))) throw new Error(t('da.mismatch'));
     const plan = await rd.split(amount);
     if (plan.total > 32n) throw new Error(t('da.errMax', { n: plan.total, max: 32 }));
     await ensureCorrectNetwork({ net: router.net });
@@ -2943,7 +2949,7 @@ function poParse(router) {
   const lines = $('poInput').value.split('\n').map((x) => x.trim()).filter(Boolean);
   if (!lines.length) throw new Error(t('po.errEmpty'));
   if (lines.length > PAYOUT_MAX) throw new Error(t('po.errMany', { max: PAYOUT_MAX }));
-  const dec = router.decimals, unit = router.pools[3].denomination;
+  const dec = router.decimals, unit = router.pools[router.pools.length - 1].denomination;
   return lines.map((line, i) => {
     const m = line.match(/^(0x[0-9a-fA-F]{40})[\s,;]+(\d+(?:[.,]\d+)?)$/);
     if (!m) throw new Error(t('po.errLine', { n: i + 1 }));
@@ -2996,9 +3002,9 @@ $('poDepositBtn').addEventListener('click', async () => {
   try {
     await ensureCorrectNetwork({ net: router.net });
     st.go(0);
-    const rd = new ethers.Contract(router.address, ROUTER_ABI, provider);
+    const rd = new ethers.Contract(router.address, routerReadAbi(router), provider);
     if (ethers.getAddress(await rd.token()) !== ethers.getAddress(router.tok.address)) throw new Error(t('da.mismatch'));
-    for (let i = 0; i < 4; i++) if (ethers.getAddress(await rd.pools(i)) !== router.pools[i].address || (await rd.denominations(i)) !== router.pools[i].denomination) throw new Error(t('da.mismatch'));
+    if (!(await samePools(rd, router))) throw new Error(t('da.mismatch'));
     for (const c of chunks) { const sp = await rd.split(c.amount); if (sp.total !== c.total || sp.counts.some((x, i) => x !== c.counts[i])) throw new Error(t('da.mismatch')); }
     const bal = native ? await provider.getBalance(userAddress) : await new ethers.Contract(router.tok.address, ERC20_ABI, provider).balanceOf(userAddress);
     if (bal < total) throw new Error(t('da.lowBal', { token: router.token, have: fmt(bal, dec), need: fmt(total, dec) }));
@@ -3033,7 +3039,7 @@ function poReadRecord() {
   if (!router) throw new Error(t('wa.errRouter', { addr: short(String(rec.router)), chain: rec.chainId }));
   const mks = rec.masterKeys.map((m) => { const mk = parseMasterKey(m); if (mk.chainId !== router.net.chainId || mk.router.toLowerCase() !== router.address.toLowerCase()) throw new Error(t('po.errRec')); return mk; });
   const payees = rec.payees.map((p) => ({ recipient: ethers.getAddress(String(p.recipient)), amount: BigInt(p.amount), counts: (p.counts || []).map((c) => BigInt(c)) }));
-  if (payees.some((p) => p.counts.length !== 4 || p.counts.reduce((x, c, i) => x + c * router.pools[i].denomination, 0n) !== p.amount)) throw new Error(t('po.errRec'));
+  if (payees.some((p) => p.counts.length !== router.pools.length || p.counts.reduce((x, c, i) => x + c * router.pools[i].denomination, 0n) !== p.amount)) throw new Error(t('po.errRec'));
   return { rec, router, mks, payees };
 }
 $('poRecordInput').addEventListener('input', () => { let r = null; try { r = poReadRecord().router; } catch (e) {} $('poRelayRow').hidden = !(r && relayFor(r.net)); });
@@ -3060,7 +3066,7 @@ $('poPayBtn').addEventListener('click', async () => {
     mks.forEach((mk, m) => { for (let i = 0; i < MASTER_SCAN_LIMIT; i++) { const k = deriveNoteKeys(poseidon4, mk.master, mk.chainId, i), hits = byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []; for (const hit of hits) notes.push({ mk: m, index: i, poolIndex: hit.pi, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey, k.viewKey) }); } });
     const isSpentNow = spentLookup();
     await mapLimit(notes, 4, (n) => isSpentNow(router.pools[n.pi], n.nullifierHash).then((x) => { n.spent = !!x; }));
-    let assigned; try { assigned = assignNotes(payees.map((p) => p.counts), notes, 4); } catch (e) { throw new Error(t('po.errNotes')); }
+    let assigned; try { assigned = assignNotes(payees.map((p) => p.counts), notes, router.pools.length); } catch (e) { throw new Error(t('po.errNotes')); }
     st.done(); draw(router, payees);
     let paidNow = 0;
     for (let i = 0; i < payees.length; i++) {

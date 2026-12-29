@@ -15,11 +15,11 @@ const artifacts = { wasm: new Uint8Array(fs.readFileSync(B + '.wasm')), zkey: ne
 let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (x ? '   [' + x + ']' : '')); };
 
 (async () => {
-  const c = await startChain(8546), { provider, router, payRouter } = c;
+  const c = await startChain(8546), { provider, router, router81, payRouter } = c;
+  const routers = O.routersOf({ payRouter, payRouterV2: c.payRouterV2, payRouterV3: c.payRouterV3, routerId: 'latheon-testnet:LTH:v8.1', routerIdV8: 'latheon-testnet:LTH:v8' }).map((x) => ({ ...x, router: x.routerId.endsWith('v8.1') ? router81 : router }));
   const key = (await depositAny(c.signer, router, parseEther('100'))).masterKey, key2 = (await depositAny(c.signer, router, parseEther('99'))).masterKey;
   const sw = Wallet.createRandom(); await (await c.signer.sendTransaction({ to: sw.address, value: parseEther('10') })).wait();
-  const sender = makeSender({ rpcUrl: c.rpcUrl, privateKey: sw.privateKey, payRouter, payRouterV2: c.payRouterV2, chainId: router.net.chainId });
-  const routers = O.routersOf({ payRouter, payRouterV2: c.payRouterV2 });
+  const sender = makeSender({ rpcUrl: c.rpcUrl, privateKey: sw.privateKey, payRouters: routers, chainId: router.net.chainId });
   const balance = (a) => provider.getBalance(a);
   const payOnce = async (keys, price, o = {}) => {
     const shop = Wallet.createRandom(), order = O.orderFromLink('https://x/' + O.orderToHash(O.newOrder(shop.address, price))), state = await W.scan(provider, router, keys);
@@ -48,7 +48,7 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   rec('a changed price is refused before anything is sent (no gas spent)', low.code === 422 && !low.paid && low.got === 0n && before === await balance(sw.address), low.res.error);
   // ---- proving one payment to a checker, from both sides
   const L = path.join(ROOT, 'circuits', 'build', 'disclose_link', 'disclose_link'), link = { wasm: new Uint8Array(fs.readFileSync(L + '.wasm')), zkey: new Uint8Array(fs.readFileSync(L + '_final.zkey')) };
-  const code = R.newCode(), other = R.newCode(), chk = (text, cd = code) => R.check({ text, code: cd, provider, router, payRouters: routers }).then((x) => x, (e) => ({ err: e.message }));
+  const code = R.newCode(), other = R.newCode(), chk = (text, cd = code) => R.check({ text, code: cd, provider, payRouters: routers }).then((x) => x, (e) => ({ err: e.message }));
   const rcpt = (x) => ({ tx: x.res.txHash, notes: x.p.used.map((n) => n.note) }), pb = await R.proveBuyer({ receipt: rcpt(b), code, router, snarkjs, artifacts: link }), okB = await chk(pb);
   rec('buyer proof of a payment with two notes is accepted; price, shop and change come from the chain', okB.side === 'buyer' && okB.payment.price === 15 && okB.payment.change === 5 && okB.payment.shop === b.order.merchant && okB.notes.length === 2, okB.err || pb.length + ' characters');
   const wrongTx = await R.proveBuyer({ receipt: { tx: a.res.txHash, notes: rcpt(b).notes }, code, router, snarkjs, artifacts: link }), half = await R.proveBuyer({ receipt: { tx: b.res.txHash, notes: rcpt(b).notes.slice(0, 1) }, code, router, snarkjs, artifacts: link });
@@ -90,5 +90,37 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   s = await W.scan(provider, router, [single.note, key]); rec('a single 100 note is found next to a master key', s.balance === 109 && s.nextChange[key] === 2, String(s.balance));
   const order = O.newOrder(Wallet.createRandom().address, 60), p = await W.buildPayment({ provider, router, payRouter, order, state: s, key, changeIndex: 2, snarkjs, artifacts }), [cd, rs] = await sender.handle({ data: p.data }); if (cd === 200) await provider.waitForTransaction(rs.txHash);
   s = await W.scan(provider, router, [single.note, key]); rec('paying 60 with it: the change 40 is under the master key', (await balance(order.merchant)) === parseEther('60') && s.balance === 49 && (await W.scan(provider, router, [key])).balance === 49, rs.error);
+
+  // ---- V3: the nine V8.1 pools, next to a wallet that still has V8 money
+  const B7 = path.join(ROOT, 'circuits', 'build', 'withdraw_v7', 'withdraw_v7'), art7 = { wasm: new Uint8Array(fs.readFileSync(B7 + '.wasm')), zkey: new Uint8Array(fs.readFileSync(B7 + '_final.zkey')) }, artOf = { withdraw_v6: artifacts, withdraw_v7: art7 };
+  const sets = [routers[2], routers[1]].map((x) => ({ router: x.router, payRouter: x.address, v: x.v })), scanAll = (keys) => W.scanAll(provider, sets, keys);
+  const payAll = async (keys, price) => {
+    const st = await scanAll(keys), order = O.newOrder(Wallet.createRandom().address, price), plan = W.choosePayment(st, price); if (!plan) return { plan, st };
+    const p = await W.buildPayment({ provider, ...plan, order, key: keys[0], changeIndex: st.nextChange[keys[0]], snarkjs, artifacts: artOf[plan.router.circuit] });
+    const [code2, res] = await sender.handle({ to: plan.payRouter, data: p.data }); if (code2 === 200) await provider.waitForTransaction(res.txHash);
+    return { plan, p, order, res, code2, ref: O.orderRefOf(order), got: await balance(order.merchant), index: st.nextChange[keys[0]] };
+  };
+  const one = (await depositAny(c.signer, router81, parseEther('1'))).masterKey, big = (await depositAny(c.signer, router81, parseEther('10000'))).masterKey;
+  let q = await scanAll([one]); rec('V8.1: a deposit of 1 LTH gives a master key and the wallet shows 1', q.balance === 1 && one.startsWith('latheon-master:'));
+  const v1 = await payAll([big], 1); q = await scanAll([big]);
+  rec('V8.1: price 1 from a 10,000 note through the sender: the shop has 1, the change 9,999 is found in 20 notes', v1.code2 === 200 && v1.got === parseEther('1') && v1.plan.payRouter === c.payRouterV3 && await c.pay3.paidOrders(v1.ref) && q.balance === 9999 && q.unspent.length === 20, v1.res.error || v1.p.data.length / 2 + ' bytes');
+  const v2 = await payAll([big], 787); q = await scanAll([big]);
+  rec('V8.1: a second payment (787) from the change', v2.got === parseEther('787') && q.balance === 9999 - 787 && q.nextChange[big] === 2, v2.p.used.map((n) => n.pool.amount).join('+') + ', change ' + v2.p.change);
+  const sigP = (x, o = {}) => R.provePayer({ privateKey: W.payerKeyFor(parseMasterKey(big).master, x.ref), orderRef: x.ref, code, router: router81, payRouter: c.payRouterV3, ...o });
+  const okV3 = await chk(await sigP(v2)), badV3 = await chk(await sigP(v2, { payRouter: c.payRouterV2 }));
+  rec('V8.1: the payer proof works; a proof naming another contract is refused', okV3.side === 'payer' && okV3.payment.price === 787 && !!badV3.err, okV3.err || badV3.err);
+  const L2 = path.join(ROOT, 'circuits', 'build', 'disclose_link_v2', 'disclose_link_v2'), long = await chk(await R.proveBuyer({ receipt: { tx: v2.res.txHash, notes: v2.p.used.map((n) => n.note) }, code, router: router81, snarkjs, artifacts: { wasm: new Uint8Array(fs.readFileSync(L2 + '.wasm')), zkey: new Uint8Array(fs.readFileSync(L2 + '_final.zkey')) } }));
+  rec('V8.1: the long proof with the notes works too (disclose_link_v2)', long.side === 'buyer' && long.notes.length === v2.p.used.length, long.err);
+  // one key with money in both generations: the V8 money goes first, then the V8.1 money; change numbers never repeat
+  const both = (await depositAny(c.signer, router, parseEther('50'))).masterKey; await depositAny(c.signer, router81, parseEther('100'), { master: parseMasterKey(both).master, allowDuplicate: true });
+  q = await scanAll([both]); const none150 = W.choosePayment(q, 150), w1 = await payAll([both], 30), w2 = await payAll([both], 30), q2 = await scanAll([both]);
+  rec('one key in both generations: 150 in all, but 150 cannot be one payment', q.balance === 150 && none150 === null && q.most === 100);
+  rec('… 30 is paid from the V8 money first, the next 30 from V8.1; 90 is left', w1.got === parseEther('30') && w1.plan.payRouter === c.payRouterV2 && w2.got === parseEther('30') && w2.plan.payRouter === c.payRouterV3 && q2.balance === 90, w1.res.error || w2.res.error);
+  rec('… and the two payments used different change numbers', w1.index === 0 && w2.index === 1 && !w1.p.commitments.some((x) => w2.p.commitments.includes(x)), w1.index + ', ' + w2.index);
+  const wrong = await sender.handle({ to: c.payRouterV2, data: v2.p.data }), alien = await sender.handle({ to: Wallet.createRandom().address, data: v2.p.data }); rec('the sender refuses a contract that is not ours, and a V8.1 payment sent to the V8 contract', wrong[0] === 422 && alien[0] === 400, wrong[1].error + ' | ' + alien[1].error);
+  // choosing notes: compared with trying every combination
+  const mkN = (a) => a.map((x) => ({ pool: { amount: x } })), brute = (a, pr) => { let b = null; for (let m = 1; m < 1 << a.length; m++) { let t = 0, k = 0; for (let i = 0; i < a.length; i++) if (m >> i & 1) { t += a[i]; k++; } if (t >= pr && (!b || k < b.k || (k === b.k && t < b.t))) b = { k, t }; } return b; };
+  let same = true; for (let i = 0; i < 400; i++) { const a = Array.from({ length: 1 + Math.floor(Math.random() * 10) }, () => [10000, 5000, 1000, 500, 100, 50, 10, 5, 1][Math.floor(Math.random() * 9)]), pr = 1 + Math.floor(Math.random() * a.reduce((x, y) => x + y, 0) * 1.1), x = W.chooseNotes(mkN(a), pr), y = brute(a, pr); same = same && (x ? y && x.notes.length === y.k && x.sum === y.t : !y); }
+  const t0 = Date.now(); for (let i = 0; i < 50; i++) W.chooseNotes(mkN([10000, 5000, 1000, 500, 100, 50, 10, 5, 1].flatMap((x) => Array(16).fill(x))), 73219); rec('note choice equals trying every combination (400 random wallets), and is fast for a full wallet', same, (Date.now() - t0) / 50 + ' ms');
   console.log(`\n${all - bad} of ${all} checks passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

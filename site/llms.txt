@@ -7,10 +7,10 @@ Tagline: "Private by default. Verifiable on demand."
 ## Current state (testnet)
 
 - Runs on the Latheon test chain: an Arbitrum Orbit chain settling to Arbitrum Sepolia, chain ID 60531373273, test LTH as the gas coin (no monetary value). One server, one sequencer and one validator, all run by the project; the chain can be down or reset.
-- Current contracts: V8.1 shielded pools and a distribution router (deposit any whole amount as several notes, withdraw several notes in one transaction), live on the test chain since 29 December 2026 and confirmed with real proofs. The V8 pools (24 November 2026) stay in use for QR payments and withdrawals. Not independently reviewed.
+- Current contracts: V8.1 shielded pools and a distribution router (deposit any whole amount as several notes, withdraw several notes in one transaction), live on the test chain since 29 December 2026 and confirmed with real proofs. Nine pools since 30 December 2026: 10000, 5000, 1000, 500, 100, 50, 10, 5 and 1 LTH. The V8 pools (24 November 2026) stay open for withdrawals. Not independently reviewed.
 - Withdrawals can go through a relayer, so an empty address can receive coins; the relayer's fee and the recipient are bound into the proof. The relayer sees the caller's IP address and the recipient.
 - Selective disclosure: a proof of one deposit for one auditor, bound to the auditor's one-time code; the auditor learns which deposit it is, not the keys or the user's other deposits.
-- QR payments (built at the ETHChiangmai hackathon, 26 December 2026): a shop shows a QR code with the price, the customer pays from the V8 pools on a phone, the change comes back as new notes, and one payment can be proved to an accountant. The amount is public; the customer's address is not shown to the shop. Test chain only, not reviewed.
+- QR payments (built at the ETHChiangmai hackathon, 26 December 2026): a shop shows a QR code with the price, the customer pays from the V8.1 pools on a phone (money left in V8 is accepted too), the change comes back as new notes, and one payment can be proved to an accountant. The amount is public; the customer's address is not shown to the shop. Test chain only, not reviewed.
 - Not protected: transaction timing and gas payer are public; bridging between the test chain and Arbitrum Sepolia is public; anonymity sets are small because the pools hold mostly test deposits.
 - Long-term goal: Latheon's own production chain on Arbitrum Orbit. No production chain is running and there is no launch date.
 

@@ -1,9 +1,9 @@
 # @latheon/sdk
 
 **V8.1 is the current generation (deployed on the test chain on 29 December 2026).** `loadDeployments()` lists its pools
-and router first, so `listRouters(reg, { depositable: true })[0]` is the V8.1 router. V8.1 is `version: 'v8'` with
+and router first, so `listRouters(reg, { depositable: true })[0]` is the V8.1 router. It has nine pools (10000 to 1 LTH); never assume four, use `router.pools`. V8.1 is `version: 'v8'` with
 `generation: 'v8.1'` and `nullifierV81: true`: the nullifier also contains the viewKey, and the circuits are `withdraw_v7`
-and `disclose_link_v2`. V8 pools carry `supersededBy: 'v8.1'`; they still accept deposits (QR payments use them) and
+and `disclose_link_v2`. V8 pools carry `supersededBy: 'v8.1'`; they still accept deposits and
 their notes are withdrawn as before. To pick one generation, filter by `generation`, not `version`.
 
 **0.3.0: V8 added.** The SDK now handles the V8 pools and router deployed on the test chain on 24 November 2026
@@ -200,7 +200,7 @@ that read the chain take an ethers `Provider` (or a `Signer` with one); function
 - `buildWithdrawManyItem(router, poolIndex, proof, fee)`, `batchItems(items, 16)`
 - `withdrawMany(signer, router, items, recipient, { relayer })`: one batch, simulated first
 - `withdrawByAmount(signerOrProvider, router, masterKey, tokens, recipient, { relayer, fee, viaRelayer, circuit, notes, log })`:
-  scan the four pools, pick notes, one proof per note, batches of 16, each simulated, then sent or relayed; re-proves
+  scan the router's pools, pick notes, one proof per note, batches of 16, each simulated, then sent or relayed; re-proves
   the unpaid notes when a pool forgot a root.
 
 ### Payouts to a list of recipients (payroll, vendors)
