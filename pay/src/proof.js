@@ -93,6 +93,6 @@ async function check({ text, code, provider, payRouters }) {
 /** All payments to these shop addresses. The whole list is read and searched here, so the network does not learn which addresses belong together. */
 async function salesOf({ provider, payRouters, addresses }) {
   const logs = (await Promise.all(payRouters.map(async (r) => { const c = new Contract(r.address, abiOf(r.v), provider); return c.queryFilter(c.filters.Paid(), r.block || 0); }))).flat().sort((a, b) => a.blockNumber - b.blockNumber);
-  return logs.map((l) => ({ payRouter: l.address, n: addresses.indexOf(l.args.merchant), orderRef: l.args.orderRef, shop: l.args.merchant, price: Number(formatEther(l.args.price)), tx: l.transactionHash, block: l.blockNumber })).filter((x) => x.n >= 0).reverse();
+  return logs.map((l) => ({ payRouter: l.address, n: addresses ? addresses.indexOf(l.args.merchant) : 0, orderRef: l.args.orderRef, shop: l.args.merchant, price: Number(formatEther(l.args.price)), payerKey: l.args.payerKey || null, tx: l.transactionHash, block: l.blockNumber })).filter((x) => x.n >= 0).reverse();
 }
 module.exports = { newCode, codeFrom, proofFrom, proveShop, proveBuyer, provePayer, check, salesOf };
