@@ -109,6 +109,9 @@ proofs, withdrawals in mode BOTH stop until a mode change takes effect: funds ar
 
 ### 3.6 Payments by QR, V3
 
+A newer draft for this step, not yet approved: [`pq-payments-v3-design.md`](pq-payments-v3-design.md)
+(30 December 2026).
+
 V2's rules stay:
 - exact price, so the buyer can pay neither more nor less;
 - change paid as new notes;

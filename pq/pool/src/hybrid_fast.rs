@@ -24,6 +24,7 @@ const TAG_RELAYER_OF: u8 = 11;
 const TAG_BATCH: u8 = 12;
 const TAG_CLAIM: u8 = 13;
 const TAG_OWED: u8 = 14;
+const TAG_OPERATOR: u8 = 15;
 // Relayer fields.
 const F_ADDRESS: u8 = 0;
 const F_STAKE: u8 = 1;
@@ -54,6 +55,8 @@ pub mod sel {
     pub const FUND: [u8; 4] = [0xb6, 0x0d, 0x42, 0x88]; // fund()
     pub const UNFUND: [u8; 4] = [0xd4, 0x13, 0x84, 0xf2]; // unfund(uint256)
     pub const CLAIM_BATCH: [u8; 4] = [0x75, 0xe3, 0x85, 0x2f]; // claimBatch(bytes,bool)
+    pub const SET_OPERATOR: [u8; 4] = [0x55, 0x8a, 0x72, 0x97]; // setOperator(address,bool)
+    pub const IS_OPERATOR: [u8; 4] = [0xa4, 0x80, 0x47, 0xba]; // isOperator(uint256,address)
     pub const CHALLENGE: [u8; 4] = [0x9d, 0x78, 0xa4, 0x15]; // challenge(uint256,bytes,uint256,uint8)
     pub const DEFEND: [u8; 4] = [0x81, 0x7e, 0x42, 0xc6]; // defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)
     pub const EXPIRE: [u8; 4] = [0x38, 0xce, 0x32, 0xf2]; // expire(uint256,bytes,uint256)
@@ -71,6 +74,7 @@ pub mod sel {
 
 pub const EVENT_RELAYER_REGISTERED: &[u8] = b"RelayerRegistered(uint256,address,string)";
 pub const EVENT_RELAYER_FUNDS: &[u8] = b"RelayerFunds(uint256,uint256,uint256,uint256)";
+pub const EVENT_OPERATOR: &[u8] = b"OperatorSet(uint256,address,bool)";
 pub const EVENT_CLAIM_BATCH: &[u8] = b"ClaimBatch(uint256,uint256,bool,bytes)";
 pub const EVENT_CHALLENGED: &[u8] = b"Challenged(uint256,uint256,address,uint8)";
 pub const EVENT_DEFENDED: &[u8] = b"Defended(uint256,uint256,address)";
@@ -299,6 +303,29 @@ impl<H: Host> Pool<'_, H> {
         Ok(word_u64(index as u64).to_vec())
     }
 
+    // ---------- Operators: a contract that may claim in a relayer's name (the payment contract, hybrid_pay.rs) ----------
+
+    fn operator_key(&self, index: u16, who: &Address) -> Word {
+        self.tagged(&[&[TAG_OPERATOR], &index.to_be_bytes(), who])
+    }
+    fn is_operator(&mut self, index: u16, who: &Address) -> bool {
+        let k = self.operator_key(index, who);
+        !is_zero(&self.load_at(&k))
+    }
+    /// setOperator(who, on): `who` may call claimBatch with this relayer's stake and vault. It can do nothing else
+    /// for the relayer, but false claims it makes cost the relayer's money, so only a contract that checks who
+    /// calls it belongs here.
+    fn set_operator(&mut self, a: &Args) -> R {
+        let who = a.address(0).filter(|_| a.len_is(2)).ok_or_else(bad)?;
+        let on = a.bool(1).ok_or_else(bad)?;
+        let i = self.caller_index()?;
+        let k = self.operator_key(i, &who);
+        self.h.store(&k, &word_bool(on));
+        let topics = [self.h.keccak(EVENT_OPERATOR), word_u64(i as u64), word_address(&who)];
+        self.h.log(&topics, &word_bool(on));
+        Ok(Vec::new())
+    }
+
     /// stake() and fund(): coin in.
     fn add_funds(&mut self, a: &Args, field: u8) -> R {
         require(a.len_is(0), "Bad calldata")?;
@@ -400,7 +427,13 @@ impl<H: Host> Pool<'_, H> {
         let n = claims.len() / CLAIM_BYTES;
         require(claims.len() % CLAIM_BYTES == 0 && n >= 1, "Bad claims")?;
         require(n <= MAX_CLAIMS, "Too many claims")?;
-        let me = self.caller_index()?;
+        let sender = self.h.sender();
+        let mut me = self.index_of(&sender);
+        if me == 0 {
+            // An operator claims for the relayer its claims name.
+            me = parse_claim(claims).relayer;
+            require(self.is_operator(me, &sender), "Not a registered relayer")?;
+        }
         let s = self.settings()?;
         let need_c = s.mode != MODE_PQ;
         let need_pq = s.mode != MODE_CLASSIC;
@@ -735,6 +768,10 @@ impl<H: Host> Pool<'_, H> {
                 .filter(|_| a.len_is(1))
                 .ok_or_else(bad)
                 .map(|who| word_u64(self.index_of(&who) as u64).to_vec()),
+            sel::IS_OPERATOR => a.address(1).filter(|_| a.len_is(2)).ok_or_else(bad).and_then(|who| {
+                let i = a.u64(0).filter(|&i| i <= u16::MAX as u64).ok_or_else(bad)?;
+                Ok(word_bool(self.is_operator(i as u16, &who)).to_vec())
+            }),
             sel::BATCH => one(a).and_then(|b| {
                 let (hash, x) = self.load_batch(b)?;
                 let mut out = hash.to_vec();
@@ -783,6 +820,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
             | sel::FUND
             | sel::UNFUND
             | sel::CLAIM_BATCH
+            | sel::SET_OPERATOR
             | sel::CHALLENGE
             | sel::DEFEND
             | sel::EXPIRE
@@ -793,6 +831,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
         s,
         sel::RELAYER
             | sel::RELAYER_INDEX
+            | sel::IS_OPERATOR
             | sel::BATCH
             | sel::CLAIM_STATE
             | sel::FAST_PATH_PARAMS
@@ -816,6 +855,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
         sel::UNSTAKE => p.take_funds(a, F_STAKE),
         sel::UNFUND => p.take_funds(a, F_VAULT),
         sel::CLAIM_BATCH => p.claim_batch(a),
+        sel::SET_OPERATOR => p.set_operator(a),
         sel::CHALLENGE => p.challenge(a),
         sel::DEFEND => p.defend(a),
         sel::EXPIRE => p.expire(a),

@@ -16,6 +16,7 @@ registry = []
 hybrid = []
 hybrid-registry = []
 hybrid-router = []
+hybrid-pay = []
 
 [dependencies]
 latheon-pq-verifier = { path = "../verifier", default-features = false }
