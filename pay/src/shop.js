@@ -25,7 +25,7 @@ async function poll(o) {
   try {
     // the customer's wallet chooses the payment contract by where its money is, so all of them are asked
     const ref = O.orderRefOf(o), all = env.payRouters.map((r) => ({ c: new Contract(r.address, O.abiOf(r.v), env.provider), block: r.block }));
-    const paid = await Promise.all(all.map((x) => x.c.paidOrders(ref))), by = all[paid.indexOf(true)];
+    const [paid, got] = await Promise.all([Promise.all(all.map((x) => x.c.paidOrders(ref))), env.provider.getBalance(o.merchant)]), by = all[paid.indexOf(true)];   // one request
     if (by) {
       if (order !== o) return;
       $('p-amount').textContent = O.priceOf(o); $('p-order').textContent = short(ref); $('p-time').textContent = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -34,10 +34,10 @@ async function poll(o) {
       if (logs.length) { $('p-tx').hidden = false; $('p-tx').href = env.explorer + '/tx/' + logs[0].transactionHash; }
       return;
     }
-    const got = await env.provider.getBalance(o.merchant);   // someone may send coins to the address directly: that does not pay the order
+    // someone may send coins to the address directly: that does not pay the order
     say($('w-note'), got > 0n ? 'Coins arrived at this address, but the order is not paid. Ask the customer to scan the QR code.' : '');
   } catch { say($('w-note'), 'No connection to the network. Trying again…'); }
-  if (order === o) timer = setTimeout(() => poll(o), Date.now() - started < 600000 ? 1000 : 5000);
+  if (order === o) timer = setTimeout(() => poll(o), Date.now() - started < 600000 ? 400 : 5000);
 }
 // ---- paid orders of this shop, read from the chain, and proving one of them
 async function sales() {

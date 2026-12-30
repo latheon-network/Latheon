@@ -10,7 +10,7 @@ async function setup() {
   const cfg = await (await fetch('config.json', { cache: 'no-store' })).json();
   if (!cfg.payRouterV3) throw new Error('The payment contract is not set yet (config.json).');
   const reg = loadDeployments(cfg.deployments), router = routerById(reg, cfg.routerId);
-  const provider = new JsonRpcProvider(router.net.rpcUrl, router.net.chainId, { staticNetwork: true, batchMaxCount: 10, pollingInterval: 500 });
+  const provider = new JsonRpcProvider(router.net.rpcUrl, router.net.chainId, { staticNetwork: true, batchMaxCount: 60, pollingInterval: 500 });
   const payRouters = routersOf(cfg).map((r) => ({ ...r, router: routerById(reg, r.routerId) }));
   // Where money can be: the V8.1 pools (new deposits) and the V8 pools (deposited before 30 December 2026). A payment uses one of them.
   const sets = [payRouters.at(-1), payRouters.filter((r) => r.routerId === cfg.routerIdV8).at(-1)].map((r) => ({ router: r.router, payRouter: r.address, v: r.v }));
