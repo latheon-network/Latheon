@@ -241,7 +241,7 @@ console.log('\n1. payment');
 const a = await coin(1), b = await coin(1);
 await sync();
 const shop = remember(notesFor(37));
-const text = pay.encodeOrder({ chainId: CHAIN, contract: PAY, price: 37, time: 1, outputs: shop.map((n) => n.out) });
+const text = pay.encodeOrder({ chainId: CHAIN, contract: PAY, price: 37, time: 1, outputs: shop.map((n) => n.out), key: PAYER() });
 const order = pay.readOrder(prover, text, { hash: pay.orderHash(prover, text), price: 37, chainId: CHAIN, contract: PAY, denominations: SIZES });
 check('the order is read back and adds up to 37', order.outputs.length === shop.length);
 const change = remember(notesFor(13));

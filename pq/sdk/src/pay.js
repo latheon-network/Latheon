@@ -2,10 +2,12 @@
 // payment, the reference the buyer's proofs are made for, and the calldata for the payment contract.
 //
 // An order fixes the shop's notes for the price; its hash goes into the QR code. The contract never learns the price
-// or which outputs are the shop's. Order and payer signatures are not here yet (next part of V9 step 4).
+// or which outputs are the shop's. The shop signs the order and the payer signs proofs and
+// refund requests with the pairs of onetime.js.
 //
 // Not reviewed, not audited, local dev chain only.
 import { bytes, concat, hex, readUint, wordAddress, wordUint } from './abi.js';
+import { verify } from './onetime.js';
 import { CLAIM_BYTES, MAX_CLAIMS, P_BN254 } from './fast.js';
 
 export const OUT_BYTES = 69;
@@ -55,11 +57,23 @@ export function paymentReference(prover, { chainId, contract, outputsHash: h, pa
 
 // ---------------------------------------------------------------- the order
 
-/** The order's text, always the same for the same content. `outputs`: the shop's encoded outputs. */
-export function encodeOrder({ chainId, contract, price, time, outputs }) {
-  return JSON.stringify({ format: ORDER_FORMAT, chainId: String(chainId), contract: contract.toLowerCase(), price: String(price), time: Number(time), outputs: outputs.map(hex) });
+/** The order's text, always the same for the same content. `outputs`: the shop's encoded outputs; `key`: its key for this order. */
+export function encodeOrder({ chainId, contract, price, time, outputs, key }) {
+  return JSON.stringify({ format: ORDER_FORMAT, chainId: String(chainId), contract: contract.toLowerCase(), price: String(price), time: Number(time), key: hex(bytes(key)), outputs: outputs.map(hex) });
 }
 export const orderHash = (prover, text) => prover.keccak(te.encode(text));
+/** The order with its signature, as it lies at the relayer: { order, root, signature }. `k`: the order's pair; it signs once. */
+export const signOrder = async (text, k) => ({ order: text, root: hex(k.root), signature: hex(await k.sign(text, 0)) });
+/** Reads a signed order: the checks of readOrder, then both signatures. */
+export function readSignedOrder(prover, signed, { recover, ...q }) {
+  const o = readOrder(prover, signed.order, q);
+  need(verify(prover, { key: o.key, root: signed.root, text: signed.order, signature: signed.signature, recover }), 'the shop did not sign this order');
+  return o;
+}
+/** "I paid", for one checker: the text a payer signs. `code` is the checker's own, so the proof is of no use to others. */
+export const payerText = ({ chainId, contract, reference, code }) => `Latheon Pay 3: I made this payment\nchain: ${chainId}\ncontract: ${contract.toLowerCase()}\npayment: ${hex(bytes(reference))}\nfor: ${code}`;
+/** A refund request: `orderHash` is the hash of the order the buyer's wallet made for its own outputs. */
+export const refundText = ({ chainId, contract, reference, amount, orderHash: h }) => `Latheon Pay 3: refund request\nchain: ${chainId}\ncontract: ${contract.toLowerCase()}\npayment: ${hex(bytes(reference))}\nreturn: ${amount}\norder: ${hex(bytes(h))}`;
 /** Reads an order that came from a relayer or mirror, against the hash from the QR code and the price shown there. */
 export function readOrder(prover, text, { hash, price, chainId, contract, denominations }) {
   need(hex(orderHash(prover, text)) === hex(bytes(hash)), 'this is not the order of the QR code');

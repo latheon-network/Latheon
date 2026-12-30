@@ -23,9 +23,9 @@ check('claims out of order are refused', /sorted/.test(why(() => pay.payCalldata
 const den = [100n, 50n, 10n, 1n];
 check('split 787 over nine sizes', pay.split(787, [10000, 5000, 1000, 500, 100, 50, 10, 5, 1]).join() === '3,4,4,5,6,6,6,7,8,8');
 check('split refuses zero and a remainder', why(() => pay.split(0, den)) !== '' && why(() => pay.split(5, [10])) !== '');
-const text = pay.encodeOrder({ chainId, contract, price: 37, time: 1767100000, outputs: now }), hash = pay.orderHash(prover, text), q = { hash, price: 37, chainId, contract, denominations: den };
+const text = pay.encodeOrder({ chainId, contract, price: 37, time: 1767100000, outputs: now, key: v.payerKey }), hash = pay.orderHash(prover, text), q = { hash, price: 37, chainId, contract, denominations: den };
 check('an order is read back', pay.readOrder(prover, text, q).outputs.length === 10);
-const bad = (o) => { const t = pay.encodeOrder({ chainId, contract, price: 37, time: 1, outputs: now, ...o }); return why(() => pay.readOrder(prover, t, { ...q, hash: pay.orderHash(prover, t) })); };
+const bad = (o) => { const t = pay.encodeOrder({ chainId, contract, price: 37, time: 1, outputs: now, key: v.payerKey, ...o }); return why(() => pay.readOrder(prover, t, { ...q, hash: pay.orderHash(prover, t) })); };
 check('refused: another text than the QR code names', /not the order/.test(why(() => pay.readOrder(prover, text.replace('1767100000', '1767100001'), q))));
 check('refused: another price', /price/.test(bad({ price: 38 })));
 check('refused: notes that do not add up', /add up/.test(bad({ outputs: now.slice(1) })));

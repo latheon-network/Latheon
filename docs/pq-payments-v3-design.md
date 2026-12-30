@@ -57,7 +57,7 @@ If one step fails, the whole transaction reverts and nobody has paid.
 |---|---|
 | Pool | `setOperator(contract, bool)`: a registered relayer lets the payment contract call `claimBatch` in its name. Today the caller must be the relayer itself. The pool is 23,385 of 24,576 bytes compressed, so this may need ArbOS 61, or space saved elsewhere |
 | Payment contract | Checks and calls of §3; only a relayer that named it as operator can use it, with that relayer's vault. Holds no money between transactions, except §5 |
-| Order body and signatures | Order key and payer key: one-time pairs, Winternitz over Keccak and ECDSA, both checked |
+| Order body and signatures | Order key and payer key: pairs of a hash-based and an ECDSA key, both checked (§13) |
 | Relayer | Order mailbox by hash, verification of proofs, publication (the open rest of step 3), sending |
 | Wallet and shop pages | Step 5; not changed in this step |
 
@@ -153,7 +153,22 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
 - Tests: 8 new native ones (order paid once, also through a second contract; every refusal leaves nothing behind;
   completion by anyone; a payment challenged and defended with the buyer's real STARK proof; a false one paid by the
   relayer).
+- `pq/sdk/src/onetime.js`: the signatures of §13, for orders, proofs of payment and refund requests.
 - `pq/sdk/test/e2e-hybrid-pay.mjs`: the run for a local Nitro chain with real proofs. Written, **not run yet**.
 
-Not built: one-time signatures of the order and the payer, the relayer's side, the escrow (§9), joining many small notes
+Not built: the relayer's side, the escrow (§9), joining many small notes
 of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).
+
+## 13. Signatures of the shop and the payer
+
+An earlier draft said "one-time Winternitz key". That was wrong for the payer: the same key signs a proof for the
+accountant, perhaps for a second checker, and a refund request, and a Winternitz key that signs twice can be forged.
+So the key is a small tree of 16 Winternitz keys (Keccak-256, w = 16) under one root, plus an ECDSA key. The
+32-byte hash of both is the order's key or the payment's `payerKey`. A signature is valid only if both parts are.
+
+- Size: 2,370 bytes and the 32-byte root. That does not fit a QR code at a till, so signed orders, proofs and refund requests lie in the
+  relayer's mailbox, and the QR code carries their hash.
+- The number of the next unused leaf is kept in the wallet and written down before the signature leaves it. If the
+  counter is lost and a leaf is used twice, that key falls back to ECDSA alone. The money never depends on these keys.
+- The construction is our own composition of known parts and needs an outside review; SLH-DSA (stateless, about 8 KB)
+  is the standard alternative.

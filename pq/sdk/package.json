@@ -9,6 +9,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node test/unit.mjs && node test/fast.mjs && node test/pay.mjs",
+    "test:onetime": "NODE_PATH=../../test/native-v8/node_modules node test/onetime.mjs",
     "test:e2e": "node test/e2e.mjs"
   }
 }
