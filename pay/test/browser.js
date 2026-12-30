@@ -29,8 +29,12 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   await order(120); let r = await pay(120); rec('120 LTH from the V8.1 note: the buyer sees "Paid" and so does the shop', r.ok && r.plan === '500 LTH / 380 LTH', r.plan + ' ' + r.why);
   await buyer.click('#done .home'); await buyer.waitForSelector('#wallet.on'); await buyer.click('#add'); await addKey(old); await buyer.waitForFunction(() => document.getElementById('b-total').textContent === '430', null, { timeout: 60000 });
   rec('after adding a key with old V8 money the wallet shows 380 + 50', true, await buyer.textContent('#b-notes'));
+  const perKey = async () => (await buyer.$$eval('#b-keys p', (l) => l.map((x) => x.textContent))).join(' | ');
+  rec('with two keys the wallet says how much each one holds', (await perKey()) === `Key …${key.slice(-4)}: 380 LTH | Key …${old.slice(-4)}: 50 LTH`, await perKey());
   await order(20); r = await pay(20); rec('20 LTH: paid from the old V8 money, the shop page sees that payment too', r.ok && r.plan === '50 LTH / 30 LTH', r.plan + ' ' + r.why);
-  await buyer.click('#done .home'); await order(400); await buyer.waitForSelector('#low.on', { timeout: 60000 });
+  await buyer.click('#done .home'); await buyer.waitForFunction(() => document.getElementById('b-total').textContent === '410', null, { timeout: 60000 }); await buyer.waitForTimeout(500);
+  rec('the change of that payment stays under the key that paid (the second one), not under the first', (await perKey()) === `Key …${key.slice(-4)}: 380 LTH | Key …${old.slice(-4)}: 30 LTH`, await perKey());
+  await order(400); await buyer.waitForSelector('#low.on', { timeout: 60000 });
   rec('400 LTH with 410 in two generations: refused with an explanation', /old and new pools/.test(await buyer.textContent('#n-split')) && (await buyer.isVisible('#n-split')), await buyer.textContent('#n-have'));
   await shop.click('#cancel'); await shop.click('#sales-btn'); await shop.waitForFunction(() => document.querySelectorAll('#l-items a').length >= 2, null, { timeout: 30000 }); rec('the shop lists both paid orders', /120 LTH/.test(await shop.textContent('#l-items')) && /20 LTH/.test(await shop.textContent('#l-items')));
   rec('no script errors and no blocked resources', errors.length === 0, errors.slice(0, 2).join(' | '));

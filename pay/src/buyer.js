@@ -27,6 +27,8 @@ async function refresh(minBlock) {
   try {
     const s = await scan(minBlock); $('b-total').textContent = s.balance; say($('b-note'), '');
     say($('b-notes'), bySize(s.unspent).map(([v, n]) => `${n} × ${v}`).join(' · ') || 'No notes');
+    // With several keys: how much each one holds, so that the owner knows which key to use in the demo.
+    const list = W.byKey(s.unspent, keys()), box = $('b-keys'); box.hidden = list.length < 2; box.replaceChildren(...(list.length < 2 ? [] : list.map(([k, sum]) => { const p = document.createElement('p'); if (k) say(p, 'Key …{0}: {1} LTH', k.slice(-4), sum); else say(p, 'Single notes: {0} LTH', sum); return p; })));
   } catch (e) { say($('b-note'), 'Could not read the network: {0}', e.shortMessage || e.message); }
 }
 // ---- a wallet for a guest: a QR code that carries one key with test coins. It is made and read in the browser; the part after '#' is not sent to the server.
@@ -67,7 +69,8 @@ async function pay() {
   if (busy) return; busy = true; const o = order, t0 = performance.now(); let sent = null;
   say($('g-title'), 'Making the proof'); $('g-bar').removeAttribute('value'); show('paying');
   try {
-    const key = keys().find(isMasterKey), reserved = store.get('change', {}), plan = W.choosePayment(state, O.priceOf(o)); if (!plan) throw new Error('Not enough private money for this price');
+    const reserved = store.get('change', {}), plan = W.choosePayment(state, O.priceOf(o)); if (!plan) throw new Error('Not enough private money for this price');
+    const key = W.keyForChange(plan.pick.notes, keys());
     const art = await loadArtifacts(plan.router.circuit);
     const make = async () => {
       const index = Math.max(state.nextChange[key], reserved[key] || 0);   // never use the same change notes for two payments
