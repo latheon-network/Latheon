@@ -66,10 +66,32 @@ For the hybrid pool's fast path (`docs/pq-fast-path-spec.md`):
   index, keys, then `eth_call` on the registry's verifiers), and `plan` proposes what to send for a batch:
   challenge (kind 1 for a proof that fails, kind 2 when no proof was found after a grace period), defend, expire,
   finalize, with the calldata and the bond. It never sends anything itself;
-- `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize`.
+- `calldata`: `claimBatch`, `challenge`, `defend`, `expire`, `finalize` (with a mask of claims), `collect`.
 
-`test/fast.mjs` (30 checks) uses a stand-in RPC. `test/e2e-fast-watcher.mjs` runs wallet, relayer and watcher end to
-end on a local Nitro dev chain (results of 28 December 2026 below).
+Since 29 December 2026 `finalize` settles claims one by one and `plan` proposes it for the undisputed claims while
+others are still disputed (run of 29 December below; the run of 28 December is from before that change).
+
+`test/fast.mjs` (34 checks) uses a stand-in RPC. `test/e2e-fast-watcher.mjs` runs wallet, relayer and watcher end to
+end on a local Nitro dev chain.
+
+### Results of 29 December 2026 (local Nitro dev chain, `../pool/results/e2e-fast-watcher-2026-12-29.jsonl`)
+
+The same run with `finalize(b, claims, mask)`: claim 2's kind-2 challenge comes 10 minutes after the others, so its
+defence window is still open when the challenge window ends. 41 checks, all passed. What `plan` proposed, each
+time the expected actions, and what happened when the watcher sent them:
+
+| When | `plan` proposed |
+|---|---|
+| right after the claim | challenge kind 1 for claim 1 (corrupted STARK proof) |
+| after a third party challenged claim 3 | defend claim 3 (passed, defender got C) |
+| after the 10-minute grace period | challenge kind 2 for claim 2 (no entry) |
+| after the window | expire claim 1 (watcher got B + C) and finalize mask 0b1001: claims 0 and 3 paid at once while claim 2 is still disputed |
+| after the wallet published claim 2's entry | defend claim 2 (passed, defender got M, relayer's count 0 → 1) |
+| after that defence | finalize mask 0b0100: claim 2 paid, batch done, nothing locked |
+| at every other step | nothing |
+
+L2 gas: `claimBatch` of 4 469,670; `challenge` 178,354 (both kinds); `defend` mode BOTH 2,442,298 / 2,473,513; `expire`
+129,943; `finalize` mask 0b1001 205,679 and mask 0b0100 165,504 (452 bytes each).
 
 ### Results of 28 December 2026 (local Nitro dev chain, `../pool/results/e2e-fast-watcher-2026-12-28.jsonl`)
 

@@ -1293,7 +1293,11 @@ fn expire(w: &mut World, b: u64, claims: &[u8], k: u64) -> Result<Vec<u8>, Vec<u
 }
 
 fn finalize(w: &mut World, b: u64, claims: &[u8]) -> Result<Vec<u8>, Vec<u8>> {
-    fcall(w, USER, 0, batch_call("finalize(uint256,bytes)", b, claims, None))
+    finalize_some(w, b, claims, u32::MAX)
+}
+
+fn finalize_some(w: &mut World, b: u64, claims: &[u8], mask: u32) -> Result<Vec<u8>, Vec<u8>> {
+    fcall(w, USER, 0, batch_call("finalize(uint256,bytes,uint256)", b, claims, Some(mask as u64)))
 }
 
 fn defend(w: &mut World, from: u8, b: u64, k: u64, claims: &[u8], x: &HW) -> Result<Vec<u8>, Vec<u8>> {
@@ -1339,7 +1343,9 @@ fn fast_path_selectors() {
         ("challenge(uint256,bytes,uint256,uint8)", fast::sel::CHALLENGE),
         ("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)", fast::sel::DEFEND),
         ("expire(uint256,bytes,uint256)", fast::sel::EXPIRE),
-        ("finalize(uint256,bytes)", fast::sel::FINALIZE),
+        ("finalize(uint256,bytes,uint256)", fast::sel::FINALIZE),
+        ("collect(address)", fast::sel::COLLECT),
+        ("owed(address)", fast::sel::OWED),
         ("relayer(uint256)", fast::sel::RELAYER),
         ("relayerIndex(address)", fast::sel::RELAYER_INDEX),
         ("batch(uint256)", fast::sel::BATCH),
@@ -1503,7 +1509,7 @@ fn a_valid_claim_challenged_is_defended_by_anyone_with_its_proofs() {
     assert_eq!(err(challenge(&mut w, b, &claims, 1)), "Claim already challenged");
     // The window is over for new challenges; this one still runs its defence window.
     w.time += WIN - 3600;
-    assert_eq!(err(finalize(&mut w, b, &claims)), "Open challenges");
+    assert_eq!(err(finalize_some(&mut w, b, &claims, 2)), "Nothing to finalize");
     assert_eq!(err(challenge(&mut w, b, &claims, 0)), "Challenge window over");
     // Wrong defences.
     assert_eq!(err(defend(&mut w, USER, b, 1, &claims, &xs[0])), "Classic nullifier does not match the claim");
@@ -1561,7 +1567,7 @@ fn a_valid_claim_nobody_defends_frees_the_note_and_the_front_is_the_relayers_los
     w.time += WIN;
     expire(&mut w, b, &claims, 0).unwrap();
     w.time += WIN;
-    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Batch already finalized");
     // The vault paid and gets nothing back; the pool's deposits are whole: both notes still withdraw.
     assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 9 * DENOM));
     for i in 0..2 {
@@ -1666,7 +1672,7 @@ fn bonds_change_through_the_timelock_and_running_claims_keep_theirs() {
     let before = w.balance(&addr(WATCHER));
     expire(&mut w, b, &claims, 0).unwrap();
     assert_eq!(w.balance(&addr(WATCHER)), before + BOND_B + BOND_C);
-    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Batch already finalized");
     assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM - BOND_B, 0, 10 * DENOM));
     // A new batch locks the new B and a new challenge takes the new C.
     let b2 = claim_batch(&mut w, RELAYER, &claim(&xs[1], 1, 0, MODE_BOTH), false).unwrap();
@@ -1721,4 +1727,118 @@ fn fast_claim_vector_for_the_sdk() {
         std::fs::write(path, &text).unwrap();
     }
     assert_eq!(std::fs::read_to_string(path).unwrap(), text, "run with UPDATE_VECTORS=1 after a deliberate change");
+}
+
+// ---------- Finalizing claim by claim, and receivers that refuse the coin (29 December 2026) ----------
+
+fn owed(w: &mut World, who: u8) -> u128 {
+    let mut c = sel("owed(address)");
+    c.extend(word_address(&addr(who)));
+    let out = fcall(w, USER, 0, c).unwrap();
+    u128::from_be_bytes(out[16..32].try_into().unwrap())
+}
+
+fn collect(w: &mut World, who: u8) -> Result<Vec<u8>, Vec<u8>> {
+    let mut c = sel("collect(address)");
+    c.extend(word_address(&addr(who)));
+    fcall(w, USER, 0, c)
+}
+
+/// (done, settled mask) of a batch.
+fn settled(w: &mut World, b: u64) -> (u64, u64) {
+    let mut c = sel("batch(uint256)");
+    c.extend(word_u64(b));
+    let out = fcall(w, USER, 0, c).unwrap();
+    (Args { data: &out }.u64(7).unwrap(), Args { data: &out }.u64(8).unwrap())
+}
+
+#[test]
+fn one_dispute_does_not_hold_up_the_other_claims() {
+    let (mut w, _, xs) = ready(10_000);
+    let fee = DENOM / 100;
+    let claims = [claim(&xs[0], 1, 10_000, MODE_BOTH), claim(&xs[1], 1, 10_000, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    w.time += WIN - 1;
+    challenge(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Challenge window not over");
+    w.time += 1;
+    // Claim 0 is paid on time; claim 1 waits for its dispute.
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(settled(&mut w, b), (0, 1));
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM - fee);
+    assert_eq!(relayer_funds(&mut w, 1).1, BOND_B);
+    assert!(bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&xs[0].nullifier)));
+    assert!(!bool_view(&mut w, "isSpent(uint32[9])", &digest_words(&xs[1].nullifier)));
+    // Not twice.
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Nothing to finalize");
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM - fee);
+    // Defended: paid at once, and the batch is done.
+    defend(&mut w, USER, b, 1, &claims, &xs[1]).unwrap();
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(settled(&mut w, b), (1, 3));
+    assert_eq!(w.balance(&addr(RECIPIENT)), 2 * (DENOM - fee));
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 10 * DENOM));
+    assert_eq!(err(finalize(&mut w, b, &claims)), "Batch already finalized");
+    // Exactly the relayer's stake and vault are left.
+    assert_eq!(w.balance(&addr(HPOOL)), 20 * DENOM);
+}
+
+#[test]
+fn the_mask_chooses_claims() {
+    let (mut w, _, xs) = ready(0);
+    let claims = [claim(&xs[0], 1, 0, MODE_BOTH), claim(&xs[1], 1, 0, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, true).unwrap();
+    w.time += WIN;
+    assert_eq!(err(finalize_some(&mut w, b, &claims, 0)), "Nothing to finalize");
+    assert_eq!(err(finalize_some(&mut w, b, &claims, 4)), "Nothing to finalize");
+    finalize_some(&mut w, b, &claims, 2).unwrap();
+    assert_eq!(settled(&mut w, b), (0, 2));
+    // Fronted: the vault got one denomination back, one claim's stake is free.
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, BOND_B, 9 * DENOM));
+    finalize_some(&mut w, b, &claims, 3).unwrap();
+    assert_eq!(settled(&mut w, b), (1, 3));
+    assert_eq!(relayer_funds(&mut w, 1), (10 * DENOM, 0, 10 * DENOM));
+}
+
+/// Before this change one recipient that refuses the coin made `finalize` revert for the whole batch, forever: the
+/// other notes stayed pending and could not leave by path A either.
+#[test]
+fn a_recipient_that_refuses_the_coin_does_not_freeze_the_batch() {
+    let (mut w, notes, xs) = ready(0);
+    w.deploy(addr(0x50), Code::Refuser, &[]);
+    let bad = both(&mut w, &notes, 1, claim_ext(0x50, 0));
+    let claims = [claim(&bad, 1, 0, MODE_BOTH), claim(&xs[0], 1, 0, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    w.time += WIN;
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(settled(&mut w, b), (1, 3));
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+    assert_eq!(owed(&mut w, 0x50), DENOM);
+    assert_eq!(w.balance(&addr(HPOOL)), 20 * DENOM + DENOM);
+    // Still refusing: the amount stays owed. Once it accepts, anyone can have it paid, to it and once.
+    assert_eq!(err(collect(&mut w, 0x50)), "Native transfer failed");
+    assert_eq!(owed(&mut w, 0x50), DENOM);
+    w.code.remove(&addr(0x50));
+    collect(&mut w, 0x50).unwrap();
+    assert_eq!(w.balance(&addr(0x50)), DENOM);
+    assert_eq!(err(collect(&mut w, 0x50)), "Nothing owed");
+    assert_eq!(w.balance(&addr(HPOOL)), 20 * DENOM);
+}
+
+/// The same through `expire`: a challenger contract that refuses the coin kept its claim open, and with it the batch.
+#[test]
+fn a_challenger_that_refuses_the_coin_does_not_freeze_the_batch() {
+    let (mut w, _, xs) = ready(0);
+    w.fund(&addr(0x50), 10 * DENOM);
+    let claims = [claim(&xs[0], 1, 0, MODE_BOTH), claim(&xs[1], 1, 0, MODE_BOTH)].concat();
+    let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    fcall(&mut w, 0x50, BOND_C, challenge_call(b, &claims, 1, fast::KIND_INVALID)).unwrap();
+    w.deploy(addr(0x50), Code::Refuser, &[]);
+    w.time += WIN;
+    expire(&mut w, b, &claims, 1).unwrap();
+    assert_eq!(owed(&mut w, 0x50), BOND_B + BOND_C);
+    assert_eq!(settled(&mut w, b), (0, 2));
+    finalize(&mut w, b, &claims).unwrap();
+    assert_eq!(settled(&mut w, b), (1, 3));
+    assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
 }

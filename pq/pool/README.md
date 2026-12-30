@@ -225,7 +225,10 @@ shares the pool's nullifier state:
 - `challenge` within `W`, of two kinds: invalid proof (bond `C`) or missing proof (bond `M`, about the cost of
   posting a defence; a defended one adds to the relayer's public count, `relayer(i)`); `defend` by anyone with both proofs within `D` (path A's verifiers, the
   batch's mode); `expire` cancels an undefended claim (its keys become free, the relayer's `B` goes to the
-  challenger); `finalize` after `W` with no open challenge;
+  challenger); `finalize(b, claims, mask)` after `W` settles the chosen undisputed claims one by one, so a dispute
+  delays only its own claim; in `finalize` and `expire` a payout its receiver refuses is recorded as owed
+  (`owed`, `collect`) instead of reverting the batch (29 December 2026; the gas tables below are from before this
+  change);
 - windows `W` and `D` in slots 96-97 (fixed, `W = 0` turns the fast path off); the bonds `C`, `B` and `M` in the
   hybrid registry (`bonds()`, kinds 4-6, timelocked, `M <= C < B`); each batch and challenge keeps its own bonds.
 
@@ -236,7 +239,7 @@ with real STARK proofs (wrong recipient, nullifier and roots refused); a false c
 the watcher while the honest notes stay withdrawable; a valid claim left undefended (the front is the relayer's
 loss, the pool's deposits stay whole); a claim in mode PQ defended with the STARK proof alone.
 
-Size: hybrid pool 60,396 bytes wasm, 22,261 brotli (under ArbOS 51's 24 KB, ArbOS 61 allows 96 KB). Gas and data
+Size: hybrid pool 64,027 bytes wasm, 23,385 brotli on 29 December 2026 (ArbOS 51's limit is 24,576, ArbOS 61 allows 96 KB). Gas and data
 per claim not measured. Not reviewed, not audited, not for real funds.
 
 ### Results of 28 December 2026 (local Nitro dev chain, `results/e2e-hybrid-fast-2026-12-28.jsonl`)
@@ -368,4 +371,51 @@ Checked on chain, besides everything in the run above:
   (1 coin); the expiry of the other pays old `B` + old `C` (3 coins) and takes the old `B` from the stake;
   finalizing the old batch frees its old `B`, finalizing the new one frees the new `B`;
 - at the end the relayer has nothing locked, stake 164 coins (170 less three `B` of 2), count 1.
+Nothing found that does not match the specification.
+
+### Results of 29 December 2026, finalize in parts and refused payouts (local Nitro dev chain, `results/e2e-hybrid-fast-parts-2026-12-29.jsonl`)
+
+`../sdk/test/e2e-hybrid-fast.mjs` updated for `finalize(uint256,bytes,uint256)` and run on a fresh local nitro-node
+v3.13.0-b72783f `--dev`; nothing touched the test chain, its server or a live contract. Same pool and registry as
+the run above (V8.1 classic part, bonds in the registry), 122 deposits; besides the earlier steps, now in mode PQ
+after the bond change (`C = 1.2`, `B = 3` coins): a batch of four with one dispute, a recipient contract and a
+challenger contract that refuse their coin until their owner accepts, and 32 recipient contracts that burn all the
+gas they are given. 274 checks, all passed.
+
+Build from this branch (rustc 1.100.1): hybrid pool 64,146 bytes wasm / 23,399 brotli. `cargo test --release`: 70
+tests, all passed; `test/fast.mjs` 34 checks passed.
+
+| Step | L2 gas | Calldata |
+|---|---|---|
+| `finalize`, 1 claim, fronted / not | 117,185 / 152,951 | 228 bytes |
+| `finalize`, 8 claims, fronted / not | 213,059 / 520,074 | 772 bytes |
+| `finalize`, 32 claims, fronted / not | 541,654 / 1,726,299 | 2,628 bytes |
+| `finalize`, 32 claims, every recipient burns the payout gas (100,000) and refuses | 4,778,373 | 2,628 bytes |
+| `finalize`, batch of 4: 3 settled (one refused payout), the disputed claim passed over | 256,231 | 452 bytes |
+| `finalize`, the same batch later, mask of the disputed claim only | 145,797 | 452 bytes |
+| `expire`, claim in a 2-claim batch, kind 1 / kind 2 | 127,517 / 127,529 | 292 bytes |
+| `expire`, challenger is a contract that refuses (B + C owed) | 152,031 | 228 bytes |
+| `collect`, recipient contract / watcher contract | 89,902 / 89,902 | 36 bytes |
+
+L2 gas, `gasUsed - gasUsedForL1`; the `finalize` calldata grew by one word (the mask) against the runs above.
+
+Checked on chain, besides everything in the runs above:
+- every `finalize` of the 1-, 8- and 32-claim batches leaves the batch done with all bits set in `batch(b)`'s settled
+  mask; a batch whose claims all expired is done without `finalize` (a call is refused, "Batch already
+  finalized"); a `finalize` whose mask picks only disputed or settled claims is refused ("Nothing to finalize");
+- a batch of four with claim 2 challenged (kind 2) an hour before the window ends: right after the window,
+  `finalize` with every bit settles claims 0, 1 and 3 (0 and 3 paid `denomination - fee`, settled mask 0b1011, batch
+  not done) and passes over claim 2, whose note stays unspent; claim 2 is defended, then `finalize` with mask
+  0b0100 pays it and the batch is done;
+- claim 1 of that batch pays a contract that refuses: `finalize` goes through, the contract gets nothing,
+  `owed(contract)` is `denomination - fee`, `PayoutOwed` is emitted, the note is spent and the relayer still gets both
+  fees; `collect` while it refuses is refused ("Native transfer failed"), `collect` of an address owed nothing is
+  refused ("Nothing owed");
+- a false claim challenged through a watcher contract (the contract is the recorded challenger): `expire` goes
+  through, `owed(contract)` is `B + C` (4.2 coins), the relayer loses `B`, the batch is done;
+- after both contracts accept, `collect`, sent by a third party, pays each exactly what it was owed and sets
+  `owed` to 0; a second `collect` is refused ("Nothing owed");
+- worst case: a batch of 32 whose recipients burn all the payout gas: `finalize` goes through at 4,778,373 L2 gas,
+  32 `PayoutOwed` events, `owed` of each recipient one denomination, batch done; nothing stays locked.
+
 Nothing found that does not match the specification.

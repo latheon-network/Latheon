@@ -23,6 +23,7 @@ const TAG_RELAYER: u8 = 10;
 const TAG_RELAYER_OF: u8 = 11;
 const TAG_BATCH: u8 = 12;
 const TAG_CLAIM: u8 = 13;
+const TAG_OWED: u8 = 14;
 // Relayer fields.
 const F_ADDRESS: u8 = 0;
 const F_STAKE: u8 = 1;
@@ -56,7 +57,9 @@ pub mod sel {
     pub const CHALLENGE: [u8; 4] = [0x9d, 0x78, 0xa4, 0x15]; // challenge(uint256,bytes,uint256,uint8)
     pub const DEFEND: [u8; 4] = [0x81, 0x7e, 0x42, 0xc6]; // defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)
     pub const EXPIRE: [u8; 4] = [0x38, 0xce, 0x32, 0xf2]; // expire(uint256,bytes,uint256)
-    pub const FINALIZE: [u8; 4] = [0x6f, 0x1d, 0xf0, 0xad]; // finalize(uint256,bytes)
+    pub const FINALIZE: [u8; 4] = [0x2a, 0x49, 0x95, 0x57]; // finalize(uint256,bytes,uint256)
+    pub const COLLECT: [u8; 4] = [0x06, 0xec, 0x16, 0xf8]; // collect(address)
+    pub const OWED: [u8; 4] = [0xdf, 0x18, 0xe0, 0x47]; // owed(address)
     pub const RELAYER: [u8; 4] = [0xb8, 0xae, 0x00, 0x02]; // relayer(uint256)
     pub const RELAYER_INDEX: [u8; 4] = [0xc2, 0x29, 0x27, 0xd4]; // relayerIndex(address)
     pub const BATCH: [u8; 4] = [0x0e, 0xaa, 0x75, 0xfe]; // batch(uint256)
@@ -72,7 +75,10 @@ pub const EVENT_CLAIM_BATCH: &[u8] = b"ClaimBatch(uint256,uint256,bool,bytes)";
 pub const EVENT_CHALLENGED: &[u8] = b"Challenged(uint256,uint256,address,uint8)";
 pub const EVENT_DEFENDED: &[u8] = b"Defended(uint256,uint256,address)";
 pub const EVENT_EXPIRED: &[u8] = b"Expired(uint256,uint256)";
+/// Finalized(batch, mask of the claims settled by this call).
 pub const EVENT_FINALIZED: &[u8] = b"Finalized(uint256,uint256)";
+pub const EVENT_PAYOUT_OWED: &[u8] = b"PayoutOwed(address,uint256)";
+pub const EVENT_COLLECTED: &[u8] = b"Collected(address,uint256)";
 
 /// One parsed claim (spec §2).
 pub struct Claim {
@@ -97,7 +103,8 @@ pub fn parse_claim(b: &[u8]) -> Claim {
     }
 }
 
-/// Batch record, packed in one word: relayer u16, time u64, mode u8, fronted u8, count u8, open u16, done u8.
+/// Batch record, packed in one word: relayer u16, time u64, mode u8, fronted u8, count u8, open u16, done u8,
+/// settled u32 (bit k: claim k finalized or cancelled; done when every claim is).
 #[derive(Clone, Copy)]
 pub struct Batch {
     pub relayer: u16,
@@ -107,6 +114,7 @@ pub struct Batch {
     pub count: u8,
     pub open: u16,
     pub done: bool,
+    pub settled: u32,
 }
 
 impl Batch {
@@ -119,6 +127,7 @@ impl Batch {
         w[12] = self.count;
         put(&mut w, 13, &self.open.to_be_bytes());
         w[15] = self.done as u8;
+        put(&mut w, 16, &self.settled.to_be_bytes());
         w
     }
     fn unpack(w: &Word) -> Batch {
@@ -130,7 +139,12 @@ impl Batch {
             count: w[12],
             open: u16::from_be_bytes(take(w, 13)),
             done: w[15] != 0,
+            settled: u32::from_be_bytes(take(w, 16)),
         }
+    }
+    fn settle(&mut self, k: u8) {
+        self.settled |= 1u32 << k;
+        self.done = self.settled.count_ones() == self.count as u32;
     }
 }
 
@@ -441,7 +455,7 @@ impl<H: Host> Pool<'_, H> {
         let hash = self.h.keccak(claims);
         self.h.store(&hk, &hash);
         let time = self.h.timestamp();
-        let batch = Batch { relayer: me, time, mode: s.mode, fronted, count: n as u8, open: 0, done: false };
+        let batch = Batch { relayer: me, time, mode: s.mode, fronted, count: n as u8, open: 0, done: false, settled: 0, };
         self.store_batch(b, &batch);
         let bk = self.batch_key(b, 2);
         self.h.store(&bk, &word_u128(bond));
@@ -588,6 +602,7 @@ impl<H: Host> Pool<'_, H> {
         }
         self.set_claim_state(b, k, &challenger, time, CLAIM_CANCELLED, kind);
         batch.open -= 1;
+        batch.settle(k);
         self.store_batch(b, &batch);
         // The relayer's stake for this claim goes to the challenger.
         let r = batch.relayer;
@@ -599,25 +614,67 @@ impl<H: Host> Pool<'_, H> {
         let topics = [self.h.keccak(EVENT_EXPIRED), word_u64(b)];
         self.h.log(&topics, &word_u64(k as u64));
         self.h.flush();
-        let gas = self.payout_gas();
-        require(self.h.pay(&challenger, &word_u128(bond_b + bond_c), gas), "Native transfer failed")?;
+        // A challenger that refuses the coin must not keep the claim open: the amount is owed instead.
+        self.pay_or_owe(&challenger, bond_b + bond_c)?;
         Ok(Vec::new())
     }
 
+    /// Pays, or records the amount as owed if the receiver refuses it. Used where one receiver's refusal would
+    /// otherwise hold up other people's claims (finalize, expire). Call only after the effects are flushed.
+    fn pay_or_owe(&mut self, to: &Address, amount: u128) -> Result<(), Vec<u8>> {
+        let gas = self.payout_gas();
+        if self.h.pay(to, &word_u128(amount), gas) {
+            return Ok(());
+        }
+        let key = self.owed_key(to);
+        let sum = self.u128_at(&key).checked_add(amount).ok_or_else(|| error("Amount too large"))?;
+        self.h.store(&key, &word_u128(sum));
+        let topics = [self.h.keccak(EVENT_PAYOUT_OWED), word_address(to)];
+        self.h.log(&topics, &word_u128(amount));
+        self.h.flush();
+        Ok(())
+    }
+    fn owed_key(&self, who: &Address) -> Word {
+        self.tagged(&[&[TAG_OWED], who])
+    }
+
+    /// collect(address who), by anyone: pays `who` what earlier refused payouts left owed to it, and only it.
+    fn collect(&mut self, a: &Args) -> R {
+        let who = a.address(0).filter(|_| a.len_is(1)).ok_or_else(bad)?;
+        let key = self.owed_key(&who);
+        let amount = self.u128_at(&key);
+        require(amount > 0, "Nothing owed")?;
+        self.h.store(&key, &[0u8; 32]);
+        let topics = [self.h.keccak(EVENT_COLLECTED), word_address(&who)];
+        self.h.log(&topics, &word_u128(amount));
+        self.h.flush();
+        let gas = self.payout_gas();
+        require(self.h.pay(&who, &word_u128(amount), gas), "Native transfer failed")?;
+        Ok(Vec::new())
+    }
+
+    /// finalize(uint256 b, bytes claims, uint256 mask), by anyone, after the challenge window: settles the claims
+    /// chosen by the mask (bit k is claim k) that have no open challenge and are not settled yet. The others are
+    /// passed over, so one dispute, or one receiver that refuses its coin, never holds up the rest of the batch.
     fn finalize(&mut self, a: &Args) -> R {
         let (w, _) = self.fast_path_on()?;
         let b = a.u64(0).ok_or_else(bad)?;
-        let claims = a.bytes(1).filter(|_| a.u64(1) == Some(0x40)).ok_or_else(bad)?;
+        let claims = a.bytes(1).filter(|_| a.u64(1) == Some(0x60)).ok_or_else(bad)?;
+        let mask = a.u32(2).ok_or_else(bad)?;
         let mut batch = self.batch_claims(b, claims)?;
         require(!batch.done, "Batch already finalized")?;
         require(self.h.timestamp() >= batch.time + w, "Challenge window not over")?;
-        require(batch.open == 0, "Open challenges")?;
         let denom = self.denom128()?;
         let bond_b = self.batch_bond(b);
         let mut paid = Vec::with_capacity(batch.count as usize);
+        let mut now_settled = 0u32;
         for k in 0..batch.count {
+            let bit = 1u32 << k;
+            if mask & bit == 0 || batch.settled & bit != 0 {
+                continue;
+            }
             let (_, _, state, _) = self.claim_state(b, k);
-            if state == CLAIM_CANCELLED {
+            if state != CLAIM_OPEN && state != CLAIM_DEFENDED {
                 continue;
             }
             let c = parse_claim(&claims[CLAIM_BYTES * k as usize..]);
@@ -627,9 +684,11 @@ impl<H: Host> Pool<'_, H> {
             if batch.mode != MODE_CLASSIC {
                 self.set_key(KEY_PQ, &c.pq, KEY_SPENT);
             }
+            batch.settle(k);
+            now_settled |= bit;
             paid.push(c);
         }
-        batch.done = true;
+        require(now_settled != 0, "Nothing to finalize")?;
         self.store_batch(b, &batch);
         let r = batch.relayer;
         let locked = self.relayer_field(r, F_LOCKED);
@@ -640,19 +699,18 @@ impl<H: Host> Pool<'_, H> {
         }
         self.log_funds(r);
         let topics = [self.h.keccak(EVENT_FINALIZED), word_u64(b)];
-        self.h.log(&topics, &word_u64(paid.len() as u64));
+        self.h.log(&topics, &word_u64(now_settled as u64));
         self.h.flush();
         if !batch.fronted {
-            let gas = self.payout_gas();
             let mut fees = 0u128;
             for c in &paid {
                 let fee = self.fee_of(c)?;
                 fees += fee;
-                require(self.h.pay(&c.recipient, &word_u128(denom - fee), gas), "Native transfer failed")?;
+                self.pay_or_owe(&c.recipient, denom - fee)?;
             }
             if fees > 0 {
                 let to = self.relayer_address(r);
-                require(self.h.pay(&to, &word_u128(fees), gas), "Fee transfer failed")?;
+                self.pay_or_owe(&to, fees)?;
             }
         }
         Ok(Vec::new())
@@ -680,7 +738,7 @@ impl<H: Host> Pool<'_, H> {
             sel::BATCH => one(a).and_then(|b| {
                 let (hash, x) = self.load_batch(b)?;
                 let mut out = hash.to_vec();
-                for v in [x.relayer as u64, x.time, x.mode as u64, x.fronted as u64, x.count as u64, x.open as u64, x.done as u64] {
+                for v in [x.relayer as u64, x.time, x.mode as u64, x.fronted as u64, x.count as u64, x.open as u64, x.done as u64, x.settled as u64] {
                     out.extend(word_u64(v));
                 }
                 Ok(out)
@@ -697,6 +755,10 @@ impl<H: Host> Pool<'_, H> {
                 let (w, d) = self.windows();
                 let (c, b, m) = self.bonds()?;
                 Ok([word_u64(w), word_u64(d), word_u128(c), word_u128(b), word_u128(m)].concat())
+            }),
+            sel::OWED => a.address(0).filter(|_| a.len_is(1)).ok_or_else(bad).map(|who| {
+                let key = self.owed_key(&who);
+                word_u128(self.u128_at(&key)).to_vec()
             }),
             sel::ROOTS_HASH => one(a).map(|i| self.roots_hash(i).to_vec()),
             sel::CLAIM_EXT_DATA_HASH => {
@@ -725,6 +787,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
             | sel::DEFEND
             | sel::EXPIRE
             | sel::FINALIZE
+            | sel::COLLECT
     );
     let views = matches!(
         s,
@@ -734,6 +797,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
             | sel::CLAIM_STATE
             | sel::FAST_PATH_PARAMS
             | sel::ROOTS_HASH
+            | sel::OWED
             | sel::CLAIM_EXT_DATA_HASH
     );
     if !writes && !views {
@@ -756,6 +820,7 @@ pub(crate) fn run<H: Host>(p: &mut Pool<'_, H>, s: [u8; 4], a: &Args) -> Option<
         sel::DEFEND => p.defend(a),
         sel::EXPIRE => p.expire(a),
         sel::FINALIZE => p.finalize(a),
+        sel::COLLECT => p.collect(a),
         _ => p.view(s, a)?,
     })
 }

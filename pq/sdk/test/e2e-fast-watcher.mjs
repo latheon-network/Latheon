@@ -8,9 +8,10 @@
 // One batch of four claims:
 //   k = 0  honest, entry published: plan proposes nothing until the window ends, then finalize;
 //   k = 1  honest note, entry published with a corrupted STARK proof: challenge of kind 1, then expire;
-//   k = 2  honest note, no entry: nothing during the grace period, then challenge of kind 2; once the wallet
-//          publishes its entry, defend (the relayer's public count goes up by one);
+//   k = 2  honest note, no entry: nothing during the grace period, then challenge of kind 2; after the window, once
+//          the wallet publishes its entry, defend (the relayer's public count goes up by one), then finalize on its own;
 //   k = 3  honest, entry published, challenged by a third party: defend.
+// finalize(b, claims, mask) settles claims 0 and 3 right after the window, while claim 2 is still disputed.
 // Checks each plan against the expected actions, sends them, and records L2 gas.
 //
 // Local measurement only: nothing here touches the test chain, its server or a live contract.
@@ -301,7 +302,7 @@ check('FastPool.batches: one ClaimBatch event with the four claims', events.leng
 const ev = events[0];
 const findEntry = (c) => fast.fetchEntry(prover, [MIRROR], c);
 const gas = [];
-const summary = (acts) => acts.map((a) => ({ action: a.action, ...(a.k !== undefined ? { k: a.k } : {}), ...(a.kind ? { kind: a.kind } : {}) }));
+const summary = (acts) => acts.map((a) => ({ action: a.action, ...(a.k !== undefined ? { k: a.k } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.mask !== undefined ? { mask: a.mask } : {}) }));
 async function plan(label, expected) {
   const now = await chainTime();
   const acts = await pool.plan(ev, { findEntry, now });
@@ -309,8 +310,8 @@ async function plan(label, expected) {
   return acts;
 }
 async function sendAction(signer, a, step) {
-  const { row, cost } = await send(signer, poolAddr, a.data, a.value ?? 0n, step, { action: a.action, k: a.k, kind: a.kind });
-  gas.push({ step, action: a.action, k: a.k, kind: a.kind, l2: row.l2, calldataBytes: row.calldataBytes });
+  const { row, cost } = await send(signer, poolAddr, a.data, a.value ?? 0n, step, { action: a.action, k: a.k, kind: a.kind, mask: a.mask });
+  gas.push({ step, action: a.action, k: a.k, kind: a.kind, mask: a.mask, l2: row.l2, calldataBytes: row.calldataBytes });
   return cost;
 }
 const claimState = (k) => pool.claimState(1, k);
@@ -344,6 +345,24 @@ watcherCosts += cost;
 check('challenge kind 2: watcher paid M; claim 2 CHALLENGED, kind 2', (await balance(watcherW.address)) === wb - cost - M && (await claimState(2)).kind === 2);
 await plan('after the kind-2 challenge, entry still missing', []);
 
+console.log('\nafter 18 hours');
+await advance(W - 600);
+// Claim 2's challenge came 10 minutes after the others, so its defence window is still open.
+acts = await plan('after the window: expire claim 1 and finalize claims 0 and 3 without waiting for claim 2',
+  [{ action: 'expire', k: 1 }, { action: 'finalize', mask: 0b1001 }]);
+wb = await balance(watcherW.address);
+const stake0 = (await relayerView()).stake;
+await sendAction(dev, acts[0], 'expire claim 1, as planned');
+check('expire claim 1: the watcher received B + C (3 coins), the relayer lost B of stake', (await balance(watcherW.address)) === wb + B + C && (await relayerView()).stake === stake0 - B);
+let before = await Promise.all(cs.map((x) => balance(x.recipient)));
+await sendAction(dev, acts[1], 'finalize claims 0 and 3 (mask 0b1001), as planned');
+let after = await Promise.all(cs.map((x) => balance(x.recipient)));
+check('finalize in parts: claims 0 and 3 paid denomination - fee; claims 1 and 2 nothing',
+  [0, 3].every((i) => after[i] - before[i] === DENOM - feeOf(cs[i].feeUnits)) && after[1] === before[1] && after[2] === before[2]);
+check('finalize in parts: batch settled mask 0b1011 (claim 1 by the expiry), not done, claim 2 still disputed',
+  await (async () => { const v = await pool.batch(1); return v.settled === 0b1011 && !v.done && v.open === 1; })());
+await plan('after that, claim 2\'s entry still missing', []);
+
 // the wallet publishes its own entry for claim 2
 check('wallet published its entry for claim 2 to the mirror', (await fast.publishEntry([MIRROR], Cm.entry)).length === 1);
 acts = await plan('after the wallet published claim 2\'s entry', [{ action: 'defend', k: 2 }]);
@@ -351,25 +370,16 @@ db = await balance(ME);
 cost = await sendAction(dev, acts[0], 'defend claim 2, as planned (V8.1 Groth16 and STARK)');
 check('defend claim 2: passes on chain, the defender received M, claim DEFENDED', (await balance(ME)) === db - cost + M && (await claimState(2)).state === 2);
 check('defend claim 2 (kind 2): the missing-proof count went from 0 to 1', (await relayerView()).missing === 1n);
-
-await plan('before the window ends', []);
-
-console.log('\nafter 18 hours');
-await advance(W);
-acts = await plan('after the window and the defence window', [{ action: 'expire', k: 1 }]);
-wb = await balance(watcherW.address);
-const stake0 = (await relayerView()).stake;
-await sendAction(dev, acts[0], 'expire claim 1, as planned');
-check('expire claim 1: the watcher received B + C (3 coins), the relayer lost B of stake', (await balance(watcherW.address)) === wb + B + C && (await relayerView()).stake === stake0 - B);
-acts = await plan('after the expiry', [{ action: 'finalize' }]);
-const before = await Promise.all(cs.map((x) => balance(x.recipient)));
+acts = await plan('after the defence of claim 2', [{ action: 'finalize', mask: 0b0100 }]);
+before = await Promise.all(cs.map((x) => balance(x.recipient)));
 const rb = await balance(relayerW.address);
-await sendAction(dev, acts[0], 'finalize the batch, as planned');
-const after = await Promise.all(cs.map((x) => balance(x.recipient)));
-check('finalize: claims 0, 2 and 3 paid denomination - fee; claim 1 (expired) paid nothing',
-  [0, 2, 3].every((i) => after[i] - before[i] === DENOM - feeOf(cs[i].feeUnits)) && after[1] === before[1]);
-check('finalize: the relayer received the fees of claims 0, 2 and 3', (await balance(relayerW.address)) - rb === feeOf(0) + feeOf(5000) + feeOf(0));
-check('finalize: nothing locked, stake 8 coins (10 less one B)', await (async () => { const v = await relayerView(); return v.locked === 0n && v.stake === 8n * COIN; })());
+await sendAction(dev, acts[0], 'finalize claim 2 (mask 0b0100), as planned');
+after = await Promise.all(cs.map((x) => balance(x.recipient)));
+check('finalize later: claim 2 paid denomination - fee; the relayer received its fee', after[2] - before[2] === DENOM - feeOf(5000) && (await balance(relayerW.address)) - rb === feeOf(5000));
+check('batch done, settled 0b1111; nothing locked; stake 8 coins (10 less one B)', await (async () => {
+  const v = await pool.batch(1), r = await relayerView();
+  return v.done && v.settled === 15 && r.locked === 0n && r.stake === 8n * COIN;
+})());
 check('watcher overall: paid C and M, got back B + C; the defended M went to the defender (gas aside)',
   (await balance(watcherW.address)) === wbStart - watcherCosts - C - M + B + C);
 await plan('after finalization', []);

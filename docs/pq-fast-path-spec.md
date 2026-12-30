@@ -94,9 +94,19 @@ keys go back to free; the relayer's `B` for it goes to the challenger with its o
 challenges − 1.
 A fronted payout already made stays paid: the relayer has lost that amount (§3.5.3 there).
 
-**`finalize(b, claims)`**, by anyone, after `time + W` with no open challenge: for every claim not cancelled,
-keys spent; with `fronted`, the vault gets `denomination` per claim; without, the recipient gets `denomination −
-fee` and the relayer `fee` now. Unlocks the remaining stake. A batch is finalized once.
+**`finalize(b, claims, mask)`**, by anyone, after `time + W`: settles the claims chosen by `mask` (bit `k` is claim
+`k`) that have no open challenge and are not settled yet; the others are passed over, and a call that settles
+nothing is refused. For each: keys spent and its `B` unlocked; with `fronted`, the vault gets `denomination`;
+without, the recipient gets `denomination − fee` and the relayer `fee` now. A claim is settled once (finalized or
+cancelled) and the batch is done when all its claims are; `batch(b)` ends with the settled mask. So a dispute delays
+only its own claim, and a batch whose payouts need much gas can be finalized in parts.
+
+**Refused payouts.** In `finalize` and `expire` a receiver that refuses its coin (a contract that reverts or needs
+more than the payout gas) does not revert the call: the amount is recorded as owed to that address (`owed(address)`,
+event `PayoutOwed`), and `collect(address)`, by anyone, pays it to that address later. Without this rule one such
+recipient, or a challenger contract, froze the whole batch for good: its notes stayed pending and could not leave by
+path A either (found by reading the code on 29 December 2026; never deployed outside local chains). `claimBatch`,
+`defend` and path A still revert, since there a refusal stops only the caller's own transaction.
 
 Path A (`withdraw`) is unchanged apart from §3.
 
