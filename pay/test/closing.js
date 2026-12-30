@@ -6,7 +6,7 @@
  */
 const fs = require('fs'), path = require('path'), http = require('http'), ethers = require('ethers'), snarkjs = require('snarkjs');
 const { Wallet, keccak256, AbiCoder, parseEther, formatEther, Transaction, hexlify, randomBytes } = ethers;
-const { startChain, ROOT } = require('./chain'), { depositAny } = require('../../sdk/src/router');
+const { startChain, ROOT, QuickGas } = require('./chain'), { depositAny } = require('../../sdk/src/router');
 const O = require('../src/order'), W = require('../src/wallet'), C = require('../src/closing'), R = require('../src/proof'), { makeSender } = require('../src/sender'), { serve } = require('../server-local');
 if (!process.env.RELAYER_JS) { console.error('Set RELAYER_JS (l2-eval-ci/testnet/relayer/relayer.js)'); process.exit(1); }
 const { createRelayer } = require(path.resolve(process.env.RELAYER_JS));
@@ -26,6 +26,12 @@ let bad = 0, all = 0; const rec = (n, ok, x) => { all++; if (!ok) bad++; console
   rec('the day: 3 paid orders, 2 not paid, revenue 793', day.payments.length === 3 && day.revenue === 793 && day.unpaid.join() === '2,4');
   const items = day.payments.map((x) => ({ n: x.n, amount: x.price })), one = await C.signDeposits({ provider, router: r, keyOf, master: C.dayMaster(seed, 1), items });
   rec('every order signs its own deposit of the whole price, 1 LTH too', one.deposits.length === 3 && one.moved.length === 0 && one.deposits.map((x) => x.amount).sort((a, b) => a - b).join() === '1,5,787');
+  // ---- paying through the relayer
+  { const payer = mk({ wallet: new Wallet(relayKey.privateKey, new QuickGas(c.rpcUrl)) }), st = await W.scanAll(provider, set, [money]), order = O.newOrder(addr(9), 2345), plan = W.choosePayment(st, 2345), p = await W.buildPayment({ provider, ...plan, order, key: money, changeIndex: st.nextChange[money], snarkjs, artifacts }), req = { to: plan.payRouter, data: p.data }, send = (b, ip = '6.6.6.6') => payer.handle('POST', '/relay/api/pay', b, ip);
+    const [a, b] = await Promise.all([send(req), send(req)]); rec('the relayer pays an order of 2345 LTH; the same request twice at once is one payment', a.status === 200 && a.body.block > 0 && a.body.txHash === b.body.txHash && (await provider.getBalance(addr(9))) === parseEther('2345'), a.body.error || '');
+    const again2 = await send(req); rec('paid already: refused before sending', again2.status === 422, again2.body.error);
+    rec('refused: another contract, another function, junk', (await send({ to: r.address, data: p.data })).status === 400 && (await send({ to: plan.payRouter, data: '0x12345678' + p.data.slice(10) })).status === 400 && (await send({ to: plan.payRouter, data: p.data.slice(0, 200) })).status === 400);
+    const few = mk({ payPerIpHour: 0 }); rec('over the limit: 429, so the page uses the spare sender', (await few.handle('POST', '/relay/api/pay', req, '5.5.5.5')).status === 429); }
   // ---- what the relayer refuses
   const w0 = new Wallet(keyOf(0)), base = Transaction.from(one.deposits.find((x) => x.n === 0).raw), again = async (o, w = w0) => { const t = { type: 2, chainId: base.chainId, nonce: 0, to: base.to, value: base.value, data: base.data, gasLimit: base.gasLimit, maxFeePerGas: base.maxFeePerGas, maxPriorityFeePerGas: 0n, ...o }; const x = await relayer.handle('POST', '/relay/api/shopDeposits', { txs: [await w.signTransaction(t)], withinSeconds: 0 }, '8.8.8.8'); return x.body.results ? x.body.results[0].error : x.body.error; };
   const stranger = await fund(3), errs = [await again({ to: Wallet.createRandom().address }), await again({ data: '0x' }), await again({ value: base.value * 2n }), await again({ nonce: 1 }), await again({ maxFeePerGas: 10n ** 15n }), await again({ chainId: 1n }), await again({}, stranger)];

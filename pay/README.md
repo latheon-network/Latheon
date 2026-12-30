@@ -26,9 +26,11 @@ What stays visible: the price, the time, the size of the notes used and the chan
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract V1, 29 checks (v2: 31, v3: 41)
 NODE_PATH=node_modules node test/e2e.js        # whole payment, 37 checks (PowerShell: $env:NODE_PATH="node_modules")
-RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day, 21 checks; 30 with PLAYWRIGHT_PATH
+RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day and paying through the relayer, 25 checks; 34 with PLAYWRIGHT_PATH
 node test/i18n.js                              # every text is in English, Russian and Chinese
 npm run build                                  # makes public/ and netlify/functions/
 ```
+
+**Speed.** The proof is made while the buyer looks at the price, so "Pay" only sends it. The relayer next to the chain (`POST /relay/api/pay`) sends the payment and answers when it is in a block; the site's own sender is the spare way. The page reads all pools with one request for events and one for the counters, keeps what it read (`localStorage`) and later asks only for new blocks; the pools' own counters are checked every time, and a list that misses a deposit is refused. A shop can ask for 1 to 100,000 LTH: that is this page's own limit, the contract has none.
 
 The sender needs `SENDER_KEY`, a throwaway testnet key with a little LTH, in the site's environment variables.

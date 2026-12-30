@@ -21,7 +21,7 @@ const routersOf = (cfg) => [
   { address: cfg.payRouterV2, block: cfg.payRouterV2Block || 0, v: 2, routerId: cfg.routerIdV8 },
   { address: cfg.payRouterV3, block: cfg.payRouterV3Block || 0, v: 2, routerId: cfg.routerId },
 ].filter((r) => r.address);
-const MAX_PRICE = 1000;
+const MAX_PRICE = 100000;   // our own limit, not the contract's: any price up to it takes at most 16 of the largest notes and fits one deposit at closing
 
 function newOrder(merchant, priceLth) {
   const p = Number(priceLth);
@@ -39,7 +39,7 @@ function orderFromLink(text) {
   const q = new URLSearchParams(String(text).slice(i + 1)); if (!q.has('m')) return null;
   const m = q.get('m'), p = q.get('p'), s = q.get('s');
   if (!isAddress(m) || getAddress(m) === ZeroAddress) throw new Error('This QR code has a wrong shop address');
-  if (!/^[1-9][0-9]{0,3}$/.test(p || '') || Number(p) > MAX_PRICE) throw new Error('This QR code has a wrong price');
+  if (!/^[1-9][0-9]{0,5}$/.test(p || '') || Number(p) > MAX_PRICE) throw new Error('This QR code has a wrong price');
   if (!/^0x[0-9a-fA-F]{64}$/.test(s || '')) throw new Error('This QR code has a wrong order number');
   return { merchant: getAddress(m), price: parseEther(p), salt: s.toLowerCase() };
 }
