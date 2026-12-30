@@ -167,11 +167,15 @@ const PAY = await deployStylus('hybrid-pay', { 0: SIZES.length, ...Object.fromEn
 for (const p of pools) p.fast = await fast.FastPool.connect({ rpc, prover, address: p.address });
 check('payment contract: four pools', uintAt(await call(PAY, sel('poolCount()'))) === 4n && uintAt(await call(PAY, sel('pools(uint256)') + word(3))) === BigInt(pools[3].address));
 
-for (const w of [relayerW, watcherW, intruder]) await send(dev, w.address, '0x', (w === relayerW ? 20_000n : 50n) * COIN);
-for (const p of pools) {
+// The --dev chain funds one account with about 1,000 coins, so the relayer gets what this run fronts and locks, not
+// more: fronts of 200 / 150 / 100 / 9 coins in pools 100 / 50 / 10 / 1 (with a margin) and at most 10 pending claims a
+// pool (B = 2 each).
+const FUND = [210n, 160n, 110n, 15n];
+for (const [w, amount] of [[relayerW, 600n], [watcherW, 5n], [intruder, 2n]]) await send(dev, w.address, '0x', amount * COIN);
+for (const [i, p] of pools.entries()) {
   await send(relayerW, p.address, sel('registerRelayer(string)') + enc(['string'], ['https://relayer.local/']));
-  await send(relayerW, p.address, sel('stake()'), 100n * COIN);
-  await send(relayerW, p.address, sel('fund()'), 30n * p.size * COIN);
+  await send(relayerW, p.address, sel('stake()'), 25n * COIN);
+  await send(relayerW, p.address, sel('fund()'), FUND[i] * COIN);
 }
 
 // ---------------------------------------------------------------- notes, outputs, proofs
@@ -268,6 +272,7 @@ await sync();
   const nonce = await provider.getTransactionCount(relayerW.address);
   const txs = await Promise.all([p1, p2].map((x, i) => relayerW.sendTransaction({ to: PAY, data: data(x), gasLimit: 31_000_000n, nonce: nonce + i })));
   const rs = await Promise.all(txs.map((t) => pq.waitForReceipt(rpc, t.hash)));
+  rs.forEach((r, i) => { const row = { step: `the same order sent together, ${i ? 'second' : 'first'} (1 note in, 14 out)`, gasUsed: Number(BigInt(r.gasUsed)), gasUsedForL1: Number(BigInt(r.gasUsedForL1 ?? 0)), l2: Number(BigInt(r.gasUsed) - BigInt(r.gasUsedForL1 ?? 0)), status: r.status }; rows.push(row); console.log(JSON.stringify(row)); });
   check('sent together: the first goes through, the second reverts', rs.map((r) => r.status).join() === '0x1,0x0');
   pools[1].batches++;
 }
@@ -293,19 +298,36 @@ await sendPay(await preparePayment(many, [newNote(1), ...notesFor(38)]), 'pay wi
 const big = [await coin(1)];
 await sync();
 const x4 = await preparePayment(big, Array.from({ length: 50 }, () => newNote(3)));
+// The limit of 32M is on execution (L2) gas; eth_estimateGas also counts the parent chain's data charge, which on the
+// --dev chain is large, and the node refuses estimates above its cap of 50M in all. So the largest first transaction
+// is found by sending: from 40 outputs down, each try with room for the data charge; a try whose execution needs more
+// than 32M reverts and changes nothing (the relayer pays only its gas).
+const NODE_INTERFACE = '0x00000000000000000000000000000000000000c8';
+async function l2Estimate(to, d, from) {
+  const r = await rpc.request({ method: 'eth_call', params: [{ from, to: NODE_INTERFACE, data: sel('gasEstimateComponents(address,bool,bytes)') + enc(['address', 'bool', 'bytes'], [to, false, d]) }, 'latest'] });
+  return { total: uintAt(r, 0), l1: uintAt(r, 1), l2: uintAt(r, 0) - uintAt(r, 1) };
+}
+let estimated = 0;
+for (let now = 50; now >= 1 && !estimated; now--) {
+  try { if ((await l2Estimate(PAY, data(x4, now), relayerW.address)).l2 <= TX_GAS_LIMIT) estimated = now; } catch { /* no estimate */ }
+}
+rows.push({ step: 'outputs a gas estimate allows, 1 note in, 50 outputs (estimate capped at 50M in all by the node)', now: estimated });
 let fit = 0;
-for (let now = 28; now >= 16 && !fit; now--) {
-  try { const g = BigInt(await rpc.request({ method: 'eth_estimateGas', params: [{ from: relayerW.address, to: PAY, data: data(x4, now) }] })); if (g <= TX_GAS_LIMIT) fit = now; } catch { /* does not fit */ }
+const tries = [];
+for (let now = 40; now >= 1 && !fit; now--) {
+  const d4 = data(x4, now);
+  const l1 = (await l2Estimate(PAY, data(x4, 1), relayerW.address)).l1 * BigInt(d4.length) / BigInt(data(x4, 1).length);
+  const tx = await relayerW.sendTransaction({ to: PAY, data: d4, gasLimit: TX_GAS_LIMIT + 2n * l1 + 1_000_000n, nonce: Number(await rpc.request({ method: 'eth_getTransactionCount', params: [relayerW.address, 'pending'] })) });
+  const rc = await pq.waitForReceipt(rpc, tx.hash);
+  const row = { step: `pay, ${now} outputs now and ${50 - now} later`, gasUsed: Number(BigInt(rc.gasUsed)), gasUsedForL1: Number(BigInt(rc.gasUsedForL1 ?? 0)), l2: Number(BigInt(rc.gasUsed) - BigInt(rc.gasUsedForL1 ?? 0)), calldataBytes: (d4.length - 2) / 2, status: rc.status };
+  rows.push(row); console.log(JSON.stringify(row));
+  tries.push({ now, status: rc.status, l2: row.l2 });
+  if (rc.status === '0x1') { fit = now; pools[1].batches++; }
 }
 check('at least 20 outputs fit one transaction', fit >= 20, String(fit));
-rows.push({ step: 'outputs that fit one transaction, 1 note in, 50 outputs', now: fit });
-{
-  const r = await relayerW.sendTransaction({ to: PAY, data: data(x4, fit), gasLimit: TX_GAS_LIMIT });
-  const rc = await pq.waitForReceipt(rpc, r.hash); pools[1].batches++;
-  const row = { step: `pay, ${fit} outputs now and ${50 - fit} later`, l2: Number(BigInt(rc.gasUsed) - BigInt(rc.gasUsedForL1 ?? 0)), status: rc.status };
-  rows.push(row); console.log(JSON.stringify(row));
-  check('the largest first transaction goes through', rc.status === '0x1');
-}
+check('the largest first transaction goes through below 32M of execution gas, one more output does not',
+  tries.at(-1).status === '0x1' && tries.at(-1).l2 <= Number(TX_GAS_LIMIT) && (tries.length < 2 || tries.at(-2).status === '0x0'), JSON.stringify(tries.slice(-2)));
+rows.push({ step: 'outputs that fit one transaction, 1 note in, 50 outputs', now: fit, estimateAllows: estimated });
 check('the contract holds the value of the outputs still waiting', (await balance(PAY)) === BigInt(50 - fit) * COIN && (await outputState(x4.outputs[49])) === 2);
 await refused('complete with a foreign output', PAY, pay.completeCalldata(prover, [newNote(3).out]), 'Not a waiting output');
 for (let i = fit; i < 50; i += 20) await send(intruder, PAY, pay.completeCalldata(prover, x4.outputs.slice(i, i + 20)), 0n, 'complete, by a third party', { outputs: Math.min(20, 50 - i) });
@@ -341,7 +363,9 @@ check('the front of 100 is back in the vault', (await vaultOf(0)) - v5 === 100n 
 // Above, every fronted claim paid the contract with the pools' payout gas (100,000). How near the limit is it?
 try {
   const h = (await relayerW.sendTransaction({ to: PAY, data: data(await preparePayment([await coin(3)], [newNote(3)])), gasLimit: TX_GAS_LIMIT })).hash;
-  await pq.waitForReceipt(rpc, h);
+  const rc = await pq.waitForReceipt(rpc, h);
+  const prow = { step: 'pay 1 of 1: 1 note in, 1 out (traced)', gasUsed: Number(BigInt(rc.gasUsed)), gasUsedForL1: Number(BigInt(rc.gasUsedForL1 ?? 0)), l2: Number(BigInt(rc.gasUsed) - BigInt(rc.gasUsedForL1 ?? 0)), status: rc.status };
+  rows.push(prow); console.log(JSON.stringify(prow));
   const t = await provider.send('debug_traceTransaction', [h, { tracer: 'callTracer' }]);
   const all = []; (function walk(c) { all.push(c); (c.calls ?? []).forEach(walk); })(t);
   const got = all.find((c) => c.to?.toLowerCase() === PAY.toLowerCase() && c.from?.toLowerCase() === pools[3].address.toLowerCase());
