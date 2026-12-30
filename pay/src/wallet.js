@@ -10,11 +10,14 @@ const { POOL_ABI } = require('../../sdk/src/constants');
 const { PAY_ABI, abiOf, orderRefOf, instructionsHash } = require('./order');
 
 const abi = AbiCoder.defaultAbiCoder(), LTH = 10n ** 18n;
-const MAX_IN = 16, CHANGE_GAP = 20;
+const MAX_IN = 16, CHANGE_GAP = 20, REVENUE_GAP = 60;   // deposits of a closing arrive in random order, so its gap is larger
 const payInterface = new Interface(PAY_ABI);
 
 /** Master key number k for change, made from the wallet's own key, so the original key alone recovers all change. */
 const changeMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD;
+
+/** The key of order number k in a shop's closing (closing.js): the closing's master key alone finds the revenue of all its orders. */
+const revenueMaster = (master, k) => BigInt(keccak256(abi.encode(['string', 'uint256', 'uint256'], ['latheon.pay.revenue', master, k]))) % FIELD;
 
 /** The one-time key of one payment (V2): made from the master key and the order, so it is new for every order, links nothing,
  *  and the master key alone can make it again. */
@@ -55,6 +58,10 @@ async function scan(provider, router, keys, opts = {}) {
       last = k; await add(formatMasterKey(mk.chainId, router.address, m), text);
     }
     nextChange[text] = last + 1;
+    for (let k = 0, end = REVENUE_GAP; k < end; k++) {
+      const m = revenueMaster(mk.master, k);
+      if (known.has(deriveNotes(m, mk.chainId, 1, router.version)[0].commitment)) { end = k + 1 + REVENUE_GAP; await add(formatMasterKey(mk.chainId, router.address, m), text); }
+    }
   }
   const unspent = notes.filter((n) => !n.spent);
   return { notes, unspent, deposits, nextChange, balance: unspent.reduce((s, n) => s + n.pool.amount, 0) };
@@ -130,4 +137,4 @@ async function buildPayment({ provider, router, payRouter, v = 1, order, state, 
   const data = new Interface(abiOf(v)).encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments, ...(payerKey ? [payerKey] : [])]);
   return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments, payerKey };
 }
-module.exports = { scan, scanAll, keyForChange, byKey, choosePayment, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };
+module.exports = { scan, scanAll, keyForChange, byKey, choosePayment, chooseNotes, buildPayment, changeMaster, revenueMaster, payerKeyFor, payInterface };
