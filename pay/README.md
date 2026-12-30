@@ -14,7 +14,7 @@ Private QR payment on Latheon's V8.1 pools (nine sizes, 10000 to 1 LTH). Money l
 
 **Sales report** (Z report): all orders in number order, unpaid ones too, revenue, tax inside the price, what went to the pools, the fingerprint of the report before, the shop's signature. It has no key in it. `check.html` checks report files against the chain and one after another. Countries are entries in `src/report-templates.js`; today there is one, a test. **It is not a fiscal document.**
 
-What closing does not hide: the relayer sees the orders of one shop together and the shop's IP address. An observer sees each order's address deposit the same amount it was paid; if one shop is the only one closing that night, its orders are easy to group. The report itself links them, so it is for the accountant, not for publishing. Refunds are not built.
+What closing does not hide: the relayer sees the orders of one shop together and the shop's IP address. An observer sees each order's address deposit the same amount it was paid; if one shop is the only one closing that night, its orders are easy to group. The report itself links them, so it is for the accountant, not for publishing.
 
 **One-time payer key (V2, `contracts/LatheonPayRouterV2.sol`, deployed on the test chain on 27 December 2026: `0x463285e70B7d42Fda58c890ce3D724e90353E057`, block 27566, 362,883,264 gas, tx `0xb11ff9b32a6a924e3bf22fdab3716fc5e879a44a683a86be54f85416cc363ea0`):** the wallet makes a new key for each payment from the master key and the order, and its address is bound into every proof. "I paid this" is then one signature: 131 characters for any number of notes, so it always fits one QR code, and the checker does not learn which deposits paid. It is used when `payRouterV2` and `payRouterV2Block` are set in `config.json`; payments made through the first contract keep their longer proof.
 
@@ -27,9 +27,14 @@ cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract V1, 29 checks (v2: 31, v3: 41)
 NODE_PATH=node_modules node test/e2e.js        # whole payment, 37 checks (PowerShell: $env:NODE_PATH="node_modules")
 RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day and paying through the relayer, 27 checks; 36 with PLAYWRIGHT_PATH
+RELAYER_JS=... PLAYWRIGHT_PATH=... NODE_PATH=node_modules node test/refund.js   # refunds in a browser, 17 checks
 node test/i18n.js                              # every text is in English, Russian and Chinese
 npm run build                                  # makes public/ and netlify/functions/
 ```
+
+**Refunds** (`src/refund.js`). In "Payments" the buyer asks for a refund of all or part of one payment. The wallet makes a new one-time address and signs the request with the payer key of that payment, so the shop knows that the money goes back to the one who paid. The shop scans the code and decides. It pays that address like any order, from its own private money, and the buyer's wallet puts the coins back into the pools through the relayer. No new contract: a request is an order, so it is paid at most once, and the page refuses requests that add up to more than the price. If the day is still open, the money of that one order is put into the pools first, under the key of the open day. The sales report lists the refunds with the signed requests, and the check page compares them with the chain.
+
+What everyone can see of a refund: a payment of that amount to a new address, and that address depositing it. The chain does not say that it is a refund. On an open day the order's own deposit comes seconds before it, so the two can be guessed to belong together. Payments through the first contract (V1, 27 December) have no payer key and cannot be returned this way. The shop's limit is kept by its page, not by a contract.
 
 **Speed.** The proof is made while the buyer looks at the price, so "Pay" only sends it. The relayer next to the chain (`POST /relay/api/pay`) sends the payment and answers when it is in a block; the site's own sender is the spare way. The page reads all pools with one request for events and one for the counters, keeps what it read (`localStorage`) and later asks only for new blocks; the pools' own counters are checked every time, and a list that misses a deposit is refused. A shop can ask for 1 to 100,000 LTH: that is this page's own limit, the contract has none.
 
