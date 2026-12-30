@@ -116,6 +116,8 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
 .foot .soc a { color:var(--text-primary); }
 .foot small { display:block; color:var(--text-muted); margin-top:10px; max-width:36ch; }
 .foot .soon { font:10px 'IBM Plex Mono', monospace; color:var(--gold); border:1px solid rgba(246,197,90,.45); border-radius:999px; padding:0 6px; margin-left:6px; }
+/* Cinzel has no Vietnamese letters: headings use the text font, or one word would mix two fonts */
+html[lang="vi"] .ph h1, html[lang="vi"] .phase .when b { font-family: 'IBM Plex Sans', Arial, sans-serif; }
 </style>
 </head>
 <body>
@@ -146,7 +148,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">How it works</a><a class="hide-m" href="/security/">Security</a><a class="hide-m" href="/developers/">Developers</a><a class="hide-m" href="/partners/">Partners and investors</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Pay by QR</a>
   </div>
 </div></nav>
@@ -210,7 +212,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">Как это работает</a><a class="hide-m" href="/security/">Безопасность</a><a class="hide-m" href="/developers/">Разработчикам</a><a class="hide-m" href="/partners/">Партнёрам и инвесторам</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Оплата по QR</a>
   </div>
 </div></nav>
@@ -274,7 +276,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">工作原理</a><a class="hide-m" href="/security/">安全</a><a class="hide-m" href="/developers/">开发者</a><a class="hide-m" href="/partners/">合作伙伴与投资者</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">扫码支付</a>
   </div>
 </div></nav>
@@ -311,11 +313,75 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
   <div class="soc"><h4>关注</h4><ul><li><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X @Latheon_xyz</a></li><li><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a></li><li><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a></li><li><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></li></ul></div>
 </div></footer>
 </div>
+<div class="L" data-lang="vi" hidden>
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="/" aria-label="Trang chủ Latheon"><svg width="280" height="150" viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <mask id="pgMask" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="150">
+            <rect width="280" height="150" fill="#fff"/>
+            <polygon points="141,91 105,112 69,91 105,70" fill="#000"/>
+            <polygon points="211,91 175,112 139,91 175,70" fill="#000"/>
+            <polygon points="166,85 140,100 114,85 140,70" fill="#000"/>
+          </mask>
+        </defs>
+        <g mask="url(#pgMask)">
+          <polygon points="105,28 141,49 141,91 105,70" fill="#7F77DD"/>
+          <polygon points="69,91 69,49 105,28 105,70" fill="#AFA9EC"/>
+          <polygon points="105,28 141,49 141,91 105,112 69,91 69,49" fill="none" stroke="#3C3489" stroke-width="4"/>
+          <polygon points="175,28 211,49 211,91 175,70" fill="#0F6E56"/>
+          <polygon points="139,91 139,49 175,28 175,70" fill="#5DCAA5"/>
+          <polygon points="175,28 211,49 211,91 175,112 139,91 139,49" fill="none" stroke="#0B5443" stroke-width="4"/>
+          <polygon points="140,40 166,55 166,85 140,70" fill="#F6C55A"/>
+          <polygon points="114,85 114,55 140,40 140,70" fill="#DB9A2C"/>
+          <polygon points="140,40 166,55 166,85 140,100 114,85 114,55" fill="none" stroke="#9C6414" stroke-width="4"/>
+        </g>
+        <polygon points="141,99 105,120 69,99 105,78" fill="#3C3489"/>
+        <polygon points="211,99 175,120 139,99 175,78" fill="#0B5443"/>
+        <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
+      </svg><span>Latheon</span></a>
+  <div class="nav-links"><a class="hide-m" href="/#how">Cách hoạt động</a><a class="hide-m" href="/security/">Bảo mật</a><a class="hide-m" href="/developers/">Lập trình viên</a><a class="hide-m" href="/partners/">Đối tác và nhà đầu tư</a>
+    <select class="lang-select" aria-label="Ngôn ngữ"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
+    <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Trả bằng QR</a>
+  </div>
+</div></nav>
+<main>
+<header class="wrap ph"><div class="eyebrow">Dự án</div><h1>Token LTH</h1><div class="chips" style="margin:0 0 20px"><span class="chip g">Token thử nghiệm, không có giá trị</span></div><p class="lede">LTH trả phí mạng trên mạng thử nghiệm của chúng tôi. Chúng tôi không bán token này, không có đợt bán và không có airdrop. Cách một token thật vận hành chưa được thiết kế.</p></header><section class="s"><div class="wrap"><div class="grid3"><div class="card"><div class="k" style="color:var(--teal)">Hôm nay</div><ul class="l ok"><li>Token thử nghiệm không có giá trị tiền tệ.</li><li>Trả phí trên mạng thử nghiệm Latheon và dùng trong các pool thử nghiệm.</li><li>Miễn phí từ <a href="https://explorer.testnet.latheon.xyz/faucet" target="_blank" rel="noopener">trang phát tiền</a>: 300 LTH mỗi địa chỉ một ngày.</li><li>Chủ sở hữu có thể tạo thêm (<code>mint</code>). Điều đó bình thường với token thử nghiệm và không phù hợp với token thật.</li></ul></div><div class="card"><div class="k" style="color:var(--violet)">Đã quyết định</div><ul class="l dash"><li>Trên mạng tương lai của chúng tôi, phí sẽ được trả bằng LTH (<a href="https://github.com/latheon-network/latheon/blob/main/ROADMAP.md" target="_blank" rel="noopener">ROADMAP.md</a>).</li><li>Mô hình sẽ được công bố tại đây, kèm lý do, trước bất kỳ lần ra mắt nào.</li></ul></div><div class="card"><div class="k" style="color:var(--gold)">Chưa quyết định</div><ul class="l open"><li>Tổng cung và phát hành</li><li>Ai nhận token và theo điều kiện nào</li><li>Có bán hay không</li><li>Phần thưởng: hình thức, số lượng và điều kiện</li><li>Stablecoin cho thanh toán và ngày ra mắt</li></ul></div></div></div></section><section class="s"><div class="wrap"><h2>Người thử nghiệm sớm</h2><div style="height:16px"></div><p class="note" style="font-size:15px;max-width:72ch;margin:0">Khi mạng chính thức của Latheon ra mắt, chúng tôi dự định thưởng cho những người tham gia mạng thử nghiệm sớm. Hình thức, số lượng và điều kiện chưa được quyết định, và không có gì được bảo đảm. Phần thưởng, nếu có, sẽ dùng kiểm tra chống sybil: dùng nhiều ví để cày có thể khiến bạn bị loại.</p><p class="note warn">Không có gì trên trang này là lời chào bán hay mua bất kỳ token nào.</p></div></section>
+</main>
+<footer><div class="wrap foot">
+  <div><a class="brand" href="/"><svg width="280" height="150" viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <mask id="ftMask" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="150">
+            <rect width="280" height="150" fill="#fff"/>
+            <polygon points="141,91 105,112 69,91 105,70" fill="#000"/>
+            <polygon points="211,91 175,112 139,91 175,70" fill="#000"/>
+            <polygon points="166,85 140,100 114,85 140,70" fill="#000"/>
+          </mask>
+        </defs>
+        <g mask="url(#ftMask)">
+          <polygon points="105,28 141,49 141,91 105,70" fill="#7F77DD"/>
+          <polygon points="69,91 69,49 105,28 105,70" fill="#AFA9EC"/>
+          <polygon points="105,28 141,49 141,91 105,112 69,91 69,49" fill="none" stroke="#3C3489" stroke-width="4"/>
+          <polygon points="175,28 211,49 211,91 175,70" fill="#0F6E56"/>
+          <polygon points="139,91 139,49 175,28 175,70" fill="#5DCAA5"/>
+          <polygon points="175,28 211,49 211,91 175,112 139,91 139,49" fill="none" stroke="#0B5443" stroke-width="4"/>
+          <polygon points="140,40 166,55 166,85 140,70" fill="#F6C55A"/>
+          <polygon points="114,85 114,55 140,40 140,70" fill="#DB9A2C"/>
+          <polygon points="140,40 166,55 166,85 140,100 114,85 114,55" fill="none" stroke="#9C6414" stroke-width="4"/>
+        </g>
+        <polygon points="141,99 105,120 69,99 105,78" fill="#3C3489"/>
+        <polygon points="211,99 175,120 139,99 175,78" fill="#0B5443"/>
+        <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
+      </svg><span>Latheon</span></a><small>Dự án một người, xây dựng với sự hỗ trợ của AI. Nguyên mẫu công khai, chỉ trên mạng thử nghiệm. Token thử nghiệm không có giá trị.</small></div>
+  <div><h4>Giao thức</h4><ul><li><a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Trả bằng QR</a></li><li><a href="/#how">Cách hoạt động</a></li><li><a href="/security/">Bảo mật</a></li><li><a href="/developers/">Lập trình viên</a></li><li><a href="/demo/">Demo trực tiếp</a></li></ul></div>
+  <div><h4>Dự án</h4><ul><li><a href="/roadmap/">Lộ trình</a></li><li><a href="/tokenomics/">Tokenomics</a></li><li><a href="/partners/">Đối tác và nhà đầu tư</a></li><li><a href="/genesis/">Tham gia</a></li></ul></div>
+  <div class="soc"><h4>Theo dõi</h4><ul><li><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X @Latheon_xyz</a></li><li><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a></li><li><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a></li><li><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></li></ul></div>
+</div></footer>
+</div>
 <script>
 (function () {
   var L = 'en';
   try { L = localStorage.getItem('latheon-lang') || 'en'; } catch (e) {}
-  if (['en', 'ru', 'zh'].indexOf(L) < 0) L = 'en';
+  if (['en', 'ru', 'zh', 'vi'].indexOf(L) < 0) L = 'en';
   function set(l) {
     document.querySelectorAll('.L').forEach(function (d) { d.hidden = d.getAttribute('data-lang') !== l; });
     document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;

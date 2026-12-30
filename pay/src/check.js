@@ -17,11 +17,11 @@ async function run(text) {
     say($('r-limit'), side === 'shop' ? 'You see this order only. Other orders of the shop are not shown.' : side === 'payer' ? 'You see this payment only. You cannot spend, and you do not learn which deposits paid it.' : 'You also learn which deposits paid it. You cannot spend, and you do not get the keys or other payments.');
   } catch (e) { say($('r-title'), 'Not proved'); $('r-text').className = 'red'; say($('r-text'), e.shortMessage || e.message); }
 }
-// ---- closing reports of a shop: each one against the chain, and all of them as a chain of reports
+// ---- sales reports of a shop: each one against the chain, and all of them as a chain of reports
 async function checkFiles(files) {
   const box = $('c-reports'); box.textContent = ''; const reports = [], line = (cls, ...args) => { const p = document.createElement('p'); p.className = cls; say(p, ...args); box.append(p); return p; };
   for (const f of files) {
-    const r = C.reportFrom(await f.text()); if (!r) { line('red', '{0}: this is not a closing report', f.name); continue; }
+    const r = C.reportFrom(await f.text()); if (!r) { line('red', '{0}: this is not a sales report', f.name); continue; }
     const p = line('soft', 'Checking…'); let bad; try { bad = await C.checkReport(r, { provider: env.provider, payRouters: env.payRouters }); } catch (e) { p.className = 'red'; say(p, 'Could not read the network: {0}', e.shortMessage || e.message); continue; }
     reports.push(r); if (!bad.length) { p.className = 'teal'; say(p, 'Report {0}: everything matches the network. Paid orders: {1}, revenue: {2} LTH', r.number, r.totals.paidOrders, r.totals.revenue); } else { p.className = 'red'; say(p, 'Report {0} has problems:', r.number); for (const b of bad) line('red small', ...b); }
   }

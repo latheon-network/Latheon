@@ -84,6 +84,8 @@ button.small { padding: 6px 12px; font-size: 12.5px; }
 .lookup input { margin: 0; }
 footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 24px 0 40px; color: var(--text-muted); font-size: 12.5px; }
 [hidden] { display: none !important; }
+/* Cinzel has no Vietnamese letters: headings use the text font, or one word would mix two fonts */
+html[lang="vi"] .intro h1 { font-family: 'IBM Plex Sans', Arial, sans-serif; }
 </style>
 </head>
 <body>
@@ -123,6 +125,7 @@ footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 24px 0 
         <option value="en">EN</option>
         <option value="ru">RU</option>
         <option value="zh">中文</option>
+        <option value="vi">VI</option>
       </select>
     </div>
   </div>
@@ -357,6 +360,82 @@ const I18N = {
     'msg.rejected': '已在钱包中取消。',
     'stage.read': '读取链上数据失败', 'stage.switch': '切换钱包网络失败', 'stage.approve': '授权失败', 'stage.deposit': '存入失败', 'stage.withdraw': '提取失败', 'stage.claim': '领取失败',
     'msg.retryHint': '如果没有显示交易链接，则未花费任何资金。请重试；如果反复出现，请在钱包中将该网络的 RPC 设置为“合约”部分列出的地址。',
+  },
+  vi: {
+    'nav.tag': 'cầu nối',
+    'nav.demo': 'Demo',
+    'intro.h1': 'Chuyển LTH thử nghiệm qua cầu nối',
+    'intro.p': 'Chuyển LTH thử nghiệm giữa Arbitrum Sepolia, nơi LTH là token ERC-20, và chuỗi thử nghiệm Latheon, nơi LTH là đồng tiền để trả gas. Trang này làm việc trực tiếp với các hợp đồng cầu nối của chính chuỗi; không có gì đi qua máy chủ của chúng tôi.',
+    'intro.pill': '● Chỉ trên mạng thử nghiệm · LTH thử nghiệm không có giá trị · chưa kiểm toán',
+    'wallet.h': 'Ví',
+    'wallet.connect': 'Kết nối ví',
+    'wallet.none': 'Chưa kết nối.',
+    'wallet.connected': 'Đã kết nối: {a}',
+    'wallet.missing': 'Không tìm thấy ví. Hãy cài MetaMask hoặc một ví trình duyệt khác.',
+    'bal.token': 'Token LTH',
+    'bal.eth': 'ETH (gas)',
+    'bal.native': 'LTH (đồng tiền trả gas)',
+    'tab.deposit': 'Gửi vào Latheon',
+    'tab.withdraw': 'Rút về Arbitrum Sepolia',
+    'dep.amount': 'Số LTH',
+    'dep.btn': 'Gửi',
+    'dep.n1': 'Hai giao dịch trên Arbitrum Sepolia: cấp phép đúng số tiền này, rồi gửi. Cả hai cần một ít ETH ở đó để trả gas.',
+    'dep.n2': 'LTH đến cùng địa chỉ trên chuỗi thử nghiệm Latheon, thường trong vài phút.',
+    'dep.n3': 'Hãy dùng ví thông thường. Khoản gửi từ ví hợp đồng thông minh sẽ đến một địa chỉ khác (địa chỉ biến đổi).',
+    'dep.n4': 'Việc chuyển qua cầu nối là công khai: nó liên kết địa chỉ Arbitrum Sepolia của bạn với cùng địa chỉ trên chuỗi Latheon. Sự riêng tư bắt đầu khi bạn gửi vào pool và rút về một địa chỉ mới.',
+    'wd.amount': 'Số LTH',
+    'wd.dest': 'Nhận trên Arbitrum Sepolia tại (để trống thì là địa chỉ đang kết nối)',
+    'wd.btn': 'Bắt đầu rút',
+    'wd.n1': 'Việc rút có hai bước. Đầu tiên là một giao dịch trên chuỗi Latheon (gas trả bằng LTH). Sau đó, khi trình xác thực của chuỗi đã đăng trạng thái chứa giao dịch và trạng thái đó được xác nhận trên Arbitrum Sepolia, lệnh nhận ở đó sẽ giải phóng token LTH. Đo ngày 24 tháng 10 năm 2026: khoảng hai giờ giữa hai bước, phần lớn là chờ chuỗi đăng lô tiếp theo khi lưu lượng thấp.',
+    'wd.n2': 'Lệnh nhận là một giao dịch trên Arbitrum Sepolia và cần một ít ETH để trả gas. Ai cũng có thể gửi lệnh này; LTH luôn đến địa chỉ đã chọn ở bước một.',
+    'wd.n3': 'Trang này nhớ các lần rút của bạn trong trình duyệt này. Trên thiết bị khác, hãy tìm bằng mã giao dịch bên dưới.',
+    'list.h': 'Các lần rút của bạn',
+    'list.refresh': 'Xem trạng thái',
+    'list.empty': 'Chưa có lần rút nào trong trình duyệt này.',
+    'list.find': 'Tìm',
+    'list.checked': 'Đã kiểm tra lúc {t}.',
+    'list.checking': 'Đang kiểm tra…',
+    'addr.h': 'Hợp đồng',
+    'foot': 'Latheon là giao thức riêng tư đang được phát triển. Chỉ trên mạng thử nghiệm; chưa kiểm toán; khóa dùng cho phát triển. Chuỗi do một đơn vị vận hành (một sequencer, một trình xác thực); xem docs/testnet.md trên GitHub.',
+    'st.waiting': 'đang chờ xác nhận',
+    'st.ready': 'sẵn sàng nhận',
+    'st.claimed': 'đã nhận',
+    'st.unknown': 'chưa kiểm tra',
+    'wdi.to': 'đến {a}',
+    'wdi.sent': 'đã gửi {t}',
+    'wdi.elapsed': '{m} phút trước',
+    'wdi.claim': 'Nhận trên Arbitrum Sepolia',
+    'wdi.l3tx': 'Giao dịch Latheon',
+    'wdi.l2tx': 'giao dịch nhận',
+    'msg.badAmount': 'Hãy nhập số tiền lớn hơn không, tối đa 18 chữ số thập phân.',
+    'msg.badAddr': 'Đó không phải địa chỉ hợp lệ.',
+    'msg.noToken': 'Bạn có {have} LTH trên Arbitrum Sepolia; cần {need}.',
+    'msg.noEth': 'Bạn không có ETH trên Arbitrum Sepolia để trả gas. Hãy lấy một ít từ trang phát ETH Arbitrum Sepolia trước.',
+    'msg.noNative': 'Bạn có {have} LTH trên chuỗi Latheon; cần {need} cộng một ít để trả gas.',
+    'msg.switch': 'Đang chuyển ví sang {n}…',
+    'msg.approve': 'Bước 1 trên 2: cho phép cầu nối lấy {x} LTH (xác nhận trong ví)…',
+    'msg.approved': 'Đã cấp phép. Bước 2 trên 2: gửi (xác nhận trong ví)…',
+    'msg.allowanceOk': 'Cầu nối đã được phép lấy số tiền này. Gửi (xác nhận trong ví)…',
+    'msg.depSent': 'Đã gửi trên Arbitrum Sepolia: {tx}. Đang chờ tiền đến chuỗi Latheon (đã {m} phút; thường mất vài phút)…',
+    'msg.depArrived': 'Đã đến: LTH của bạn trên chuỗi Latheon tăng {x} sau {m} phút. Giao dịch gửi {tx}.',
+    'msg.depSlow': 'Chưa đến sau {m} phút. Tiền không mất: chuỗi nhận khoản gửi từ Arbitrum Sepolia khi khối đó đã chung cuộc. Hãy tải lại trang sau và kiểm tra số dư.',
+    'msg.wdSending': 'Giao dịch rút trên chuỗi Latheon (xác nhận trong ví)…',
+    'msg.wdSent': 'Bước 1 xong: {x} LTH đã rời chuỗi Latheon trong {tx}. Lần rút hiện trong danh sách bên dưới; hãy nhận ở đó khi đã được xác nhận (khoảng hai giờ).',
+    'msg.claiming': 'Đang nhận trên Arbitrum Sepolia (xác nhận trong ví)…',
+    'msg.claimed': 'Đã nhận: {x} LTH được giải phóng cho {a} trên Arbitrum Sepolia trong {tx}.',
+    'msg.notWd': 'Giao dịch đó không có lần rút nào về Arbitrum Sepolia.',
+    'msg.notFound': 'Không có giao dịch như vậy trên chuỗi Latheon.',
+    'msg.added': 'Đã thêm vào danh sách.',
+    'msg.notReady': 'Chưa được xác nhận. Hãy thử lại sau.',
+    'msg.cfg': 'Không tải được danh sách mạng: {e}',
+    'msg.rejected': 'Đã hủy trong ví.',
+    'stage.read': 'Đọc chuỗi thất bại',
+    'stage.switch': 'Chuyển mạng của ví thất bại',
+    'stage.approve': 'Cấp phép thất bại',
+    'stage.deposit': 'Gửi thất bại',
+    'stage.withdraw': 'Rút thất bại',
+    'stage.claim': 'Nhận thất bại',
+    'msg.retryHint': 'Nếu không hiện liên kết giao dịch thì chưa tiêu gì. Hãy thử lại; nếu lặp lại, hãy đặt RPC của ví cho mạng này theo địa chỉ ghi ở mục Hợp đồng.',
   },
 };
 let LANG = 'en';

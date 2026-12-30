@@ -135,6 +135,8 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
 .foot .soc a { color:var(--text-primary); }
 .foot small { display:block; color:var(--text-muted); margin-top:10px; max-width:36ch; }
 .foot .soon { font:10px 'IBM Plex Mono', monospace; color:var(--gold); border:1px solid rgba(246,197,90,.45); border-radius:999px; padding:0 6px; margin-left:6px; }
+/* Cinzel has no Vietnamese letters: headings use the text font, or one word would mix two fonts */
+html[lang="vi"] .ph h1, html[lang="vi"] .phase .when b { font-family: 'IBM Plex Sans', Arial, sans-serif; }
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">How it works</a><a class="hide-m" href="/security/" aria-current="page">Security</a><a class="hide-m" href="/developers/">Developers</a><a class="hide-m" href="/partners/">Partners and investors</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Pay by QR</a>
   </div>
 </div></nav>
@@ -294,7 +296,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">Как это работает</a><a class="hide-m" href="/security/" aria-current="page">Безопасность</a><a class="hide-m" href="/developers/">Разработчикам</a><a class="hide-m" href="/partners/">Партнёрам и инвесторам</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Оплата по QR</a>
   </div>
 </div></nav>
@@ -423,7 +425,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
         <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
       </svg><span>Latheon</span></a>
   <div class="nav-links"><a class="hide-m" href="/#how">工作原理</a><a class="hide-m" href="/security/" aria-current="page">安全</a><a class="hide-m" href="/developers/">开发者</a><a class="hide-m" href="/partners/">合作伙伴与投资者</a>
-    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option></select>
+    <select class="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
     <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">扫码支付</a>
   </div>
 </div></nav>
@@ -525,11 +527,140 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
   <div class="soc"><h4>关注</h4><ul><li><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X @Latheon_xyz</a></li><li><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a></li><li><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a></li><li><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></li></ul></div>
 </div></footer>
 </div>
+<div class="L" data-lang="vi" hidden>
+<nav class="nav"><div class="wrap nav-inner">
+  <a class="brand" href="/" aria-label="Trang chủ Latheon"><svg width="280" height="150" viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <mask id="pgMask" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="150">
+            <rect width="280" height="150" fill="#fff"/>
+            <polygon points="141,91 105,112 69,91 105,70" fill="#000"/>
+            <polygon points="211,91 175,112 139,91 175,70" fill="#000"/>
+            <polygon points="166,85 140,100 114,85 140,70" fill="#000"/>
+          </mask>
+        </defs>
+        <g mask="url(#pgMask)">
+          <polygon points="105,28 141,49 141,91 105,70" fill="#7F77DD"/>
+          <polygon points="69,91 69,49 105,28 105,70" fill="#AFA9EC"/>
+          <polygon points="105,28 141,49 141,91 105,112 69,91 69,49" fill="none" stroke="#3C3489" stroke-width="4"/>
+          <polygon points="175,28 211,49 211,91 175,70" fill="#0F6E56"/>
+          <polygon points="139,91 139,49 175,28 175,70" fill="#5DCAA5"/>
+          <polygon points="175,28 211,49 211,91 175,112 139,91 139,49" fill="none" stroke="#0B5443" stroke-width="4"/>
+          <polygon points="140,40 166,55 166,85 140,70" fill="#F6C55A"/>
+          <polygon points="114,85 114,55 140,40 140,70" fill="#DB9A2C"/>
+          <polygon points="140,40 166,55 166,85 140,100 114,85 114,55" fill="none" stroke="#9C6414" stroke-width="4"/>
+        </g>
+        <polygon points="141,99 105,120 69,99 105,78" fill="#3C3489"/>
+        <polygon points="211,99 175,120 139,99 175,78" fill="#0B5443"/>
+        <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
+      </svg><span>Latheon</span></a>
+  <div class="nav-links"><a class="hide-m" href="/#how">Cách hoạt động</a><a class="hide-m" href="/security/" aria-current="page">Bảo mật</a><a class="hide-m" href="/developers/">Lập trình viên</a><a class="hide-m" href="/partners/">Đối tác và nhà đầu tư</a>
+    <select class="lang-select" aria-label="Ngôn ngữ"><option value="en">EN</option><option value="ru">RU</option><option value="zh">中文</option><option value="vi">VI</option></select>
+    <a class="btn btn-gold btn-small" href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Trả bằng QR</a>
+  </div>
+</div></nav>
+<main>
+
+<header class="wrap ph">
+  <div class="eyebrow">Giao thức</div>
+  <h1>Mô hình bảo mật</h1>
+  <p class="lede">Latheon là nguyên mẫu công khai trên mạng thử nghiệm. Trang này nêu rõ bằng chứng bảo đảm điều gì, điều gì vẫn công khai, vấn đề nào đã được giải quyết và giới hạn nào còn đó.</p>
+  <div class="chips"><span class="chip g">Chưa có kiểm toán độc lập</span><span class="chip g">Chỉ mạng thử nghiệm</span><span class="chip g">Khóa phát triển trong thiết lập tin cậy</span><span class="chip g">Tập ẩn danh nhỏ</span></div>
+  <p class="src">Nguồn: <a href="https://github.com/latheon-network/latheon/blob/main/THREAT-MODEL.md" target="_blank" rel="noopener">THREAT-MODEL.md</a> · <a href="https://github.com/latheon-network/latheon/blob/main/STATUS.md" target="_blank" rel="noopener">STATUS.md</a> · <a href="https://github.com/latheon-network/latheon/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a></p>
+</header>
+<section class="s"><div class="wrap grid2">
+  <div class="card"><div class="k ok-t">Được bằng chứng bảo vệ</div><ul class="l ok">
+    <li><b>Mối liên hệ giữa lần rút và khoản gửi của nó</b>, trong số các khoản gửi có trong pool lúc đó.</li>
+    <li><b>Tiền rút chỉ đến địa chỉ mà bằng chứng được tạo cho</b> (từ V5: người nhận là một phần của bằng chứng).</li>
+    <li><b>Chỉ khoản gửi có thật mới rút được</b> (từ V7: mỗi bước của đường Merkle đều bị ràng buộc).</li>
+    <li><b>Các khóa của bạn</b> khi bạn tiết lộ một khoản gửi cho kiểm toán viên.</li>
+    <li><b>Các khoản gửi khác và địa chỉ rút của bạn</b> khi bạn tiết lộ (lần rút của phiếu được tiết lộ chỉ lộ ra nếu bạn thêm biên nhận).</li>
+    <li><b>Ví của bạn</b>, khi lần rút trên chuỗi thử nghiệm Latheon đi qua relayer.</li>
+  </ul></div>
+  <div class="card"><div class="k" style="color:var(--gold)">Nhìn thấy công khai</div><ul class="l pub">
+    <li>Việc có một khoản gửi hay lần rút, khối và thời điểm của nó.</li>
+    <li>Địa chỉ người nhận của lần rút.</li>
+    <li>Gas và các siêu dữ liệu khác của giao dịch.</li>
+    <li>Pool có bao nhiêu khoản gửi (tập ẩn danh).</li>
+    <li>Đó là khoản gửi nào, chỉ với kiểm toán viên bạn tiết lộ; nếu có biên nhận thì cả việc đã rút hay chưa và rút về đâu.</li>
+  </ul></div>
+</div></section>
+<section class="s"><div class="wrap">
+  <h2>Rút tiền và tiết lộ</h2>
+  <p class="sub">Lần rút che giấu khoản gửi nào đã cấp tiền cho nó. Tiết lộ chứng minh quyền sở hữu một khoản gửi cụ thể với một kiểm toán viên do bạn chọn.</p>
+  <div class="scroll"><table class="tbl">
+    <tr><th></th><th>Rút tiền</th><th>Tiết lộ</th></tr>
+    <tr><td>Ai thấy</td><td>Mọi người trên chuỗi</td><td>Một kiểm toán viên bạn chọn</td></tr>
+    <tr><td>Khoản gửi nào</td><td class="ok-t">Ẩn</td><td>Kiểm toán viên biết</td></tr>
+    <tr><td>Các khóa của bạn</td><td class="ok-t">Không lộ</td><td class="ok-t">Không lộ</td></tr>
+    <tr><td>Người khác có tiêu được không</td><td class="ok-t">Không</td><td class="ok-t">Không</td></tr>
+    <tr><td>Người khác dùng lại được không</td><td>—</td><td class="ok-t">Không: gắn với mã của kiểm toán viên</td></tr>
+  </table></div>
+</div></section>
+<section class="s"><div class="wrap"><div class="card"><div class="k" style="color:var(--violet)">Đã giải quyết</div><h3>Tự rà soát V8 (25 tháng 11 năm 2026)</h3>
+    <p class="note" style="margin-top:0">Đợt tự rà soát mã V8 (không phải kiểm toán) đã dựng lại các mạch từ mã nguồn, đối chiếu với các khóa và bộ xác minh đã công bố, và thử các đầu vào độc hại với mạch và hợp đồng: không có vấn đề nghiêm trọng hay cao. Ba vấn đề trung bình ngoài chuỗi được sửa ngay trong ngày: (1) một hợp đồng nhận chỉ chấp nhận tiền trong lúc relayer mô phỏng có thể khiến relayer trả gas hết lần này đến lần khác cho một lần rút rồi thất bại trên chuỗi; nay phiếu thất bại trên chuỗi không được chuyển tiếp lại, và người nhận là hợp đồng bị tạm dừng sau nhiều lần thất bại; (2) bản demo chỉ hiện phiếu hoặc khóa chính mới sau khi khoản gửi vào khối, nên giao dịch bị ví thay thế (“tăng tốc”) hoặc lỗi RPC có thể làm mất nó; nay nó hiện ngay khi khoản gửi được phát đi; (3) ai đó có thể gửi một bản sao cam kết của bạn vào pool khác và ví chỉ hiện một trong hai; nay mọi pool chứa nó đều được liệt kê (bản sao là quà tặng: khóa của bạn cũng tiêu được). Chỉ liên quan đến token thử nghiệm.</p></div></div></section>
+<section class="s"><div class="wrap"><div class="card"><div class="k" style="color:var(--violet)">Đã giải quyết</div><h3>Rút mà không có khoản gửi (mọi pool trước V7)</h3>
+    <p class="note" style="margin-top:0">Trong mọi mạch trước V7, một giá trị trong đường Merkle (lựa chọn trái/phải ở mỗi tầng) không bị giới hạn ở 0 hoặc 1. Vì vậy một bằng chứng được chế tạo có thể qua phép kiểm tra cho một khoản gửi chưa từng tồn tại và rút từ pool. Lỗi được tìm thấy khi tự rà soát ngày 27 tháng 10 năm 2026 và tái hiện trong bài thử tại chỗ; chỉ liên quan đến token thử nghiệm. Đã sửa trong V7 (mạch <code>withdraw_v5</code>) và được giữ trong các pool V8 hiện tại. Các pool cũ hơn, từ V3 đến V6, cùng các pool trên Ethereum Sepolia, Arbitrum Sepolia và Robinhood Chain Testnet, đã đóng băng với khoản gửi trong giao diện của chúng tôi và chỉ được giữ để rút các phiếu hiện có. Hợp đồng của chúng không thể tạm dừng và vẫn nhận khoản gửi từ ứng dụng khác: đừng gửi vào đó.</p>
+    <p class="note"><a href="https://github.com/latheon-network/latheon/blob/main/docs/dev-ceremony-v5.md" target="_blank" rel="noopener">Chi tiết →</a></p></div></div></section>
+<section class="s"><div class="wrap grid2" style="grid-template-columns:minmax(0,1fr)">
+  <div class="card"><div class="k" style="color:var(--violet)">Đã giải quyết</div><h3>Người nhận không gắn với bằng chứng (V3/V4)</h3>
+    <p class="note" style="margin-top:0">Một lần rút đang chờ có thể bị chuyển hướng bằng cách phát lại bằng chứng với người nhận khác. Chúng tôi tự tìm thấy và tái hiện trong bài thử tại chỗ; chỉ liên quan đến token thử nghiệm. Đã sửa trong V5, nơi người nhận gắn vào bằng chứng. Các pool cũ vẫn được triển khai, đánh dấu là cũ.</p>
+    <p class="note"><a href="https://github.com/latheon-network/latheon/blob/main/docs/withdraw-recipient-binding.md" target="_blank" rel="noopener">Chi tiết →</a></p></div>
+  <div class="card"><div class="k" style="color:var(--gold)">Các giới hạn đã biết</div><ul class="l open">
+    <li><b>Chưa có kiểm toán độc lập</b> hay rà soát mạch.</li>
+    <li><b>Khóa của thiết lập tin cậy đến từ một người vận hành.</b> Về lý thuyết, người đó có thể tạo bằng chứng giả, nên các khóa chỉ để thử nghiệm. Phiên bản tiếp theo dự kiến dùng bằng chứng STARK, không cần thiết lập tin cậy; nghi thức công khai chỉ cần nếu vẫn giữ hệ Groth16.</li>
+<li><b>Hệ bằng chứng</b>: Groth16 hiện nay chạy trên đường cong BN254. Chưa có tấn công thực tế nào được công bố, nhưng ngày 22 tháng 12 năm 2026 chúng tôi quyết định không dùng nó cho tiền thật.</li>
+<li><b>Thanh toán QR</b> (từ ngày 26 tháng 12 năm 2026): số tiền là công khai, chỉ khách hàng được giấu. Bằng chứng của khoản thanh toán qua hợp đồng đầu tiên (ngày 26 tháng 12) cho kế toán thấy khoản gửi nào đã trả; với hợp đồng hiện tại thì không. Hợp đồng và các trang thanh toán được viết tại hackathon và chưa được rà soát. Một dịch vụ do chúng tôi vận hành gửi khoản thanh toán và thấy địa chỉ IP của khách; nó không thể thay đổi cửa hàng hay giá.</li>
+    <li><b>Tập ẩn danh nhỏ</b>: các pool chủ yếu chứa khoản gửi thử. Một pool V7, V8 hoặc V8.1 chứa tới 1.048.576 (các pool V5 cũ: 256).</li>
+    <li><b>Riêng tư của cầu nối</b> (L1 → L2) chưa được giải quyết.</li>
+    <li><b>Tầng mạng</b>: người phát giao dịch (địa chỉ IP) không được bảo vệ. Điểm RPC (trên chuỗi thử nghiệm là của chúng tôi) thấy địa chỉ IP của bạn và những gì trang hỏi nó. Đến ngày 11 tháng 11 năm 2026, bản demo và SDK hỏi về từng phiếu trước khi rút, điều này có thể gắn một phiếu chưa rút với người truy cập và cho thấy các phiếu nào đi cùng nhau; nay chúng đọc mọi lần rút của pool (phát hiện khi tự rà soát). Lần rút qua relayer có thể được gửi vào thời điểm ngẫu nhiên trong khoảng tối đa 24 giờ, nên thời điểm bạn truy cập và thời điểm rút khác nhau; bản thân relayer vẫn thấy bạn yêu cầu lúc nào.</li>
+    <li><b>Chi trả qua router</b>: các phiếu rút cùng nhau trong một giao dịch thì ai cũng thấy là liên quan.</li>
+    <li><b>Chi trả cho danh sách người nhận</b>: số tiền là công khai. Mỗi khoản gửi cho thấy số tiền và người gửi, mỗi khoản chi cho thấy số tiền nhận được; khi có ít người dùng, số tiền khác thường có thể bị ghép với người trả. Khoảng nghỉ giữa các người nhận làm việc này khó hơn nhưng không loại bỏ được.</li>
+    <li><b>Nhãn trong báo cáo tiết lộ</b> là chữ do người dùng tự ghi: bằng chứng cho thấy các phiếu là của người dùng, không chứng minh nội dung nhãn.</li>
+    <li><b>Chuỗi thử nghiệm Latheon</b>: một sequencer và một trình xác thực, đều do chúng tôi vận hành; quyền chủ sở hữu nằm ở một khóa phát triển. Việc gửi vào các pool V8 và V8.1 có thể bị người giám hộ tạm dừng, đó là khóa thời gian 24 giờ do một khóa phát triển kiểm soát (không phải multisig); việc rút không thể bị tạm dừng. Relayer, cũng của chúng tôi, thấy người nhận và địa chỉ IP của bạn. Giao dịch cũng có thể gửi qua hộp thư của chuỗi trên Arbitrum Sepolia, không cần RPC hay relayer của chúng tôi (một lần rút đã làm theo cách này ngày 12 tháng 11 năm 2026); việc buộc giao dịch vào chuỗi khi sequencer dừng mất 96 giờ và chưa được thử, còn việc rời khỏi chuỗi phụ thuộc vào trình xác thực của chúng tôi.</li>
+    <li><b>Chính sách của relayer</b>: relayer trên mạng thử nghiệm không đối chiếu địa chỉ với bất kỳ danh sách nào; nó chỉ từ chối vì lý do kỹ thuật (bằng chứng không hợp lệ, pool không xác định, giới hạn). Bạn không bao giờ bắt buộc phải dùng nó: cùng bằng chứng đó gửi được từ bất kỳ ví nào, và ai cũng chạy được trang demo (<a href="https://github.com/latheon-network/latheon/blob/main/docs/withdraw-without-our-interface.md" target="_blank" rel="noopener">cách làm</a>). Mọi thay đổi chính sách sẽ được công bố trước khi có hiệu lực.</li>
+  </ul></div>
+</div></section>
+<section class="s"><div class="wrap"><div class="card" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+  <div><h3 style="margin-bottom:4px">Báo cáo lỗ hổng có trách nhiệm</h3><p class="note" style="margin:0">Hãy báo cáo lỗ hổng một cách riêng tư, không qua issue công khai: <a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></p></div>
+  <a class="btn btn-ghost" href="https://github.com/latheon-network/latheon/blob/main/SECURITY.md" target="_blank" rel="noopener">Chính sách bảo mật ↗</a>
+</div></div></section>
+
+</main>
+<footer><div class="wrap foot">
+  <div><a class="brand" href="/"><svg width="280" height="150" viewBox="0 0 280 150" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <mask id="ftMask" maskUnits="userSpaceOnUse" x="0" y="0" width="280" height="150">
+            <rect width="280" height="150" fill="#fff"/>
+            <polygon points="141,91 105,112 69,91 105,70" fill="#000"/>
+            <polygon points="211,91 175,112 139,91 175,70" fill="#000"/>
+            <polygon points="166,85 140,100 114,85 140,70" fill="#000"/>
+          </mask>
+        </defs>
+        <g mask="url(#ftMask)">
+          <polygon points="105,28 141,49 141,91 105,70" fill="#7F77DD"/>
+          <polygon points="69,91 69,49 105,28 105,70" fill="#AFA9EC"/>
+          <polygon points="105,28 141,49 141,91 105,112 69,91 69,49" fill="none" stroke="#3C3489" stroke-width="4"/>
+          <polygon points="175,28 211,49 211,91 175,70" fill="#0F6E56"/>
+          <polygon points="139,91 139,49 175,28 175,70" fill="#5DCAA5"/>
+          <polygon points="175,28 211,49 211,91 175,112 139,91 139,49" fill="none" stroke="#0B5443" stroke-width="4"/>
+          <polygon points="140,40 166,55 166,85 140,70" fill="#F6C55A"/>
+          <polygon points="114,85 114,55 140,40 140,70" fill="#DB9A2C"/>
+          <polygon points="140,40 166,55 166,85 140,100 114,85 114,55" fill="none" stroke="#9C6414" stroke-width="4"/>
+        </g>
+        <polygon points="141,99 105,120 69,99 105,78" fill="#3C3489"/>
+        <polygon points="211,99 175,120 139,99 175,78" fill="#0B5443"/>
+        <polygon points="166,90 140,105 114,90 140,75" fill="#9C6414"/>
+      </svg><span>Latheon</span></a><small>Dự án một người, xây dựng với sự hỗ trợ của AI. Nguyên mẫu công khai, chỉ trên mạng thử nghiệm. Token thử nghiệm không có giá trị.</small></div>
+  <div><h4>Giao thức</h4><ul><li><a href="https://latheon-pay.netlify.app/" target="_blank" rel="noopener">Trả bằng QR</a></li><li><a href="/#how">Cách hoạt động</a></li><li><a href="/security/">Bảo mật</a></li><li><a href="/developers/">Lập trình viên</a></li><li><a href="/demo/">Demo trực tiếp</a></li></ul></div>
+  <div><h4>Dự án</h4><ul><li><a href="/roadmap/">Lộ trình</a></li><li><a href="/tokenomics/">Tokenomics</a></li><li><a href="/partners/">Đối tác và nhà đầu tư</a></li><li><a href="/genesis/">Tham gia</a></li></ul></div>
+  <div class="soc"><h4>Theo dõi</h4><ul><li><a href="https://x.com/Latheon_xyz" target="_blank" rel="noopener">X @Latheon_xyz</a></li><li><a href="https://t.me/Latheon" target="_blank" rel="noopener">Telegram</a></li><li><a href="https://github.com/latheon-network/latheon" target="_blank" rel="noopener">GitHub</a></li><li><a href="mailto:hello@latheon.xyz">hello@latheon.xyz</a></li></ul></div>
+</div></footer>
+</div>
 <script>
 (function () {
   var L = 'en';
   try { L = localStorage.getItem('latheon-lang') || 'en'; } catch (e) {}
-  if (['en', 'ru', 'zh'].indexOf(L) < 0) L = 'en';
+  if (['en', 'ru', 'zh', 'vi'].indexOf(L) < 0) L = 'en';
   function set(l) {
     document.querySelectorAll('.L').forEach(function (d) { d.hidden = d.getAttribute('data-lang') !== l; });
     document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;

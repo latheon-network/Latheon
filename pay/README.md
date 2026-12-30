@@ -12,7 +12,7 @@ Private QR payment on Latheon's V8.1 pools (nine sizes, 10000 to 1 LTH). Money l
 
 **Closing the shop's day** (`src/closing.js`, button "Collect the revenue"): every paid order deposits its own money into the V8.1 pools from its own address, all under one new master key. The page signs all deposits at once; the relayer (`l2-eval-ci`, `POST /relay/api/shopDeposits`) sends each at its own random moment (8 hours by default) and adds the gas money, so whole prices reach the pools and the phone can be switched off. The relayer cannot change a deposit. The key of the day works in the demo and in the wallet.
 
-**Closing report** (Z report): all orders in number order, unpaid ones too, revenue, tax inside the price, what went to the pools, the fingerprint of the report before, the shop's signature. It has no key in it. `check.html` checks report files against the chain and one after another. Countries are entries in `src/report-templates.js`; today there is one, a test. **It is not a fiscal document.**
+**Sales report** (Z report): all orders in number order, unpaid ones too, revenue, tax inside the price, what went to the pools, the fingerprint of the report before, the shop's signature. It has no key in it. `check.html` checks report files against the chain and one after another. Countries are entries in `src/report-templates.js`; today there is one, a test. **It is not a fiscal document.**
 
 What closing does not hide: the relayer sees the orders of one shop together and the shop's IP address. An observer sees each order's address deposit the same amount it was paid; if one shop is the only one closing that night, its orders are easy to group. The report itself links them, so it is for the accountant, not for publishing. Refunds are not built.
 

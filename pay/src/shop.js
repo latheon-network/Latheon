@@ -13,7 +13,7 @@ function create() {
   say($('err'), '');
   try {
     const n = store.get('shop-count', 0); order = O.newOrder(new Wallet(keyOf(n)).address, $('price').value.trim()); store.set('shop-count', n + 1); order.n = n;
-    store.set('shop-orders', { ...store.get('shop-orders', {}), [n]: [O.priceOf(order), Date.now()] });   // for the closing report
+    store.set('shop-orders', { ...store.get('shop-orders', {}), [n]: [O.priceOf(order), Date.now()] });   // for the sales report
   } catch (e) { say($('err'), e.message); return; }
   const link = new URL('./', location.href).href.replace(/#.*$/, '') + O.orderToHash(order);
   drawQr($('qr'), link);
@@ -93,7 +93,7 @@ async function send() {
   await handOver(r.z);
 }
 async function handOver(z) {
-  const c = closings()[z - 1], left = c.deposits.filter((x) => x.raw && !x.sent); show('report'); say($('z-title'), 'Closing report {0}', z); say($('z-text'), 'Sending…'); say($('z-err'), ''); $('z-again').hidden = true;
+  const c = closings()[z - 1], left = c.deposits.filter((x) => x.raw && !x.sent); show('report'); say($('z-title'), 'Sales report {0}', z); say($('z-text'), 'Sending…'); say($('z-err'), ''); $('z-again').hidden = true;
   if (left.length) {
     const { sent, notAfter, error } = await C.handOver({ relayer: env.router.net.relayer, deposits: left, withinSeconds: c.within });
     const all = closings(); all[z - 1].deposits.forEach((x) => { if (sent.has(x.n)) x.sent = true; }); all[z - 1].notAfter = Math.max(all[z - 1].notAfter, notAfter); store.set('shop-closings', all);
@@ -102,8 +102,8 @@ async function handOver(z) {
 }
 async function showReport(z, error) {
   const report = store.get('shop-reports', [])[z - 1], c = closings()[z - 1]; if (!report || !c) return;
-  say($('z-title'), 'Closing report {0}', z); say($('z-err'), error || ''); say($('z-text'), 'Reading the chain…'); $('z-sum').textContent = lth(report.totals.revenue); $('z-paid').textContent = report.totals.paidOrders; $('z-done').textContent = '…'; $('z-keytext').hidden = true; $('z-again').hidden = true; show('report');
-  const when = (d) => d.toLocaleString(locale()), file = 'latheon-closing-report-' + z;
+  say($('z-title'), 'Sales report {0}', z); say($('z-err'), error || ''); say($('z-text'), 'Reading the chain…'); $('z-sum').textContent = lth(report.totals.revenue); $('z-paid').textContent = report.totals.paidOrders; $('z-done').textContent = '…'; $('z-keytext').hidden = true; $('z-again').hidden = true; show('report');
+  const when = (d) => d.toLocaleString(locale()), file = 'latheon-sales-report-' + z;
   $('z-html').onclick = () => save(file + '.html', C.reportHtml(report, { tr: t, when, explorer: env.explorer, lang: language() }), 'text/html;charset=utf-8'); $('z-csv').onclick = () => save(file + '.csv', C.reportCsv(report), 'text/csv;charset=utf-8');
   $('z-key').hidden = !c.deposits.length; $('z-key').onclick = () => { $('z-keytext').hidden = false; $('z-keytext').value = C.dayKey(seed(), z, env.router); }; $('z-again').onclick = () => handOver(z);
   try {

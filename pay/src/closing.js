@@ -67,6 +67,7 @@ const depositStates = (provider, deposits) => Promise.all(deposits.map(async (x)
 /** The same text for the same content, whatever the order of the fields. */
 const canonical = (v) => (Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}' : JSON.stringify(v));
 const hashOf = (report) => { const { hash, signature, ...body } = report; return keccak256(toUtf8Bytes(canonical(body))); };
+// This text is part of every signature: it stays as it is, or older reports would no longer pass the check.
 const signedText = (hash) => 'Latheon Pay closing report\n' + hash;
 const taxOf = (revenue, rate, digits) => Number((revenue * rate / (100 + rate)).toFixed(digits));
 
@@ -87,7 +88,7 @@ async function makeReport({ seed, z, day, deposits, moved, settings, created = {
 }
 /** Checks a report by itself and against the chain. Returns a list of problems, empty when all is well. */
 async function checkReport(report, { provider, payRouters }) {
-  const bad = []; if (!report || report.format !== FORMAT || report.version !== 1 || !Array.isArray(report.orders)) return [['This is not a closing report']];
+  const bad = []; if (!report || report.format !== FORMAT || report.version !== 1 || !Array.isArray(report.orders)) return [['This is not a sales report']];
   if (hashOf(report) !== report.hash) bad.push(['The report was changed after it was made']);
   let who = null; try { who = verifyMessage(signedText(report.hash), report.signature); } catch { /* not a signature */ } if (who !== report.signer) bad.push(['The signature of the report is wrong']);
   const paid = report.orders.filter((x) => x.status === 'paid'), t = report.totals, sum = paid.reduce((s, x) => s + x.price, 0);
@@ -116,8 +117,8 @@ function reportHtml(report, { tr, when, explorer, lang }) {
   const tpl = TEMPLATES[report.template] || TEMPLATES.test, T = report.totals, cur = report.currency, row = (a, b) => `<tr><th>${esc(tr(a))}</th><td>${esc(b)}</td></tr>`, link = (h) => (h ? `<a href="${esc(explorer)}/tx/${esc(h)}">${esc(h.slice(0, 10))}…</a>` : '—');
   const shop = tpl.fields.filter(([id]) => report.shop[id]).map(([id, label]) => row(label, report.shop[id])).join('');
   const orders = report.orders.map((x) => `<tr><td>${x.number}</td><td>${esc(x.paid ? when(new Date(x.paid)) : '—')}</td><td>${esc(tr(x.status === 'paid' ? (x.late ? 'Paid later' : 'Paid') : 'Not paid'))}</td><td class="n">${x.status === 'paid' ? x.price : x.price ? '(' + x.price + ')' : '—'}</td><td>${link(x.tx)}</td><td>${link(x.deposit)}</td></tr>`).join('');
-  return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tr('Closing report {0}', report.number))}</title><style>body{font:15px/1.45 system-ui,Arial,sans-serif;color:#111;background:#fff;max-width:820px;margin:24px auto;padding:0 16px}h1{font-size:24px;margin:0 0 4px}.note{font-weight:600;border:2px solid #111;padding:8px 12px;margin:14px 0}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ccc;vertical-align:top}.k th{font-weight:400;color:#444;width:52%}.k td{font-weight:600}.n{text-align:right}.wrap{overflow-x:auto}small{color:#444;word-break:break-all}@media print{body{margin:0;max-width:none}a{color:#111;text-decoration:none}}</style></head><body>
-<h1>${esc(tr('Closing report {0}', report.number))}</h1><p>${esc(when(new Date(report.closed)))}</p><p class="note">${esc(tr(tpl.note))}</p>
+  return `<!doctype html><html lang="${esc(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(tr('Sales report {0}', report.number))}</title><style>body{font:15px/1.45 system-ui,Arial,sans-serif;color:#111;background:#fff;max-width:820px;margin:24px auto;padding:0 16px}h1{font-size:24px;margin:0 0 4px}.note{font-weight:600;border:2px solid #111;padding:8px 12px;margin:14px 0}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ccc;vertical-align:top}.k th{font-weight:400;color:#444;width:52%}.k td{font-weight:600}.n{text-align:right}.wrap{overflow-x:auto}small{color:#444;word-break:break-all}@media print{body{margin:0;max-width:none}a{color:#111;text-decoration:none}}</style></head><body>
+<h1>${esc(tr('Sales report {0}', report.number))}</h1><p>${esc(when(new Date(report.closed)))}</p><p class="note">${esc(tr(tpl.note))}</p>
 <table class="k">${shop}${row('Network', report.network.name)}${row('Orders', report.lastOrder >= report.firstOrder ? report.firstOrder + '–' + report.lastOrder : '—')}${row('Paid orders', T.paidOrders)}${row('Orders not paid', T.unpaidOrders)}</table>
 <table class="k">${row('Revenue', T.revenue + ' ' + cur)}${T.taxRate ? row(tpl.tax, T.tax + ' ' + cur + ' (' + T.taxRate + '%)') : ''}${row('Goes to the private pools', T.deposited + ' ' + cur)}${row('Left at the order addresses', T.notDeposited + ' ' + cur)}</table>
 <div class="wrap"><table><thead><tr>${['Order', 'Time', 'State', 'Price', 'Payment', 'To the pools'].map((x) => `<th${x === 'Price' ? ' class="n"' : ''}>${esc(tr(x))}</th>`).join('')}</tr></thead><tbody>${orders}</tbody></table></div>
