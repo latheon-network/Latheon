@@ -89,7 +89,7 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     const cors = { 'access-control-allow-origin': '*' };
     const routeAll = async (route) => {
       const url = route.request().url();
-      if (url === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
+      if (url.split('?')[0] === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
       if (url.startsWith('https://latheon.test/demo/vendor/')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: rd(DEMO + '/vendor/' + url.split('/').pop()) });
       if (url === 'https://latheon.test/demo/deployments.json') return route.fulfill({ status: 200, contentType: 'application/json', body: cfgJson });
       const fk = url.replace(/latheon@[0-9a-f]{40}\//, 'latheon@main/');   // the demo pins circuits to a commit
@@ -108,7 +108,7 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     await page.route('**/*', routeAll);
     const waitText = (pg, sel, re, ms = 300000) => pg.waitForFunction(([q, r]) => new RegExp(r).test((document.querySelector(q) || {}).textContent || ''), [sel, re.source], { timeout: ms });
 
-    await page.goto('https://latheon.test/demo/');
+    await page.goto('https://latheon.test/demo/?fixed=1');
     await waitText(page, '#poolInfo', /contract 0x/, 60000);
     await page.click('#connectBtn'); await waitText(page, '#walletStatus', /Connected to/, 60000);
 
@@ -147,7 +147,7 @@ const N = 'latheon-testnet', CHAIN = { id: 60531373273, hex: '0xe17f374d9' }, E1
     // ---- the auditor (another tab, no wallet) issues a code
     const aud = await ctx.newPage(); const audErrors = []; aud.on('pageerror', (e) => audErrors.push(e.message));
     await aud.route('**/*', routeAll);
-    await aud.goto('https://latheon.test/demo/'); await aud.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
+    await aud.goto('https://latheon.test/demo/?fixed=1'); await aud.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
     await aud.click('#tab-auditor'); await aud.click('#genNonceBtn');
     const code = (await aud.textContent('#nonceOut')).trim();
 

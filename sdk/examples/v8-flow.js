@@ -34,12 +34,12 @@ async function run({ signer, provider, registry, log = console.log, secretsFile,
   if (!router) throw new Error('No depositable V8 router in deployments.json');
   const pool1 = sdk.listPools(registry, { depositable: true, version: 'v8', amount: 1 })[0];
   const E = (n) => sdk.toUnits(router, String(n));
-  log('Wallet ' + (await signer.getAddress()) + ' on ' + router.net.name + ' · V8 router ' + router.address);
+  log('Wallet ' + (await signer.getAddress()) + ' on ' + router.net.name + ' · ' + router.generation.toUpperCase() + ' router ' + router.address);
 
-  const circuit = await sdk.loadCircuit('v8', { download: true });
+  const circuit = await sdk.loadCircuit(router.circuit, { download: true });
   const cd2 = await sdk.loadCircuit('disclose_v2', { download: true });
-  const cdl = await sdk.loadCircuit('disclose_link', { download: true });
-  log('Circuits: withdraw_v6, disclose_v2, disclose_link loaded and checked');
+  const cdl = await sdk.loadCircuit(pool1.discloseLinkCircuit, { download: true });
+  log('Circuits: ' + router.circuit + ', disclose_v2, ' + pool1.discloseLinkCircuit + ' loaded and checked');
 
   // 1. router deposit
   const plan = sdk.planDeposit(router, E(12)).notes.map((p) => p.amount).join(' + ');
@@ -94,9 +94,9 @@ async function run({ signer, provider, registry, log = console.log, secretsFile,
   check('pool withdrawal: exactly 1 LTH to the fresh address, our payment reference in the Withdrawal event', (await balanceAfter(to3, E(1))) === E(1) && ev && ev.args.paymentRef === ref);
 
   // 7. receipt of that note
-  const pl = await sdk.proveDiscloseLink(sdk.buildDiscloseLinkInput({ spendKey: note.spendKey, viewKey: note.viewKey, ctx: sdk.contextOf(pool1), auditorNonce: nonce }), cdl);
+  const pl = await sdk.proveDiscloseLink(sdk.buildDiscloseLinkInput({ spendKey: note.spendKey, viewKey: note.viewKey, ctx: sdk.contextOf(pool1), auditorNonce: nonce, nullifierV81: pool1.nullifierV81 }), cdl);
   const DL = new ethers.Contract(pool1.discloseLinkVerifierAddr, sdk.VERIFIER_ABI.disclose_link, provider);
-  check('disclose_link accepted by the deployed verifier ' + pool1.discloseLinkVerifierAddr + '; its nullifier is the one in the Withdrawal event (a receipt)', (await DL.verifyProof(pl.pA, pl.pB, pl.pC, pl.pubSignals)) && ev && BigInt(pl.pubSignals[1]) === BigInt(ev.args.nullifierHash));
+  check(pool1.discloseLinkCircuit + ' accepted by the deployed verifier ' + pool1.discloseLinkVerifierAddr + '; its nullifier is the one in the Withdrawal event (a receipt)', (await DL.verifyProof(pl.pA, pl.pB, pl.pC, pl.pubSignals)) && ev && BigInt(pl.pubSignals[1]) === BigInt(ev.args.nullifierHash));
 
   const failed = results.checks.filter((c) => !c.ok).length;
   log(failed ? '\n' + failed + ' of ' + results.checks.length + ' checks FAILED' : '\nALL ' + results.checks.length + ' CHECKS PASSED · every note withdrawn');

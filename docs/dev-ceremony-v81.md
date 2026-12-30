@@ -59,7 +59,9 @@ done
 
 Expected: the constraint counts above, `contribution #1 dev-ceremony-v81-phase2` and `ZKey Ok!` for each key.
 
-## Before V8.1 is listed
+## Listing V8.1 (done on 29 December 2026)
+
+Deployed on the test chain on 29 December 2026 (blocks 27578–27584, addresses in `docs/testnet.md`); the steps were:
 
 - Publish these files, then set `CIRCUIT_COMMIT_V81` in `sdk/src/constants.js` and in `demo/index.html` to that commit.
 - Deploy `WithdrawVerifierV7`, `DiscloseLinkVerifierV2`, four `LatheonShieldedPoolV81Native` pools with the new withdraw

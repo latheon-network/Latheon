@@ -1,7 +1,7 @@
 'use strict';
 // Serves pay/public and the sender on this computer: SENDER_KEY=0x... node server-local.js  (http://127.0.0.1:8090)
 const http = require('http'), fs = require('fs'), path = require('path');
-const { makeSender } = require('./src/sender');
+const { makeSender } = require('./src/sender'), { routersOf } = require('./src/order');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
 /** Response headers of netlify.toml, so the local pages run under the same Content-Security-Policy. */
 const HEADERS = Object.fromEntries([...fs.readFileSync(path.join(__dirname, 'netlify.toml'), 'utf8').split('/circuits/')[0].matchAll(/^\s+([A-Z][\w-]+) = "(.*)"$/gm)].map((m) => [m[1], m[2]]));
@@ -24,6 +24,6 @@ module.exports = { serve };
 if (require.main === module) {
   const c = require('./config.json'), net = require('../sdk/deployments.json').networks[c.networkId];
   if (!process.env.SENDER_KEY) { console.error('Set SENDER_KEY (a throwaway testnet key)'); process.exit(1); }
-  const sender = makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouter: c.payRouter, payRouterV2: c.payRouterV2, privateKey: process.env.SENDER_KEY });
+  const sender = makeSender({ rpcUrl: net.rpcUrl, chainId: net.chainId, payRouters: routersOf(c), privateKey: process.env.SENDER_KEY });
   serve({ port: 8090, sender }).then(() => console.log('Buyer: http://127.0.0.1:8090/   Shop: http://127.0.0.1:8090/shop.html   Sender: ' + sender.address));
 }

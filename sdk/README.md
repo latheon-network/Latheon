@@ -1,5 +1,11 @@
 # @latheon/sdk
 
+**V8.1 is the current generation (deployed on the test chain on 29 December 2026).** `loadDeployments()` lists its pools
+and router first, so `listRouters(reg, { depositable: true })[0]` is the V8.1 router. It has nine pools (10000 to 1 LTH); never assume four, use `router.pools`. V8.1 is `version: 'v8'` with
+`generation: 'v8.1'` and `nullifierV81: true`: the nullifier also contains the viewKey, and the circuits are `withdraw_v7`
+and `disclose_link_v2`. V8 pools carry `supersededBy: 'v8.1'`; they still accept deposits and
+their notes are withdrawn as before. To pick one generation, filter by `generation`, not `version`.
+
 **0.3.0: V8 added.** The SDK now handles the V8 pools and router deployed on the test chain on 24 November 2026
 (`withdraw_v6`; addresses in [`deployments-v8.json`](./deployments-v8.json), merged into the registry automatically
 until the demo's `deployments.json` lists V8). See [V8 in this SDK](#v8-in-this-sdk). V7 keeps working unchanged.
@@ -63,7 +69,7 @@ receipt checked by the deployed verifiers); `examples/v7-flow.js` is the V7 run 
 What changes for a caller (design: `docs/v8-design.md`):
 
 - **Registry.** `loadDeployments()` without arguments adds the V8 pools and router from `deployments-v8.json`
-  (`mergeV8`); V8 comes first, so `listRouters(reg, { depositable: true })[0]` is the V8 router. V8 and V7 are both
+  (`mergeV8`); V8.1 comes first, then V8. V8 and V7 are both
   depositable until V7 is frozen in `deployments.json`.
 - **Hashes.** Commitment `Poseidon(TAG_COMMIT, spendKey, viewKey)`; nullifier `Poseidon(TAG_NULL, spendKey, ctx)` where
   `ctx = keccak256(abi.encode("latheon.v8.ctx", chainId, pool)) mod p` (`contextOf(pool)`, equal to the pool's `ctx()`);
@@ -194,7 +200,7 @@ that read the chain take an ethers `Provider` (or a `Signer` with one); function
 - `buildWithdrawManyItem(router, poolIndex, proof, fee)`, `batchItems(items, 16)`
 - `withdrawMany(signer, router, items, recipient, { relayer })`: one batch, simulated first
 - `withdrawByAmount(signerOrProvider, router, masterKey, tokens, recipient, { relayer, fee, viaRelayer, circuit, notes, log })`:
-  scan the four pools, pick notes, one proof per note, batches of 16, each simulated, then sent or relayed; re-proves
+  scan the router's pools, pick notes, one proof per note, batches of 16, each simulated, then sent or relayed; re-proves
   the unpaid notes when a pool forgot a root.
 
 ### Payouts to a list of recipients (payroll, vendors)

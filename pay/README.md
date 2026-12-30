@@ -1,6 +1,6 @@
 # Latheon Pay (ETHChiangmai, 26-27 December 2026)
 
-Private QR payment on Latheon's V8 pools. Testnet only: LTH has no value, the keys are development keys, nothing here is audited.
+Private QR payment on Latheon's V8.1 pools (nine sizes, 10000 to 1 LTH). Money left in the V8 pools can still be spent: it is used first, and one payment uses one generation of pools. Testnet only: LTH has no value, the keys are development keys, nothing here is audited.
 
 - **Shop** (`shop.html`): enter a price, show a QR code. Every order has its own receiving address.
 - **Buyer** (`index.html`): scan the code, see the fixed price, pay from private notes. The phone makes the zero-knowledge proofs.
@@ -10,12 +10,14 @@ Private QR payment on Latheon's V8 pools. Testnet only: LTH has no value, the ke
 
 **One-time payer key (V2, `contracts/LatheonPayRouterV2.sol`, deployed on the test chain on 27 December 2026: `0x463285e70B7d42Fda58c890ce3D724e90353E057`, block 27566, 362,883,264 gas, tx `0xb11ff9b32a6a924e3bf22fdab3716fc5e879a44a683a86be54f85416cc363ea0`):** the wallet makes a new key for each payment from the master key and the order, and its address is bound into every proof. "I paid this" is then one signature: 131 characters for any number of notes, so it always fits one QR code, and the checker does not learn which deposits paid. It is used when `payRouterV2` and `payRouterV2Block` are set in `config.json`; payments made through the first contract keep their longer proof.
 
+**V8.1 (V3, `contracts/LatheonPayRouterV3.sol`, deployed on the test chain on 29 December 2026: `0x9968364f15CbA73976AaB85c7169d698D3551e0C`, block 27599, 372,549,817 gas, tx `0xb768799afb21819a6df444732609dd84b1b82c3212c7ec55ed32f2dbc424b1f9`):** the same contract over the V8.1 router, for any number of pools. Its `pay()` has the same form as V2, so the wallet tells the sender which contract it means.
+
 What stays visible: the price, the time, the size of the notes used and the change; the sender sees the buyer's IP address. The buyer's keys are kept in the browser.
 
 ```
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
-node ../test/pay-router/run.js                 # contract, 29 checks
-NODE_PATH=node_modules node test/e2e.js        # whole payment, 21 checks (PowerShell: $env:NODE_PATH="node_modules")
+node ../test/pay-router/run.js                 # contract V1, 29 checks (v2: 31, v3: 41)
+NODE_PATH=node_modules node test/e2e.js        # whole payment, 37 checks (PowerShell: $env:NODE_PATH="node_modules")
 node test/i18n.js                              # every text is in English, Russian and Chinese
 npm run build                                  # makes public/ and netlify/functions/
 ```

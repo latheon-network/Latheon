@@ -14,8 +14,13 @@ const PAY_ABI = [
 // V2 has one more field: the buyer's one-time payer key (see payerKeyFor in wallet.js).
 const PAY_ABI_V2 = PAY_ABI.map((x) => x.replace('uint256[] changeCommitments)', 'uint256[] changeCommitments, address payerKey)').replace('uint256 change)', 'uint256 change, address payerKey)'));
 const abiOf = (v) => (v === 2 ? PAY_ABI_V2 : PAY_ABI);
-/** The payment contracts named in config.json, the one for new payments last. */
-const routersOf = (cfg) => [{ address: cfg.payRouter, block: cfg.payRouterBlock || 0, v: 1 }, ...(cfg.payRouterV2 ? [{ address: cfg.payRouterV2, block: cfg.payRouterV2Block || 0, v: 2 }] : [])];
+/** The payment contracts named in config.json, oldest first. v is the shape of its pay() and Paid: V3 has the shape of V2.
+ *  The first two work over the V8 pools (routerIdV8), V3 over the V8.1 pools (routerId). */
+const routersOf = (cfg) => [
+  { address: cfg.payRouter, block: cfg.payRouterBlock || 0, v: 1, routerId: cfg.routerIdV8 },
+  { address: cfg.payRouterV2, block: cfg.payRouterV2Block || 0, v: 2, routerId: cfg.routerIdV8 },
+  { address: cfg.payRouterV3, block: cfg.payRouterV3Block || 0, v: 2, routerId: cfg.routerId },
+].filter((r) => r.address);
 const MAX_PRICE = 1000;
 
 function newOrder(merchant, priceLth) {

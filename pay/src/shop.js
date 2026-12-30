@@ -21,12 +21,14 @@ function create() {
 async function poll(o) {
   if (order !== o) return;
   try {
-    const c = new Contract(env.payRouter, O.abiOf(env.v), env.provider), ref = O.orderRefOf(o);
-    if (await c.paidOrders(ref)) {
+    // the customer's wallet chooses the payment contract by where its money is, so all of them are asked
+    const ref = O.orderRefOf(o), all = env.payRouters.map((r) => ({ c: new Contract(r.address, O.abiOf(r.v), env.provider), block: r.block }));
+    const paid = await Promise.all(all.map((x) => x.c.paidOrders(ref))), by = all[paid.indexOf(true)];
+    if (by) {
       if (order !== o) return;
       $('p-amount').textContent = O.priceOf(o); $('p-order').textContent = short(ref); $('p-time').textContent = new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       $('p-address').textContent = short(o.merchant); $('p-address').href = env.explorer + '/address/' + o.merchant; $('p-tx').hidden = true; show('paid');
-      const logs = await c.queryFilter(c.filters.Paid(ref), env.payRouters[env.payRouters.length - 1].block).catch(() => []);
+      const logs = await by.c.queryFilter(by.c.filters.Paid(ref), by.block).catch(() => []);
       if (logs.length) { $('p-tx').hidden = false; $('p-tx').href = env.explorer + '/tx/' + logs[0].transactionHash; }
       return;
     }

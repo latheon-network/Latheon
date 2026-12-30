@@ -184,7 +184,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>The withdrawal goes only to the address the proof was made for</b> (since V5: the recipient is part of the proof).</li>
     <li><b>Only a real deposit can be withdrawn</b> (since V7: every step of the Merkle path is constrained).</li>
     <li><b>Your keys</b> when you disclose a deposit to an auditor.</li>
-    <li><b>Your other deposits and your withdrawal address</b> when you disclose (the withdrawal of the disclosed note only if you add a V8 receipt).</li>
+    <li><b>Your other deposits and your withdrawal address</b> when you disclose (the withdrawal of the disclosed note only if you add a receipt).</li>
     <li><b>Your wallet</b>, when a withdrawal on the Latheon test chain goes through the relayer.</li>
   </ul></div>
   <div class="card"><div class="k" style="color:var(--gold)">Publicly visible</div><ul class="l pub">
@@ -192,7 +192,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li>The withdrawal recipient address.</li>
     <li>Gas and other transaction metadata.</li>
     <li>How many deposits a pool holds (the anonymity set).</li>
-    <li>Which deposit it is, to the one auditor you disclose to; with a V8 receipt, also whether and where it was withdrawn.</li>
+    <li>Which deposit it is, to the one auditor you disclose to; with a receipt, also whether and where it was withdrawn.</li>
   </ul></div>
 </div></section>
 <section class="s"><div class="wrap">
@@ -221,13 +221,13 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>Trusted-setup keys come from a single operator.</b> In theory, that operator could make a false proof, so the keys are for tests only. The next version is planned on STARK proofs, which need no trusted setup; a public ceremony is needed only if a Groth16 system is kept.</li>
 <li><b>Proof system</b>: today’s Groth16 works over the BN254 curve. No practical attack is published, but we decided on 22 December 2026 not to use it for real money.</li>
 <li><b>QR payments</b> (since 26 December 2026): the amount is public, only the customer is hidden. The proof of a payment made with the first contract (26 December) shows the accountant which deposits paid it; with the current contract it does not. The payment contract and pages were written at a hackathon and are not reviewed. A service run by us sends the payment and sees the customer’s IP address; it cannot change the shop or the price.</li>
-    <li><b>Small anonymity set</b>: the pools hold mostly test deposits. A V7 or V8 pool holds up to 1,048,576 (the old V5 pools: 256).</li>
+    <li><b>Small anonymity set</b>: the pools hold mostly test deposits. A V7, V8 or V8.1 pool holds up to 1,048,576 (the old V5 pools: 256).</li>
     <li><b>Bridge privacy</b> (L1 → L2) is unsolved.</li>
     <li><b>Network level</b>: who broadcast a transaction (IP address) is not protected. The RPC endpoint (ours on the test chain) sees your IP address and what the page asks it. Until 11 November 2026 the demo and the SDK asked it about single notes before a withdrawal, which could tie a note that was not yet withdrawn to a visitor and show which notes belong together; they now read all withdrawals of a pool instead (found in an internal review). A relayed withdrawal can be sent at a random moment within a window of up to 24 hours, so the time of your visit and the time of the withdrawal differ; the relayer itself still sees when you asked.</li>
     <li><b>Router payouts</b>: notes withdrawn together in one transaction are visibly linked.</li>
     <li><b>Payouts to a list of recipients</b>: amounts are public. Each deposit shows its amount and sender, each payment the amount received; with few users, an unusual amount can be matched to its payer. A pause between recipients weakens this, it does not remove it.</li>
     <li><b>Labels in disclosure reports</b> are the user's own text: the proofs show that the notes are the user's, not what the label says.</li>
-    <li><b>Latheon test chain</b>: one sequencer and one validator, both run by us; owner powers sit with one development key. Deposits into the V8 pools can be paused by their guardian, a 24-hour timelock controlled by one development key (not a multisig); withdrawals cannot be paused. The relayer, also ours, sees the recipient and your IP address. A transaction can also be sent through the chain inbox on Arbitrum Sepolia, without our RPC or relayer (one withdrawal done this way on 12 November 2026); forcing one in with the sequencer stopped takes 96 hours and is not tested, and leaving the chain depends on our validator.</li>
+    <li><b>Latheon test chain</b>: one sequencer and one validator, both run by us; owner powers sit with one development key. Deposits into the V8 and V8.1 pools can be paused by their guardian, a 24-hour timelock controlled by one development key (not a multisig); withdrawals cannot be paused. The relayer, also ours, sees the recipient and your IP address. A transaction can also be sent through the chain inbox on Arbitrum Sepolia, without our RPC or relayer (one withdrawal done this way on 12 November 2026); forcing one in with the sequencer stopped takes 96 hours and is not tested, and leaving the chain depends on our validator.</li>
     <li><b>Relayer policy</b>: the testnet relayer does not check addresses against any list; it refuses requests only for technical reasons (invalid proof, unknown pool, limits). You never need it: the same proof can be sent from any wallet, and anyone can run the demo page (<a href="https://github.com/latheon-network/latheon/blob/main/docs/withdraw-without-our-interface.md" target="_blank" rel="noopener">how</a>). Any change to this policy will be published before it takes effect.</li>
   </ul></div>
 </div></section>
@@ -313,7 +313,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>Вывод идёт только на адрес, для которого сделано доказательство</b> (since V5: получатель входит в доказательство).</li>
     <li><b>Вывести можно только настоящий депозит</b> (с V7: каждый шаг пути в дереве Меркла ограничен).</li>
     <li><b>Ваши ключи</b> при раскрытии депозита аудитору.</li>
-    <li><b>Другие ваши депозиты и адрес вывода</b> при раскрытии (вывод раскрытой ноты виден, только если вы добавите квитанцию V8).</li>
+    <li><b>Другие ваши депозиты и адрес вывода</b> при раскрытии (вывод раскрытой ноты виден, только если вы добавите квитанцию).</li>
     <li><b>Ваш кошелёк</b>, когда вывод в тестовой сети Latheon идёт через релейер.</li>
   </ul></div>
   <div class="card"><div class="k" style="color:var(--gold)">Видно всем</div><ul class="l pub">
@@ -321,7 +321,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li>Адрес получателя вывода.</li>
     <li>Газ и другие метаданные транзакции.</li>
     <li>Сколько депозитов в пуле (анонимное множество).</li>
-    <li>Какой это депозит — для того аудитора, которому вы его раскрыли; с квитанцией V8 также, выведен ли он и куда.</li>
+    <li>Какой это депозит — для того аудитора, которому вы его раскрыли; с квитанцией также, выведен ли он и куда.</li>
   </ul></div>
 </div></section>
 <section class="s"><div class="wrap">
@@ -350,13 +350,13 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>Ключи trusted setup созданы одной стороной.</b> Теоретически она могла бы сделать ложное доказательство, поэтому ключи только для тестов. Следующая версия планируется на доказательствах STARK, им доверенная настройка не нужна; публичная церемония нужна, только если останется Groth16.</li>
 <li><b>Система доказательств</b>: сегодняшний Groth16 работает на кривой BN254. Практической атаки не опубликовано, но 22 декабря 2026 года мы решили не использовать его для настоящих денег.</li>
 <li><b>Оплата по QR</b> (с 26 декабря 2026 года): сумма публична, скрыт только покупатель. Доказательство платежа через первый контракт (26 декабря) показывает бухгалтеру, какими депозитами платили; через текущий контракт не показывает. Контракт и страницы оплаты написаны на хакатоне и независимо не проверены. Платёж отправляет наш сервис, он видит IP-адрес покупателя; изменить магазин или цену он не может.</li>
-    <li><b>Малое анонимное множество</b>: в пулах в основном тестовые депозиты. Пул V7 или V8 вмещает до 1 048 576 депозитов (старые пулы V5: 256).</li>
+    <li><b>Малое анонимное множество</b>: в пулах в основном тестовые депозиты. Пул V7, V8 или V8.1 вмещает до 1 048 576 депозитов (старые пулы V5: 256).</li>
     <li><b>Приватность моста</b> (L1 → L2) не решена.</li>
     <li><b>Сетевой уровень</b>: кто отправил транзакцию (IP-адрес), не защищено. Узел RPC (в тестовой сети он наш) видит ваш IP-адрес и то, что у него спрашивает страница. До 11 ноября 2026 года демо и SDK перед выводом спрашивали узел про отдельные ноты: так ещё не выведенную ноту можно было связать с посетителем и увидеть, какие ноты принадлежат одному владельцу. Теперь они читают все выводы пула целиком (найдено во внутренней проверке). Вывод через релейер можно отправить в случайный момент в пределах окна до 24 часов: тогда время вашего визита и время вывода не совпадают. Сам релейер по-прежнему видит, когда вы обратились.</li>
     <li><b>Выплаты через роутер</b>: ноты, выведенные одной транзакцией, видимо связаны.</li>
     <li><b>Выплаты списку получателей</b>: суммы публичны. Каждый депозит показывает сумму и отправителя, каждая выплата — полученную сумму; пока пользователей мало, необычную сумму можно связать с плательщиком. Пауза между получателями ослабляет это, но не убирает.</li>
     <li><b>Метки в отчётах раскрытия</b> — текст самого пользователя: доказательства показывают, что ноты принадлежат ему, но не то, что написано в метке.</li>
-    <li><b>Тестовая сеть Latheon</b>: один секвенсер и один валидатор, оба наши; права владельца у одного dev-ключа. Депозиты в пулы V8 может приостановить их хранитель — таймлок на 24 часа под управлением одного разработческого ключа (не мультиподпись); выводы приостановить нельзя. Релейер, тоже наш, видит получателя и ваш IP-адрес. Транзакцию можно отправить и через inbox сети на Arbitrum Sepolia, без нашего RPC и релейера (один вывод так сделан 12 ноября 2026 года); принудительное включение при остановленном секвенсере занимает 96 часов и не проверено, а выход из сети зависит от нашего валидатора.</li>
+    <li><b>Тестовая сеть Latheon</b>: один секвенсер и один валидатор, оба наши; права владельца у одного dev-ключа. Депозиты в пулы V8 и V8.1 может приостановить их хранитель — таймлок на 24 часа под управлением одного разработческого ключа (не мультиподпись); выводы приостановить нельзя. Релейер, тоже наш, видит получателя и ваш IP-адрес. Транзакцию можно отправить и через inbox сети на Arbitrum Sepolia, без нашего RPC и релейера (один вывод так сделан 12 ноября 2026 года); принудительное включение при остановленном секвенсере занимает 96 часов и не проверено, а выход из сети зависит от нашего валидатора.</li>
     <li><b>Политика релейера</b>: релейер тестовой сети не сверяет адреса ни с какими списками; он отказывает только по техническим причинам (неверное доказательство, неизвестный пул, лимиты). Он вам не обязателен: то же доказательство можно отправить из любого кошелька, а демо-страницу может запустить кто угодно (<a href="https://github.com/latheon-network/latheon/blob/main/docs/withdraw-without-our-interface.md" target="_blank" rel="noopener">как</a>). Любое изменение этой политики будет опубликовано до того, как вступит в силу.</li>
   </ul></div>
 </div></section>
@@ -442,7 +442,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>取款只会发往证明所针对的地址</b>（自 V5 起：收款人是证明的一部分）。</li>
     <li><b>只有真实存在的存款才能被取出</b>（自 V7 起：默克尔路径的每一步都受到约束）。</li>
     <li>向审计方披露存款时，<b>您的密钥</b>。</li>
-    <li>披露时，<b>您的其他存款和取款地址</b>（只有附加 V8 回执时，才会显示所披露凭证的取款）。</li>
+    <li>披露时，<b>您的其他存款和取款地址</b>（只有附加回执时，才会显示所披露凭证的取款）。</li>
     <li>在 Latheon 测试链上通过中继器取款时，<b>您的钱包</b>。</li>
   </ul></div>
   <div class="card"><div class="k" style="color:var(--gold)">公开可见</div><ul class="l pub">
@@ -450,7 +450,7 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li>取款收款地址。</li>
     <li>Gas 及其他交易元数据。</li>
     <li>资金池中的存款数量（匿名集）。</li>
-    <li>对您披露的那位审计方而言：是哪一笔存款；附加 V8 回执时，还有它是否已取出以及取往何处。</li>
+    <li>对您披露的那位审计方而言：是哪一笔存款；附加回执时，还有它是否已取出以及取往何处。</li>
   </ul></div>
 </div></section>
 <section class="s"><div class="wrap">
@@ -479,13 +479,13 @@ footer { border-top:1px solid var(--border); margin-top:72px; padding:40px 0 48p
     <li><b>可信设置密钥由单一方生成。</b>理论上该方可以伪造证明，因此密钥仅用于测试。下一版本计划采用无需可信设置的 STARK 证明；只有在保留 Groth16 时才需要公开仪式。</li>
 <li><b>证明系统</b>：目前的 Groth16 基于 BN254 曲线。尚无公开的实际攻击，但我们已于 2026 年 12 月 22 日决定不将其用于真实资金。</li>
 <li><b>扫码支付</b>（自 2026 年 12 月 26 日起）：金额公开，仅隐藏顾客。通过第一版合约（12 月 26 日）完成的付款，其证明会让会计看到所用的存款；当前合约则不会。支付合约和页面在黑客松上编写，未经独立审查。付款由我们运行的服务发送，它能看到顾客的 IP 地址，但无法更改商家或价格。</li>
-    <li><b>匿名集较小</b>：资金池中主要是测试存款。每个 V7 或 V8 资金池最多 1,048,576 笔（旧 V5 资金池：256 笔）。</li>
+    <li><b>匿名集较小</b>：资金池中主要是测试存款。每个 V7、V8 或 V8.1 资金池最多 1,048,576 笔（旧 V5 资金池：256 笔）。</li>
     <li><b>跨链桥隐私</b>（L1 → L2）尚未解决。</li>
     <li><b>网络层</b>：谁广播了交易（IP 地址）不受保护。RPC 节点（测试链上由我们运行）能看到您的 IP 地址以及页面向它查询的内容。2026 年 11 月 11 日之前，演示和 SDK 在取款前会就单个票据向节点查询，这可能把尚未取款的票据与访问者关联起来，并显示哪些票据属于同一所有者；现在改为读取资金池的全部取款记录（在内部审查中发现）。通过中继器的取款可以在最长 24 小时的时间窗口内的随机时刻发送，这样您访问的时间与取款的时间就不相同；中继器本身仍能看到您提出请求的时间。</li>
     <li><b>路由合约支付</b>：在一笔交易中一起取出的票据可被看出相互关联。</li>
     <li><b>向收款人列表付款</b>：金额是公开的。每笔存款显示金额和发送方，每笔付款显示收到的金额；用户较少时，特殊金额可能与付款人对应起来。收款人之间的间隔会减弱这一点，但不能消除。</li>
     <li><b>披露报告中的标签</b>是用户自己的文字：证明只表明这些票据属于用户，而不证明标签内容。</li>
-    <li><b>Latheon 测试链</b>：一个排序器和一个验证者，均由我们运行；所有者权限由一把开发密钥掌握。V8 资金池的存款可由其守护者暂停：一个由一把开发密钥控制的 24 小时时间锁（不是多签）；取款不能暂停。中继器同样由我们运行，能看到收款人和您的 IP 地址。交易也可以通过该链在 Arbitrum Sepolia 上的 inbox 发送，不经过我们的 RPC 和中继器（2026 年 11 月 12 日已有一笔取款这样完成）；在排序器停止的情况下强制纳入需要 96 小时且尚未测试，离开该链依赖我们的验证者。</li>
+    <li><b>Latheon 测试链</b>：一个排序器和一个验证者，均由我们运行；所有者权限由一把开发密钥掌握。V8 和 V8.1 资金池的存款可由其守护者暂停：一个由一把开发密钥控制的 24 小时时间锁（不是多签）；取款不能暂停。中继器同样由我们运行，能看到收款人和您的 IP 地址。交易也可以通过该链在 Arbitrum Sepolia 上的 inbox 发送，不经过我们的 RPC 和中继器（2026 年 11 月 12 日已有一笔取款这样完成）；在排序器停止的情况下强制纳入需要 96 小时且尚未测试，离开该链依赖我们的验证者。</li>
     <li><b>中继器政策</b>：测试网中继器不会将地址与任何名单比对；它只因技术原因拒绝请求（证明无效、未知资金池、限额）。您并不需要它：同一个证明可以从任何钱包发送，任何人都可以自行运行演示页面（<a href="https://github.com/latheon-network/latheon/blob/main/docs/withdraw-without-our-interface.md" target="_blank" rel="noopener">方法</a>）。此政策的任何变更都会在生效前公布。</li>
   </ul></div>
 </div></section>

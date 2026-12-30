@@ -46,7 +46,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
     ok('unspentDepositsOfKeys(): finds an unspent V8 deposit made from the keys of the withdrawn V7 note', (await sdk.unspentDepositsOfKeys(null, chainPools, 1002n, 2002n, live)).length === 1);
     ok('buildReport() refuses the keys of a withdrawn note when they still control an unspent deposit in another pool or generation',
       await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, keyCheck: live }), /still control 1 unspent/));
-    live.spent.set(k, new Set([sdk.nullifierFor(v8pool, 1002n)]));
+    live.spent.set(k, new Set([sdk.nullifierFor(v8pool, 1002n, 2002n)]));
     ok('buildReport() adds the keys once that V8 deposit is withdrawn too', (await sdk.buildReport({ net, auditorNonce: CODE, notes, circuit, keyCheck: live })).items.filter((x) => x.keys).length === 1);
   }
   ok('buildReport() refuses keys without keyCheck', await rejects(() => sdk.buildReport({ net, auditorNonce: CODE, notes, circuit }), /keyCheck/));

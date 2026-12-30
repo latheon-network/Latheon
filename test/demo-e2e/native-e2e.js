@@ -7,9 +7,13 @@
 //   V7=1 DEMO=/path/to/demo node native-e2e.js     (V7: withdraw_v5, the pathIndices fix; same interface as V6)
 //   V8=1 DEMO=/path/to/demo node native-e2e.js     (V8: withdraw_v6, tagged hashes, extDataHash; V7 pools next to it for
 //                                                   "Move to V8", disclose_v2 and receipts; needs test/native-v8 installed)
+//   V8=1 V81=1 DEMO=/path/to/demo node native-e2e.js   (the same run on V8.1: withdraw_v7, disclose_link_v2)
 const GEN = process.env.V8 === '1' ? 'v8' : process.env.V7 === '1' ? 'v7' : process.env.V6 === '1' ? 'v6' : 'v5';
 const V6 = GEN !== 'v5';   // relayer and fee in the proof (V6, V7 and V8); V7 only fixes the circuit
 const V8 = GEN === 'v8';
+const V81 = V8 && process.env.V81 === '1';   // the V8 run with the V8.1 pools, verifiers and circuits
+const AMOUNTS = V81 ? [10000, 5000, 1000, 500, 100, 50, 10, 5, 1] : [100, 50, 10, 1];   // V8.1 has nine pools behind the router for any number of them
+const LINK_KIND = V81 ? 'disclose_link_v2' : 'disclose_link';
 const V7 = GEN === 'v7' || V8;   // in the V8 run the V7 pools are deployed too (the generation users move from)
 const fs = require('fs'), path = require('path');
 const { cspFor } = require('../../tools/make-headers.js');   // pages are served with the CSP of site/_headers
@@ -47,7 +51,7 @@ const K = (f, n) => out.contracts['contracts/' + f][n];
 let out8 = null;
 if (V8) {
   const solc8 = require(path.join(REPO, 'test', 'native-v8', 'node_modules', 'solc'));
-  const s8 = {}; for (const f of ['ILatheonV8.sol', 'PoseidonT3.sol', 'LatheonShieldedPoolV8Native.sol', 'LatheonDistributionPoolV8Native.sol', 'WithdrawVerifierV6.sol', 'DiscloseVerifierV2.sol', 'DiscloseLinkVerifier.sol']) s8[f] = { content: rd(REPO + '/contracts/' + f) };
+  const s8 = {}; for (const f of ['ILatheonV8.sol', 'PoseidonT3.sol', 'LatheonShieldedPoolV8Native.sol', 'LatheonDistributionPoolV8Native.sol', 'WithdrawVerifierV6.sol', 'DiscloseVerifierV2.sol', 'DiscloseLinkVerifier.sol', 'LatheonShieldedPoolV81Native.sol', 'WithdrawVerifierV7.sol', 'DiscloseLinkVerifierV2.sol', 'LatheonDistributionPoolV81Native.sol']) s8[f] = { content: rd(REPO + '/contracts/' + f) };
   out8 = JSON.parse(solc8.compile(JSON.stringify({ language: 'Solidity', sources: s8, settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.bytecode.linkReferences'] } } } })));
   if ((out8.errors || []).some((e) => e.severity === 'error')) { say(out8.errors.filter((e) => e.severity === 'error').map((e) => e.formattedMessage).join('\n')); process.exit(1); }
 }
@@ -59,8 +63,8 @@ const C = {
   Pool6N: K('V6N.sol', 'LatheonShieldedPoolV6Native'), Dist6N: K('Dist6N.sol', 'LatheonDistributionPoolV6Native'), Ver4: K('VerifierV4.sol', 'WithdrawVerifierV4'),
   Pool7N: K('V7N.sol', 'LatheonShieldedPoolV7Native'), Dist7N: K('Dist7N.sol', 'LatheonDistributionPoolV7Native'), Ver5c: K('VerifierV5c.sol', 'WithdrawVerifierV5'),
 };
-if (V8) Object.assign(C, { Pool8N: K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), Dist8N: K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'),
-  Ver6: K8('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), Disc2: K8('DiscloseVerifierV2.sol', 'DiscloseVerifierV2'), Link: K8('DiscloseLinkVerifier.sol', 'DiscloseLinkVerifier'), Poseidon8: K8('PoseidonT3.sol', 'PoseidonT3') });
+if (V8) Object.assign(C, { Pool8N: V81 ? K8('LatheonShieldedPoolV81Native.sol', 'LatheonShieldedPoolV81Native') : K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), Dist8N: V81 ? K8('LatheonDistributionPoolV81Native.sol', 'LatheonDistributionPoolV81Native') : K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'),
+  Ver6: V81 ? K8('WithdrawVerifierV7.sol', 'WithdrawVerifierV7') : K8('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), Disc2: K8('DiscloseVerifierV2.sol', 'DiscloseVerifierV2'), Link: V81 ? K8('DiscloseLinkVerifierV2.sol', 'DiscloseLinkVerifierV2') : K8('DiscloseLinkVerifier.sol', 'DiscloseLinkVerifier'), Poseidon8: K8('PoseidonT3.sol', 'PoseidonT3') });
 const linked = (c, libs) => { let code = c.evm.bytecode.object; const refs = c.evm.bytecode.linkReferences; for (const f in refs) for (const l in refs[f]) for (const { start, length } of refs[f][l]) code = code.slice(0, start * 2) + libs[l].slice(2).toLowerCase() + code.slice(start * 2 + length * 2); return code; };
 // The native network uses the Latheon test chain's real chainId; the wallet does not know it until the demo adds it.
 const CHAINS = { 'ethereum-sepolia': { id: 11155111, hex: '0xaa36a7' }, 'latheon-testnet': { id: 60531373273, hex: '0xe17f374d9' } };
@@ -97,7 +101,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
         const lib8 = await d(C.Poseidon8), libs8 = { PoseidonT3: lib8.addr };
         const ver6 = await d(C.Ver6), disc2 = await d(C.Disc2), link = await d(C.Link);
         const ps7 = [], pools7 = {};
-        for (const a of [100, 50, 10, 1]) { const p = await d(C.Pool8N, [ver6.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); pools['LTH-' + a] = p; ps.push(p.addr); }
+        for (const a of AMOUNTS) { const p = await d(C.Pool8N, [ver6.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); pools['LTH-' + a] = p; ps.push(p.addr); }
         for (const a of [100, 50, 10, 1]) { const p = await d(C.Pool7N, [ver5.addr, BigInt(a) * E18], libs); pools7['LTH-' + a] = p; ps7.push(p.addr); }
         dep[k] = { ver5, ver6, disc2, link, pools, pools7, router: await d(C.Dist8N, [ps]), router7: await d(C.Dist7N, [ps7]) };
       } else if (k === 'latheon-testnet') {
@@ -112,7 +116,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     }
     const net = (k, extra) => Object.assign({ name: k === 'latheon-testnet' ? 'Latheon Testnet' : 'Ethereum Sepolia', chainId: CHAINS[k].id, chainIdHex: CHAINS[k].hex,
       rpcUrl: 'https://rpc.' + k + '.test', explorerUrl: 'https://explorer.' + k + '.test', v5Verifier: dep[k].ver5.addr, discloseVerifier: dep[k].ver5.addr }, k === 'latheon-testnet' && V8 ?
-      { v7Verifier: dep[k].ver5.addr, v8Verifier: dep[k].ver6.addr, v8DiscloseVerifier: dep[k].disc2.addr, v8DiscloseLinkVerifier: dep[k].link.addr } : k === 'latheon-testnet' && V7 ? { v7Verifier: dep[k].ver5.addr } : k === 'latheon-testnet' && V6 ? { v6Verifier: dep[k].ver5.addr } : {}, extra);
+      { v7Verifier: dep[k].ver5.addr, v8Verifier: dep[k].ver6.addr, v8DiscloseVerifier: dep[k].disc2.addr, v8DiscloseLinkVerifier: dep[k].link.addr, ...(V81 ? { v81Verifier: dep[k].ver6.addr, v81DiscloseLinkVerifier: dep[k].link.addr, v8Verifier: undefined, v8DiscloseLinkVerifier: undefined } : {}) } : k === 'latheon-testnet' && V7 ? { v7Verifier: dep[k].ver5.addr } : k === 'latheon-testnet' && V6 ? { v6Verifier: dep[k].ver5.addr } : {}, extra);
     const cfg = {
       schema: 1, generated: 'test',
       networks: {
@@ -125,8 +129,8 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       pools: [], routers: [],
     };
     for (const k of Object.keys(CHAINS)) {
-      for (const a of [100, 50, 10, 1]) { const p = dep[k].pools['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a, network: k, version: k === 'latheon-testnet' ? (V8 ? 'v8-native' : V7 ? 'v7-native' : V6 ? 'v6-native' : 'v5-native') : 'v5', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
-      cfg.routers.push({ id: k + ':LTH', network: k, token: 'LTH', native: k === 'latheon-testnet' || undefined, version: k === 'latheon-testnet' ? (V8 ? 'v8' : V7 ? 'v7' : V6 ? 'v6' : undefined) : undefined, address: dep[k].router.addr, deployBlock: dep[k].router.block });
+      for (const a of (k === 'latheon-testnet' ? AMOUNTS : [100, 50, 10, 1])) { const p = dep[k].pools['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a, network: k, version: k === 'latheon-testnet' ? (V81 ? 'v8.1-native' : V8 ? 'v8-native' : V7 ? 'v7-native' : V6 ? 'v6-native' : 'v5-native') : 'v5', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
+      cfg.routers.push({ id: k + ':LTH', network: k, token: 'LTH', native: k === 'latheon-testnet' || undefined, version: k === 'latheon-testnet' ? (V81 ? 'v8.1' : V8 ? 'v8' : V7 ? 'v7' : V6 ? 'v6' : undefined) : undefined, address: dep[k].router.addr, deployBlock: dep[k].router.block });
       if (k === 'latheon-testnet' && V8) {
         for (const a of [100, 50, 10, 1]) { const p = dep[k].pools7['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a + ':v7', network: k, version: 'v7-native', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
         cfg.routers.push({ id: k + ':LTH:v7', network: k, token: 'LTH', native: true, version: 'v7', address: dep[k].router7.addr, deployBlock: dep[k].router7.block });
@@ -211,6 +215,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const V3 = REPO + '/circuits/build/withdraw_v3/', V4 = REPO + '/circuits/build/withdraw_v4/', V5c = REPO + '/circuits/build/withdraw_v5/';
     const CB = 'https://cdn.jsdelivr.net/gh/latheon-network/latheon@main/circuits/build/', B = REPO + '/circuits/build/';
     const FILES = {
+      ...Object.fromEntries(['withdraw_v7', 'disclose_link_v2'].flatMap((c) => [c + '/' + c + '.wasm', c + '/' + c + '_final.zkey']).map((f) => [CB + f, B + f])),
       [CB + 'withdraw_v6/withdraw_v6.wasm']: B + 'withdraw_v6/withdraw_v6.wasm', [CB + 'withdraw_v6/withdraw_v6_final.zkey']: B + 'withdraw_v6/withdraw_v6_final.zkey',
       [CB + 'disclose_v2/disclose_v2.wasm']: B + 'disclose_v2/disclose_v2.wasm', [CB + 'disclose_v2/disclose_v2_final.zkey']: B + 'disclose_v2/disclose_v2_final.zkey',
       [CB + 'disclose_link/disclose_link.wasm']: B + 'disclose_link/disclose_link.wasm', [CB + 'disclose_link/disclose_link_final.zkey']: B + 'disclose_link/disclose_link_final.zkey',
@@ -226,7 +231,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const cors = { 'access-control-allow-origin': '*' };
     const routeAll = async (route) => {
       const url = route.request().url();
-      if (url === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
+      if (url.split('?')[0] === 'https://latheon.test/demo/') { const html = rd(DEMO + '/index.html'); return route.fulfill({ status: 200, contentType: 'text/html', headers: { 'content-security-policy': cspFor(html, cfg) }, body: html }); }
       if (url.startsWith('https://latheon.test/demo/vendor/')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: rd(DEMO + '/vendor/' + url.split('/').pop()) });
       if (url === 'https://latheon.test/demo/deployments.json') return route.fulfill({ status: 200, contentType: 'application/json', body: cfgJson });
       if (BUNDLES[url]) return route.fulfill({ status: 200, contentType: 'application/javascript', headers: cors, body: rd(__dirname + '/bundles/' + BUNDLES[url] + '.mjs') });
@@ -253,7 +258,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const pickNT = async (n, tok) => { await page.click('#tab-deposit'); await page.click('#depMode-fixed'); await page.selectOption('#netSelect', n); await page.selectOption('#tokSelect', tok); await page.waitForTimeout(500); };
     const stepTexts = (id) => page.$$eval('#' + id + ' li span:first-child', (els) => els.map((e) => e.textContent.trim()));
 
-    await page.goto('https://latheon.test/demo/');
+    await page.goto('https://latheon.test/demo/?fixed=1');
     await waitText('#poolInfo', /contract 0x/, 60000);
     const nets = await page.$$eval('#netSelect option', (o) => o.map((x) => x.value).join());
     rec('N0. Both networks listed; native pools (v5-native) are accepted as V5 pools', nets === 'ethereum-sepolia,latheon-testnet' && !pageErrors.length, nets);
@@ -334,7 +339,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     const note2 = (await page.textContent('#noteText')).trim();
     const page2 = await ctx.newPage(); const errs2 = []; page2.on('pageerror', (e) => errs2.push(e.message));
     await page2.route('**/*', routeAll);   // same files and endpoints, and no wallet injected at all
-    await page2.goto('https://latheon.test/demo/'); await page2.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
+    await page2.goto('https://latheon.test/demo/?fixed=1'); await page2.waitForFunction(() => /contract 0x/.test(document.getElementById('poolInfo').textContent), null, { timeout: 60000 });
     await page2.click('#tab-withdraw'); await page2.click('#wdMode-one');
     const r3 = fresh(3);
     await page2.fill('#noteInput', note2); await page2.fill('#recipientInput', r3);
@@ -460,7 +465,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       const d1 = await disclose(note, true), b1 = JSON.parse(d1.block || '{}');
       const a1 = await audit(d1.block);
       rec('D1. V8 receipt (disclose_link) for the note withdrawn in N7: the block names its circuit and the link verifier; the auditor sees "withdrawn" with the recipient',
-        /verified/.test(d1.status) && b1.circuit === 'disclose_link' && b1.verifierAddress === dep[N].link.addr && b1.pubSignals.length === 5 && /^Verified: .*receipt/.test(a1.status) && /Receipt: this note is withdrawn/.test(a1.details) && a1.details.includes(r1),
+        /verified/.test(d1.status) && b1.circuit === LINK_KIND && b1.verifierAddress === dep[N].link.addr && b1.pubSignals.length === 5 && /^Verified: .*receipt/.test(a1.status) && /Receipt: this note is withdrawn/.test(a1.details) && a1.details.includes(r1),
         a1.status.slice(0, 60) + ' | ' + a1.details.slice(0, 80));
       const d2 = await disclose(note2, false), b2 = JSON.parse(d2.block || '{}');
       const a2 = await audit(d2.block);
@@ -477,7 +482,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       const a4 = await audit(JSON.stringify(rep));
       const csv = (await page.evaluate(() => window.__latheonLastCsv)) || '', lines = csv.trim().split('\n').slice(1);
       rec('D4. Report with receipts: version 2, 5 V8 notes with disclose_link proofs and no keys; the auditor sees every note withdrawn, the payroll ones to the N10 recipient',
-        rep.version === 2 && rep.items.length === 5 && rep.items.every((x) => x.circuit === 'disclose_link' && !x.keys) && /Every note in the report is valid/.test(a4.status) && lines.length === 5 && lines.every((l) => /,true,/.test(l)) && lines.filter((l) => l.includes(r2)).length === 4,
+        rep.version === 2 && rep.items.length === 5 && rep.items.every((x) => x.circuit === LINK_KIND && !x.keys) && /Every note in the report is valid/.test(a4.status) && lines.length === 5 && lines.every((l) => /,true,/.test(l)) && lines.filter((l) => l.includes(r2)).length === 4,
         a4.status.slice(0, 60) + ' · rows ' + lines.length);
       await page.evaluate(() => { const c = document.getElementById('reportLink'); c.checked = false; c.dispatchEvent(new Event('change')); });
 
@@ -492,7 +497,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       await page.click('#daDepositBtn');
       await page.waitForFunction((o) => { const e = document.getElementById('masterText'); return e && e.textContent.trim() && e.textContent.trim() !== o; }, oldKey, { timeout: 240000 });
       const key7 = (await page.textContent('#masterText')).trim(); await saveAll();
-      rec('M1. Choosing a V7 pool says V8 is current; "any amount" then uses the V7 router: the key names it', /V8 is the current generation/.test(banner) && key7.startsWith('latheon-master:' + CHAINS[N].id + ':' + dep[N].router7.addr + ':') && (await v7sum()) === 61n * E18, key7.slice(0, 40) + ' · ' + banner.slice(0, 40));
+      rec('M1. Choosing a V7 pool says V8 is current; "any amount" then uses the V7 router: the key names it', /V8\.1 is the current generation/.test(banner) && key7.startsWith('latheon-master:' + CHAINS[N].id + ':' + dep[N].router7.addr + ':') && (await v7sum()) === 61n * E18, key7.slice(0, 40) + ' · ' + banner.slice(0, 40));
       const v8Before = await v8sum(), walletBefore = await coin(accounts[0]), relayM = relayed.length;
       await page.click('#tab-withdraw'); await page.click('#wdMode-any');
       await page.fill('#waKey', key7); await page.fill('#waAmount', '61'); await page.fill('#waRecipient', fresh(31));
@@ -513,6 +518,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       const p50 = new ethers.Contract(dep[N].pools['LTH-50'].addr, ['event Deposit(uint256 indexed commitment, uint32 leafIndex, uint256 timestamp)', 'function deposit(uint256) payable'], eth[N]);
       const evs = await p50.queryFilter(p50.filters.Deposit(), 0, 'latest'), c50 = evs[evs.length - 1].args.commitment;
       await (await new ethers.Contract(dep[N].pools['LTH-1'].addr, ['function deposit(uint256) payable'], flooder).deposit(c50, { value: E18 })).wait();
+      await new Promise((r) => setTimeout(r, 1000));   // the page's provider reuses the last block number for 250 ms; a scan right after M3 would stop one block early
       await page.click('#waFindBtn'); await page.waitForFunction(() => !document.getElementById('waFindBtn').disabled, null, { timeout: 120000 });
       const plan8c = (await page.textContent('#waPlan')).replace(/\s+/g, ' ');
       rec('C-1. A copy of the 50-LTH commitment deposited by someone else into the 1-LTH pool: the key now shows 62 LTH (the original 50 is not hidden)', /62 LTH/.test(plan8c), plan8c.slice(0, 70));
