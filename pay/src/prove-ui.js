@@ -71,7 +71,7 @@ function drawList(el, items, ...empty) {
     const card = document.createElement('div'); card.className = 'card';
     const row = document.createElement('p'); row.className = 'row'; const a = document.createElement('b'), b = document.createElement('span'); a.textContent = it.title; b.className = 'soft small'; say(b, ...it.detail); row.append(a, b);
     const link = document.createElement('a'); link.href = it.href; link.target = '_blank'; link.rel = 'noopener'; link.className = 'small'; say(link, 'See the transaction');
-    const btn = document.createElement('button'); btn.className = 'second'; say(btn, 'Prove this payment'); btn.onclick = it.onProve; card.append(row, link, btn); el.append(card);
+    const btn = document.createElement('button'); btn.className = 'second'; say(btn, 'Prove this payment'); btn.onclick = it.onProve; card.append(row, link, btn); if (it.more) { const m = document.createElement('button'); m.className = 'second'; say(m, it.more[0]); m.onclick = it.more[1]; card.append(m); } el.append(card);
   }
 }
 module.exports = { canScan, camera, stopCamera, drawQr, page, startProof, drawList };
