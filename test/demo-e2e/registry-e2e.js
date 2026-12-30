@@ -26,8 +26,10 @@ const BUNDLES = { 'https://esm.run/ethers': 'ethers', 'https://esm.run/poseidon-
   const r81 = cfg.routers.find((r) => r.version === 'v8.1'), routerText = () => page.textContent('#daRouter');
   rec('deposits go to the V8.1 router', (await routerText()).includes(r81.address.slice(0, 6)), await routerText());
   await page.click('#tab-withdraw');
-  rec('a single note can still be withdrawn: the pool list is on the withdraw tab', (await page.isVisible('#poolRow')) && (await page.isVisible('#noteInput')));
-  await page.selectOption('#poolSelect', cfg.pools.find((p) => p.version === 'v8-native' && p.amount === 10).id);
+  rec('the withdraw tab has one field for every key: no mode switch, no pool list, no one-note form', (await page.isVisible('#waKey')) && !(await page.isVisible('#wdModes')) && !(await page.isVisible('#poolRow')) && !(await page.isVisible('#noteInput')) && !(await page.isVisible('#legacyBanner')));
+  const oldPool = cfg.pools.find((p) => p.version === 'v8-native' && p.amount === 10), oldNote = 'latheon-v5:' + cfg.networks[oldPool.network].chainId + ':' + oldPool.address + ':1:2';
+  await page.fill('#waKey', oldNote);
+  rec('a single note of a closed pool opens its own form with that pool chosen', (await page.isVisible('#noteInput')) && (await page.inputValue('#noteInput')) === oldNote && (await page.inputValue('#poolSelect')) === oldPool.id);
   const onWithdraw = await page.isVisible('#legacyBanner'); await page.click('#tab-deposit'); await page.fill('#daAmount', '1');
   rec('a closed pool chosen for a withdrawal does not close the deposit tab', onWithdraw && !(await page.isVisible('#legacyBanner')) && (await routerText()).includes(r81.address.slice(0, 6)) && /1/.test(await page.textContent('#daPreview')) && !/closed/i.test(await page.textContent('#daHint')));
   await page.goto('https://latheon.test/demo/?fixed=1');

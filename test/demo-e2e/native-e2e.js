@@ -65,6 +65,8 @@ const C = {
 };
 if (V8) Object.assign(C, { Pool8N: V81 ? K8('LatheonShieldedPoolV81Native.sol', 'LatheonShieldedPoolV81Native') : K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), Dist8N: V81 ? K8('LatheonDistributionPoolV81Native.sol', 'LatheonDistributionPoolV81Native') : K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'),
   Ver6: V81 ? K8('WithdrawVerifierV7.sol', 'WithdrawVerifierV7') : K8('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), Disc2: K8('DiscloseVerifierV2.sol', 'DiscloseVerifierV2'), Link: V81 ? K8('DiscloseLinkVerifierV2.sol', 'DiscloseLinkVerifierV2') : K8('DiscloseLinkVerifier.sol', 'DiscloseLinkVerifier'), Poseidon8: K8('PoseidonT3.sol', 'PoseidonT3') });
+// The V8.1 run also has the closed V8 generation next to it: change of old QR payments can be there (tests G1-G6).
+if (V81) Object.assign(C, { OldPool: K8('LatheonShieldedPoolV8Native.sol', 'LatheonShieldedPoolV8Native'), OldDist: K8('LatheonDistributionPoolV8Native.sol', 'LatheonDistributionPoolV8Native'), OldVer: K8('WithdrawVerifierV6.sol', 'WithdrawVerifierV6'), OldLink: K8('DiscloseLinkVerifier.sol', 'DiscloseLinkVerifier') });
 const linked = (c, libs) => { let code = c.evm.bytecode.object; const refs = c.evm.bytecode.linkReferences; for (const f in refs) for (const l in refs[f]) for (const { start, length } of refs[f][l]) code = code.slice(0, start * 2) + libs[l].slice(2).toLowerCase() + code.slice(start * 2 + length * 2); return code; };
 // The native network uses the Latheon test chain's real chainId; the wallet does not know it until the demo adds it.
 const CHAINS = { 'ethereum-sepolia': { id: 11155111, hex: '0xaa36a7' }, 'latheon-testnet': { id: 60531373273, hex: '0xe17f374d9' } };
@@ -104,6 +106,11 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
         for (const a of AMOUNTS) { const p = await d(C.Pool8N, [ver6.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); pools['LTH-' + a] = p; ps.push(p.addr); }
         for (const a of [100, 50, 10, 1]) { const p = await d(C.Pool7N, [ver5.addr, BigInt(a) * E18], libs); pools7['LTH-' + a] = p; ps7.push(p.addr); }
         dep[k] = { ver5, ver6, disc2, link, pools, pools7, router: await d(C.Dist8N, [ps]), router7: await d(C.Dist7N, [ps7]) };
+        if (V81) {
+          const o = dep[k].old = { ver: await d(C.OldVer), link: await d(C.OldLink), pools: {} }, psO = [];
+          for (const a of [100, 50, 10, 1]) { const p = await d(C.OldPool, [o.ver.addr, BigInt(a) * E18, ethers.ZeroAddress], libs8); o.pools['LTH-' + a] = p; psO.push(p.addr); }
+          o.router = await d(C.OldDist, [psO]);
+        }
       } else if (k === 'latheon-testnet') {
         for (const a of [100, 50, 10, 1]) { const p = await d(V7 ? C.Pool7N : V6 ? C.Pool6N : C.Pool5N, [ver5.addr, BigInt(a) * E18], libs); pools['LTH-' + a] = p; ps.push(p.addr); }
         dep[k] = { ver5, pools, router: await d(V7 ? C.Dist7N : V6 ? C.Dist6N : C.DistN, [ps]) };
@@ -116,7 +123,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
     }
     const net = (k, extra) => Object.assign({ name: k === 'latheon-testnet' ? 'Latheon Testnet' : 'Ethereum Sepolia', chainId: CHAINS[k].id, chainIdHex: CHAINS[k].hex,
       rpcUrl: 'https://rpc.' + k + '.test', explorerUrl: 'https://explorer.' + k + '.test', v5Verifier: dep[k].ver5.addr, discloseVerifier: dep[k].ver5.addr }, k === 'latheon-testnet' && V8 ?
-      { v7Verifier: dep[k].ver5.addr, v8Verifier: dep[k].ver6.addr, v8DiscloseVerifier: dep[k].disc2.addr, v8DiscloseLinkVerifier: dep[k].link.addr, ...(V81 ? { v81Verifier: dep[k].ver6.addr, v81DiscloseLinkVerifier: dep[k].link.addr, v8Verifier: undefined, v8DiscloseLinkVerifier: undefined } : {}) } : k === 'latheon-testnet' && V7 ? { v7Verifier: dep[k].ver5.addr } : k === 'latheon-testnet' && V6 ? { v6Verifier: dep[k].ver5.addr } : {}, extra);
+      { v7Verifier: dep[k].ver5.addr, v8Verifier: dep[k].ver6.addr, v8DiscloseVerifier: dep[k].disc2.addr, v8DiscloseLinkVerifier: dep[k].link.addr, ...(V81 ? { v81Verifier: dep[k].ver6.addr, v81DiscloseLinkVerifier: dep[k].link.addr, v8Verifier: dep[k].old.ver.addr, v8DiscloseLinkVerifier: dep[k].old.link.addr } : {}) } : k === 'latheon-testnet' && V7 ? { v7Verifier: dep[k].ver5.addr } : k === 'latheon-testnet' && V6 ? { v6Verifier: dep[k].ver5.addr } : {}, extra);
     const cfg = {
       schema: 1, generated: 'test',
       networks: {
@@ -134,6 +141,10 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       if (k === 'latheon-testnet' && V8) {
         for (const a of [100, 50, 10, 1]) { const p = dep[k].pools7['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a + ':v7', network: k, version: 'v7-native', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block }); }
         cfg.routers.push({ id: k + ':LTH:v7', network: k, token: 'LTH', native: true, version: 'v7', address: dep[k].router7.addr, deployBlock: dep[k].router7.block });
+        if (V81) {
+          for (const a of [100, 50, 10, 1]) { const p = dep[k].old.pools['LTH-' + a]; cfg.pools.push({ id: k + ':LTH-' + a + ':v8', network: k, version: 'v8-native', token: 'LTH', amount: a, address: p.addr, deployBlock: p.block, supersededBy: 'v8.1' }); }
+          cfg.routers.push({ id: k + ':LTH:v8', network: k, token: 'LTH', native: true, version: 'v8', address: dep[k].old.router.addr, deployBlock: dep[k].old.router.block, supersededBy: 'v8.1' });
+        }
       }
     }
     const cfgJson = JSON.stringify(cfg);
@@ -522,6 +533,46 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       await page.click('#waFindBtn'); await page.waitForFunction(() => !document.getElementById('waFindBtn').disabled, null, { timeout: 120000 });
       const plan8c = (await page.textContent('#waPlan')).replace(/\s+/g, ' ');
       rec('C-1. A copy of the 50-LTH commitment deposited by someone else into the 1-LTH pool: the key now shows 62 LTH (the original 50 is not hidden)', /62 LTH/.test(plan8c), plan8c.slice(0, 70));
+      // ---- G: the page as visitors see it (no ?fixed=1), without a wallet: one field for every key, the change of QR payments included.
+      // The change notes are made with Pay's own code (pay/src/wallet.js), so both sides must agree on the formula.
+      const { changeMaster } = require(REPO + '/pay/src/wallet.js'), { deriveNotes, generateNote } = require(REPO + '/sdk/src/notes');
+      const master8 = BigInt(key8.split(':')[3]), DEP = ['function deposit(uint256) payable'];
+      const putChange = async (pools, k, amounts) => { const notes = deriveNotes(changeMaster(master8, k), CHAINS[N].id, amounts.length, 'v8');
+        for (let i = 0; i < amounts.length; i++) await (await new ethers.Contract(pools['LTH-' + amounts[i]].addr, DEP, flooder).deposit(notes[i].commitment, { value: BigInt(amounts[i]) * E18 })).wait(); };
+      await putChange(dep[N].pools, 0, [10, 1]);
+      await putChange(dep[N].pools, 2, [1]);                      // number 1 is missing here: the search goes on after a gap
+      if (V81) await putChange(dep[N].old.pools, 1, [100, 10]);   // a payment made with V8 notes left its change in V8
+      const page3 = await ctx.newPage(); const errs3 = []; page3.on('pageerror', (e) => errs3.push(e.message));
+      await page3.route('**/*', routeAll);
+      await page3.goto('https://latheon.test/demo/'); await page3.waitForFunction(() => document.querySelectorAll('#poolSelect option').length > 0, null, { timeout: 60000 });
+      await page3.selectOption('#netSelect', N); await page3.waitForTimeout(300);   // the live site has this network only
+      await page3.click('#tab-withdraw');
+      const vis = async (ids) => (await Promise.all(ids.map((i) => page3.isVisible('#' + i)))).join();
+      rec('G1. Withdraw shows one way: key, amount, recipient; no mode switch, no pool list, no one-note field, no pool banner; the relayer choice and the delayed-withdrawal box are there from the start',
+        (await vis(['waKey', 'waAmount', 'waRecipient', 'waRelayRow', 'dlId'])) === 'true,true,true,true,true' && (await vis(['wdModes', 'poolRow', 'noteInput', 'withdrawBtn', 'legacyBanner'])) === 'false,false,false,false,false');
+      const find3 = async (amount, to) => { await page3.fill('#waKey', key8); await page3.fill('#waAmount', amount ? String(amount) : ''); if (to) await page3.fill('#waRecipient', to);
+        await page3.click('#waFindBtn'); await page3.waitForFunction(() => !document.getElementById('waFindBtn').disabled, null, { timeout: 120000 }); return (await page3.textContent('#waPlan')).replace(/\s+/g, ' '); };
+      const go3 = async () => { await page3.evaluate(() => { document.getElementById('waStatus').textContent = ''; }); await page3.click('#waGoBtn'); await page3.waitForFunction(() => /Withdrawn|Failed/.test(document.getElementById('waStatus').textContent), null, { timeout: 1200000 }); return (await page3.textContent('#waStatus')).trim(); };
+      const g2 = await find3();
+      await page3.setViewportSize({ width: 1000, height: 1100 }); await page3.screenshot({ path: SHOTS + '/visitor-change.png' });
+      rec('G2. The deposit key alone finds the change of QR payments: 62 LTH of its own + 12 LTH of change' + (V81 ? ', and says that 110 LTH more is in the V8 pools' : ''),
+        /worth 74 LTH/.test(g2) && /change from QR payments: 12 LTH/.test(g2) && (V81 ? /Another 110 LTH of this key is in the V8 pools/.test(g2) : !/Another/.test(g2)), g2.slice(0, 200));
+      const rG = fresh(41); await find3(74, rG); const g3 = await go3();
+      rec('G3. Withdraw 74 through the relayer, without a wallet: own notes and change are paid together', /Withdrawn 74 LTH/.test(g3) && (await coin(rG)) === 74n * E18, g3.slice(0, 80));
+      if (V81) {
+        const rO = fresh(42), g4p = await find3(110, rO), g4 = await go3();
+        rec('G4. 110 LTH, which only the V8 pools can pay: the page takes the V8 router by itself', /worth 110 LTH/.test(g4p) && /Withdrawn 110 LTH/.test(g4) && (await coin(rO)) === 110n * E18, g4.slice(0, 80));
+      }
+      const poolG = cfg.pools.find((p) => p.address === dep[N].pools['LTH-10'].addr), nG = generateNote({ chainId: CHAINS[N].id, address: poolG.address, version: 'v8', nullifierV81: V81 });
+      await (await new ethers.Contract(poolG.address, DEP, flooder).deposit(nG.commitment, { value: 10n * E18 })).wait();
+      const rN = fresh(43); await page3.fill('#waRecipient', rN); await page3.fill('#waKey', nG.note);
+      const g5v = await vis(['noteInput', 'withdrawBtn', 'waKey']), carried = (await page3.inputValue('#recipientInput')) === rN;
+      await page3.click('#withdrawBtn'); await page3.waitForFunction(() => /Withdrawal successful|Failed/.test(document.getElementById('withdrawStatus').textContent), null, { timeout: 600000 });
+      rec('G5. A single note pasted into the same field opens its own form with the recipient kept, and is withdrawn whole: 10 LTH', g5v === 'true,true,false' && carried && (await coin(rN)) === 10n * E18, (await page3.textContent('#withdrawStatus')).trim().slice(0, 60));
+      await page3.fill('#noteInput', key8);
+      rec('G6. A master key pasted there goes back to the key field; no JavaScript errors', (await vis(['waKey', 'noteInput'])) === 'true,false' && (await page3.inputValue('#waKey')) === key8 && !errs3.length, errs3[0] || '');
+      await page3.screenshot({ path: SHOTS + '/visitor-withdraw.png', fullPage: true });
+      await page3.close();
       // a single V7 note
       await pickNT(N, 'LTH'); await page.click('#depMode-fixed'); await page.selectOption('#poolSelect', N + ':LTH-1:v7'); await page.waitForTimeout(300);
       const oldN = (await page.locator('#noteText').count()) ? (await page.textContent('#noteText')).trim() : '';

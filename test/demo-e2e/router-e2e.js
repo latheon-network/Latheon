@@ -248,7 +248,7 @@ const POOLX = ['function nextIndex() view returns (uint256)', 'function nullifie
     await page.evaluate(() => { document.getElementById('withdrawStatus').textContent = ''; });
     await page.click('#withdrawBtn'); await waitText('#withdrawStatus', /successful|Failed/);
     const mkMsg = (await page.textContent('#withdrawStatus')).trim();
-    rec('C8b. A master key pasted where one note is expected: clear message pointing to "By amount and key", nothing sent', /master key, not a note/.test(mkMsg) && /By amount and key/.test(mkMsg), mkMsg.slice(0, 80));
+    rec('C8b. A master key pasted where one note is expected: clear message pointing to Withdraw, nothing sent', /master key, not a note/.test(mkMsg) && /open Withdraw and paste it there/.test(mkMsg), mkMsg.slice(0, 80));
     await page.fill('#noteInput', sepNotes[0]); await page.fill('#recipientInput', R_(9));
     await page.evaluate(() => { document.getElementById('withdrawStatus').textContent = ''; });
     await page.click('#withdrawBtn'); await waitText('#withdrawStatus', /successful|Failed/);
