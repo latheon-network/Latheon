@@ -26,7 +26,7 @@ What stays visible: the price, the time, the size of the notes used and the chan
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract V1, 29 checks (v2: 31, v3: 41)
 NODE_PATH=node_modules node test/e2e.js        # whole payment, 37 checks (PowerShell: $env:NODE_PATH="node_modules")
-RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day and paying through the relayer, 25 checks; 34 with PLAYWRIGHT_PATH
+RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day and paying through the relayer, 27 checks; 36 with PLAYWRIGHT_PATH
 node test/i18n.js                              # every text is in English, Russian and Chinese
 npm run build                                  # makes public/ and netlify/functions/
 ```

@@ -53,6 +53,7 @@ const D = {
   'Your address': ['Ваш адрес', '您的地址', 'Địa chỉ của bạn'],
   'not shown': ['не виден', '不显示', 'không hiển thị'],
   'Checking…': ['Проверяем…', '检查中…', 'Đang kiểm tra…'],
+  'This order is already being paid.': ['Этот заказ уже оплачивают.', '此订单正在付款中。', 'Đơn hàng này đang được thanh toán.'],
   'This order is already paid.': ['Этот заказ уже оплачен.', '此订单已付款。', 'Đơn hàng này đã được thanh toán.'],
   'Pay': ['Оплатить', '付款', 'Thanh toán'],
   'Not enough private money': ['Не хватает приватных денег', '隐私余额不足', 'Không đủ tiền riêng tư'],

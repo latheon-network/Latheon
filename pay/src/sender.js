@@ -19,6 +19,8 @@ function makeSender({ rpcUrl, privateKey, payRouters, chainId }) {
     const to = body.to === undefined ? null : String(body.to).toLowerCase(), hit = list.find((x) => data.startsWith(x.c.interface.getFunction('pay').selector) && (to === null || x.c.target.toLowerCase() === to));
     if (!hit) return [400, { error: 'Not a payment' }]; const router = hit.c;
     let args; try { args = router.interface.decodeFunctionData('pay', data); } catch { return [400, { error: 'Not a payment' }]; }
+    // Each contract takes one payment per order, but there are several: an order paid through any of them is paid.
+    try { if ((await Promise.all(list.map((x) => x.c.paidOrders(orderRefOf(args[1]))))).some(Boolean)) return [422, { error: 'This order is already paid.' }]; } catch (e) { return [502, { error: plain(e) }]; }
     // Encode again from the decoded values, so nothing extra is carried along.
     const clean = router.interface.encodeFunctionData('pay', args), tx = { to: router.target, data: clean };
     let gas; try { gas = await provider.estimateGas({ ...tx, from: wallet.address }); } catch (e) { return [422, { error: plain(e) }]; }
