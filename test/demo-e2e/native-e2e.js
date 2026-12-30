@@ -535,7 +535,7 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       rec('C-1. A copy of the 50-LTH commitment deposited by someone else into the 1-LTH pool: the key now shows 62 LTH (the original 50 is not hidden)', /62 LTH/.test(plan8c), plan8c.slice(0, 70));
       // ---- G: the page as visitors see it (no ?fixed=1), without a wallet: one field for every key, the change of QR payments included.
       // The change notes are made with Pay's own code (pay/src/wallet.js), so both sides must agree on the formula.
-      const { changeMaster } = require(REPO + '/pay/src/wallet.js'), { deriveNotes, generateNote } = require(REPO + '/sdk/src/notes');
+      const { changeMaster, revenueMaster } = require(REPO + '/pay/src/wallet.js'), { deriveNotes, generateNote } = require(REPO + '/sdk/src/notes');
       const master8 = BigInt(key8.split(':')[3]), DEP = ['function deposit(uint256) payable'];
       const putChange = async (pools, k, amounts) => { const notes = deriveNotes(changeMaster(master8, k), CHAINS[N].id, amounts.length, 'v8');
         for (let i = 0; i < amounts.length; i++) await (await new ethers.Contract(pools['LTH-' + amounts[i]].addr, DEP, flooder).deposit(notes[i].commitment, { value: BigInt(amounts[i]) * E18 })).wait(); };
@@ -571,6 +571,13 @@ const RELAY_ROUTER = V8 ? [`function withdrawMany(tuple(uint256 pool, ${PROOF_T}
       rec('G5. A single note pasted into the same field opens its own form with the recipient kept, and is withdrawn whole: 10 LTH', g5v === 'true,true,false' && carried && (await coin(rN)) === 10n * E18, (await page3.textContent('#withdrawStatus')).trim().slice(0, 60));
       await page3.fill('#noteInput', key8);
       rec('G6. A master key pasted there goes back to the key field; no JavaScript errors', (await vis(['waKey', 'noteInput'])) === 'true,false' && (await page3.inputValue('#waKey')) === key8 && !errs3.length, errs3[0] || '');
+      // the key of a shop's closing (pay/src/closing.js): it has no notes of its own, only those of the orders; number 40 arrived first
+      const dayM = BigInt(ethers.hexlify(ethers.randomBytes(31))), rS = fresh(44);
+      for (const [k, amounts] of [[40, [10, 1]], [0, [1]]]) { const notes = deriveNotes(revenueMaster(dayM, k), CHAINS[N].id, amounts.length, 'v8');
+        for (let i = 0; i < amounts.length; i++) await (await new ethers.Contract(dep[N].pools['LTH-' + amounts[i]].addr, DEP, flooder).deposit(notes[i].commitment, { value: BigInt(amounts[i]) * E18 })).wait(); }
+      await new Promise((r) => setTimeout(r, 1000)); await page3.fill('#waKey', key8.split(':').slice(0, 3).join(':') + ':' + dayM); await page3.fill('#waAmount', '12'); await page3.fill('#waRecipient', rS); await page3.click('#waFindBtn');
+      await page3.waitForFunction(() => !document.getElementById('waFindBtn').disabled, null, { timeout: 120000 }); const g7p = (await page3.textContent('#waPlan')).replace(/\s+/g, ' '), g7 = await go3();
+      rec('G7. The key of a shop\'s closed day finds the revenue of its orders, 12 LTH, and withdraws it', /worth 12 LTH/.test(g7p) && /revenue of a shop: 12 LTH/.test(g7p) && (await coin(rS)) === 12n * E18, g7p.slice(0, 120) + ' ' + g7.slice(0, 40));
       await page3.screenshot({ path: SHOTS + '/visitor-withdraw.png', fullPage: true });
       await page3.close();
       // a single V7 note

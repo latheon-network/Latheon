@@ -10,6 +10,12 @@ Private QR payment on Latheon's V8.1 pools (nine sizes, 10000 to 1 LTH). Money l
 
 **Change:** it stays under the master key whose notes pay (the one that pays the most, if several do), so that key alone finds it, here and in the demo. Until 30 December 2026 it went to the first key of the wallet. With several keys the wallet lists how much each one holds.
 
+**Closing the shop's day** (`src/closing.js`, button "Collect the revenue"): every paid order deposits its own money into the V8.1 pools from its own address, all under one new master key. The page signs all deposits at once; the relayer (`l2-eval-ci`, `POST /relay/api/shopDeposits`) sends each at its own random moment (8 hours by default) and adds the gas money, so whole prices reach the pools and the phone can be switched off. The relayer cannot change a deposit. The key of the day works in the demo and in the wallet.
+
+**Closing report** (Z report): all orders in number order, unpaid ones too, revenue, tax inside the price, what went to the pools, the fingerprint of the report before, the shop's signature. It has no key in it. `check.html` checks report files against the chain and one after another. Countries are entries in `src/report-templates.js`; today there is one, a test. **It is not a fiscal document.**
+
+What closing does not hide: the relayer sees the orders of one shop together and the shop's IP address. An observer sees each order's address deposit the same amount it was paid; if one shop is the only one closing that night, its orders are easy to group. The report itself links them, so it is for the accountant, not for publishing. Refunds are not built.
+
 **One-time payer key (V2, `contracts/LatheonPayRouterV2.sol`, deployed on the test chain on 27 December 2026: `0x463285e70B7d42Fda58c890ce3D724e90353E057`, block 27566, 362,883,264 gas, tx `0xb11ff9b32a6a924e3bf22fdab3716fc5e879a44a683a86be54f85416cc363ea0`):** the wallet makes a new key for each payment from the master key and the order, and its address is bound into every proof. "I paid this" is then one signature: 131 characters for any number of notes, so it always fits one QR code, and the checker does not learn which deposits paid. It is used when `payRouterV2` and `payRouterV2Block` are set in `config.json`; payments made through the first contract keep their longer proof.
 
 **V8.1 (V3, `contracts/LatheonPayRouterV3.sol`, deployed on the test chain on 29 December 2026: `0x9968364f15CbA73976AaB85c7169d698D3551e0C`, block 27599, 372,549,817 gas, tx `0xb768799afb21819a6df444732609dd84b1b82c3212c7ec55ed32f2dbc424b1f9`):** the same contract over the V8.1 router, for any number of pools. Its `pay()` has the same form as V2, so the wallet tells the sender which contract it means.
@@ -20,6 +26,7 @@ What stays visible: the price, the time, the size of the notes used and the chan
 cd test/native-v8 && npm ci && cd ../../pay && npm ci
 node ../test/pay-router/run.js                 # contract V1, 29 checks (v2: 31, v3: 41)
 NODE_PATH=node_modules node test/e2e.js        # whole payment, 37 checks (PowerShell: $env:NODE_PATH="node_modules")
+RELAYER_JS=/path/to/l2-eval-ci/testnet/relayer/relayer.js NODE_PATH=node_modules node test/closing.js   # closing a day, 21 checks; 30 with PLAYWRIGHT_PATH
 node test/i18n.js                              # every text is in English, Russian and Chinese
 npm run build                                  # makes public/ and netlify/functions/
 ```

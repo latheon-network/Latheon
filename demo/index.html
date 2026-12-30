@@ -779,6 +779,7 @@ const I18N = {
     'wa.sepTitle': 'Separate notes',
     'wo.why': 'This is a single note. Its pool and amount are known, so it is withdrawn whole.',
     'wo.back': 'Use a master key instead',
+    'wa.revenue': 'Of this, revenue of a shop: <b>{amt} {token}</b>.',
     'wa.change': 'Of this, change from QR payments: <b>{amt} {token}</b>.',
     'wa.others': 'Another <b>{amt} {token}</b> of this key is in the {gen} pools. One transaction uses one generation of pools: withdraw that amount separately.',
     'wa.sepSub': 'Each line is a normal note. Paste one into the key field above and withdraw it to a different address each time, to keep payouts unlinked.',
@@ -1043,6 +1044,7 @@ const I18N = {
     'wa.sepTitle': 'Отдельные ноты',
     'wo.why': 'Это отдельная нота. Её пул и сумма известны, она выводится целиком.',
     'wo.back': 'Ввести мастер-ключ',
+    'wa.revenue': 'Из них выручка магазина: <b>{amt} {token}</b>.',
     'wa.change': 'Из них сдача от оплат по QR: <b>{amt} {token}</b>.',
     'wa.others': 'Ещё <b>{amt} {token}</b> этого ключа лежат в пулах {gen}. Одна транзакция берёт ноты из пулов одного поколения: выведите эту сумму отдельно.',
     'wa.sepSub': 'Каждая строка — обычная нота. Вставляйте их по одной в поле ключа выше и выводите на разные адреса, чтобы выплаты не связывались.',
@@ -1307,6 +1309,7 @@ const I18N = {
     'wa.sepTitle': '单独凭证',
     'wo.why': '这是一张单独的凭证。其资金池和金额已知，将整张取出。',
     'wo.back': '改用主密钥',
+    'wa.revenue': '其中商店营业收入：<b>{amt} {token}</b>。',
     'wa.change': '其中扫码付款的找零：<b>{amt} {token}</b>。',
     'wa.others': '此密钥另有 <b>{amt} {token}</b> 在 {gen} 资金池中。一笔交易只能使用同一代资金池：请单独提取该金额。',
     'wa.sepSub': '每行都是普通凭证。逐张粘贴到上方的密钥栏，并分别提到不同地址，付款即不关联。',
@@ -2717,29 +2720,30 @@ function hitsByCommitment(deps) {
 }
 // The change of a QR payment (Latheon Pay) is kept under master keys made from the wallet's own one: number k is
 // keccak256("latheon.pay.change", master, k), the same as pay/src/wallet.js. So the key of a deposit finds its change too.
+const REVENUE_GAP = 60;   // the same for the revenue of a shop's closing (pay/src/closing.js), whose deposits arrive in random order
 const CHANGE_GAP = 20, CHANGE_NOTES = 32;   // numbers looked at after the last one found; most notes one deposit can have
-const changeMaster = (master, k) => BigInt(ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD_SIZE;
+const partMaster = (tag, master, k) => BigInt(ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(['string', 'uint256', 'uint256'], [tag, master, k]))) % FIELD_SIZE;
 // Unspent and spent notes of a master key in the pools of `routers`. Change is looked for only in V8 and V8.1 pools.
 // Returns one list per router. A key can have money in both generations: Pay spends V8 notes and leaves the change in V8.
 function keyNotes(mk, routers, depsOf) {
   const maps = depsOf.map(hitsByCommitment), out = routers.map(() => []);
-  const add = (master, limit, change) => {
+  const add = (master, limit, part) => {
     let first = false;
     for (let i = 0; i < limit; i++) {
       const k = deriveNoteKeys(poseidon4, master, mk.chainId, i); let hit = false;
       routers.forEach((router, ri) => {
         for (const h of maps[ri].get(commitFor(router.version, k.spendKey, k.viewKey)) || []) {
           hit = true; const pool = router.pools[h.pi];
-          out[ri].push({ index: i, change, pi: h.pi, leafIndex: h.leafIndex, value: pool.amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(pool, k.spendKey, k.viewKey) });
+          out[ri].push({ index: i, part, pi: h.pi, leafIndex: h.leafIndex, value: pool.amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(pool, k.spendKey, k.viewKey) });
         }
       });
       if (i === 0) first = hit;
-      if (change && !hit) break;   // the notes of one change are numbered without gaps
+      if (part && !hit) break;   // the notes of one change or one order are numbered without gaps
     }
     return first;
   };
-  add(mk.master, MASTER_SCAN_LIMIT, false);
-  if (isV8(routers[0].version)) for (let k = 0, last = -1; k <= last + CHANGE_GAP; k++) if (add(changeMaster(mk.master, k), CHANGE_NOTES, true)) last = k;
+  add(mk.master, MASTER_SCAN_LIMIT, '');
+  if (isV8(routers[0].version)) for (const [part, gap] of [['change', CHANGE_GAP], ['revenue', REVENUE_GAP]]) for (let k = 0, last = -1; k <= last + gap; k++) if (add(partMaster('latheon.pay.' + part, mk.master, k), CHANGE_NOTES, part)) last = k;
   return out;
 }
 async function waScan(st, target) {
@@ -2771,7 +2775,7 @@ function waRenderPlan(sc, target) {
   const denoms = sc.router.pools.map((p) => p.amount);
   const counts = denoms.map((d) => unspent.filter((n) => n.value === d).length);
   let html = '<div class="status info">' + th('wa.found', { n: unspent.length, total, token: tok, parts: partsText(counts, denoms) || '—', spent }) +
-    (unspent.some((n) => n.change) ? '<br>' + th('wa.change', { amt: unspent.filter((n) => n.change).reduce((x, n) => x + n.value, 0), token: tok }) : '') +
+    ['change', 'revenue'].map((part) => unspent.filter((n) => n.part === part)).map((l, i) => (l.length ? '<br>' + th(i ? 'wa.revenue' : 'wa.change', { amt: l.reduce((x, n) => x + n.value, 0), token: tok }) : '')).join('') +
     (sc.others || []).map((o) => '<br>' + th('wa.others', { amt: o.found.filter((n) => !n.spent).reduce((x, n) => x + n.value, 0), token: tok, gen: o.router.generation.toUpperCase(), here: sc.router.generation.toUpperCase() })).join('') + '</div>';
   let plan = null;
   if (target) {
