@@ -426,6 +426,28 @@ Design: [`docs/pq-payments-v3-design.md`](../../docs/pq-payments-v3-design.md). 
 fast path with this contract as the recipient, and the same total becomes new notes in one transaction. The pool gained
 `setOperator`, so the contract can claim in the relayer's name; it checks that the relayer itself is calling.
 Native tests: `cargo test --release --test hybrid` (56 in all, 8 for payments). Sizes on 30 December 2026: hybrid pool
-65,300 bytes wasm, 23,730 brotli; payment contract 20,252 and 8,176. The run on local Nitro
-(`../sdk/test/e2e-hybrid-pay.mjs`) is written and not done yet, so there is no gas figure. Not reviewed, not audited,
+65,300 bytes wasm, 23,730 brotli; payment contract 20,252 and 8,176. Run on local Nitro:
+`../sdk/test/e2e-hybrid-pay.mjs`, results below. Not reviewed, not audited,
 not deployed, not for real funds.
+
+### Results of the first run (local Nitro dev chain, `results/e2e-hybrid-pay-2026-12-31.jsonl`)
+
+All checks passed with real proofs of both kinds, no fault in the contract. L2 gas = `gasUsed - gasUsedForL1`; the dev
+chain's data price is not the test chain's.
+
+| Payment | L2 gas | Calldata |
+|---|---|---|
+| 37 of 50: 1 note in, 14 out, two of the pools empty before | 17,464,594 | 1,316 bytes |
+| 1 in, 14 out, pools holding notes | 15,231,804 | same shape |
+| The same order again at the same moment: reverts | 134,855 | |
+| Refund, 2 in, 2 out | 2,915,740 | 548 |
+| 16 in, 12 out | 15,128,816 | 2,340 |
+| 1 in, 1 out | 1,759,625-1,828,732 | 420 |
+| 1 in, 30 out: the most that fits 32 M (31 does not) | 31,329,942 | 3,076 |
+| `complete`, 20 outputs | 20,085,107 | 1,476 |
+| Challenge / defence with both proofs / expiry | 175,073 / 2,460,880 / 124,149 | 260 / 60,612 / 228 |
+
+The contract uses 30,816 gas to receive a pool's coin; the pools give it 100,000. `eth_estimateGas` counts the data
+charge and stopped at 23 outputs on this chain, so a sender must not take its refusal for the limit.
+The 30 outputs went into one pool that already held notes; the first note of an empty pool costs about 1.1 M more, so a
+sender should put at most 24 in the first transaction.

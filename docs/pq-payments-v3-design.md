@@ -1,7 +1,7 @@
 # Payments V3 on hybrid notes: design draft for V9 step 4
 
 Status: approved by Vladimir on 30 December 2026 (§11). The contract, the pool's operator right and the encodings in the
-SDK are written and tested natively (§12); not run on a Nitro chain, not measured, not deployed, not reviewed. It replaces §3.6 of [`pq-release-design.md`](pq-release-design.md) where the two differ.
+SDK are written, tested natively and run on a local Nitro chain with real proofs (§12). Not deployed, not reviewed. It replaces §3.6 of [`pq-release-design.md`](pq-release-design.md) where the two differ.
 
 ## 1. What today's payments taught us
 
@@ -76,8 +76,8 @@ and **anyone** can finish it with `complete(outputs)`; it can go nowhere else. U
 waiting output is public. If the commitments were, someone could put one of them into the pool first, together with
 a second part of their own: the pool would then refuse the real output for good. That costs the attacker as much
 as the victim loses, but it must not be possible. The relayer sends it at once. The shop counts an order as paid only when all its outputs are in.
-To check on the way: 24 deposits (about 28-31 M L2 gas by the router's measurements) plus claims are close to the
-32 M limit of one transaction, so the number for the first transaction is set from measurement.
+Measured on local Nitro: 30 outputs fit the 32 M limit of one
+transaction (31.33 M), 31 do not. The sender should stay at 24, since the first note of an empty pool costs more.
 
 ## 6. Refund
 
@@ -154,7 +154,8 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
   completion by anyone; a payment challenged and defended with the buyer's real STARK proof; a false one paid by the
   relayer).
 - `pq/sdk/src/onetime.js`: the signatures of §13, for orders, proofs of payment and refund requests.
-- `pq/sdk/test/e2e-hybrid-pay.mjs`: the run for a local Nitro chain with real proofs. Written, **not run yet**.
+- `pq/sdk/test/e2e-hybrid-pay.mjs`: run on a local Nitro chain with real proofs, all 21 checks passed; gas in
+  `pq/pool/README.md`. About 1.1 M L2 gas per output and 1.8 M for the smallest payment.
 
 Not built: the relayer's side, the escrow (§9), joining many small notes
 of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).
