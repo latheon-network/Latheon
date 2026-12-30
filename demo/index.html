@@ -322,11 +322,12 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
   <!-- 2. withdraw -->
   <section class="panel" id="panel-withdraw" role="tabpanel" aria-labelledby="tab-withdraw" hidden>
     <h3 data-i18n="wd.h3">Withdraw</h3>
-    <div class="seg" role="group" aria-label="Withdraw mode">
-      <button type="button" id="wdMode-one" aria-pressed="true" data-i18n="mode.wd.one">One note</button>
-      <button type="button" id="wdMode-any" aria-pressed="false" data-i18n="mode.wd.any">By amount and key</button>
+    <div class="seg" id="wdModes" role="group" aria-label="Withdraw mode" hidden>
+      <button type="button" id="wdMode-one" aria-pressed="false" data-i18n="mode.wd.one">One note</button>
+      <button type="button" id="wdMode-any" aria-pressed="true" data-i18n="mode.wd.any">By amount and key</button>
     </div>
-    <div id="wdOne">
+    <div id="wdOne" hidden>
+    <p class="muted small" id="wdOneBack"><span data-i18n="wo.why">This is a single note. Its pool and amount are known, so it is withdrawn whole.</span> <button type="button" class="secondary small" id="wdOneBackBtn" data-i18n="wo.back">Use a master key instead</button></p>
     <p class="lead" id="withdrawHelp">Paste your saved note. The proof is bound to the recipient address you enter, so it can only pay that address.</p>
     <label class="field-label" for="noteInput" data-i18n="field.note">Your note</label>
     <textarea id="noteInput" placeholder="latheon-v5:&lt;chainId&gt;:&lt;pool&gt;:&lt;spendKey&gt;:&lt;viewKey&gt;" spellcheck="false" autocomplete="off"></textarea>
@@ -338,15 +339,6 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
       <button id="withdrawBtn" data-i18n="btn.withdraw" disabled>Generate proof &amp; withdraw</button>
       <button id="checkNoteBtn" class="secondary" data-i18n="btn.check" disabled>Check note only</button>
       <span class="muted small" data-i18n="wd.checkHint">Checking is read-only: no wallet, no gas.</span>
-    </div>
-    <div id="dlRow" hidden style="margin-top:14px">
-      <label class="field-label" for="dlId" data-i18n="dl.title">Delayed withdrawal: request ID</label>
-      <input id="dlId" placeholder="3f9c…e21a" spellcheck="false" autocomplete="off">
-      <div class="btn-row">
-        <button id="dlCheckBtn" class="secondary" data-i18n="dl.check">Check state</button>
-        <button id="dlCancelBtn" class="secondary" data-i18n="dl.cancel">Cancel it</button>
-      </div>
-      <div class="status" id="dlStatus" style="display:none" aria-live="polite"></div>
     </div>
     <ul class="steps" id="wdSteps" aria-live="polite"></ul>
     <div id="withdrawStatus" class="status info" style="display:none;"></div>
@@ -368,7 +360,7 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
       <div class="file-row"><label for="zkeyFile">zkey</label><input type="file" id="zkeyFile" accept=".zkey"><span id="zkeyOk" class="file-ok" style="display:none;" data-i18n="file.loaded">✓ loaded</span></div>
     </details>
     </div>
-    <div id="wdAny" hidden>
+    <div id="wdAny">
       <p class="lead" data-i18n="wa.lead">Paste your master key and an amount.</p>
       <label class="field-label" for="waKey" data-i18n="wa.key">Master key</label>
       <textarea id="waKey" placeholder="latheon-master:&lt;chainId&gt;:&lt;router&gt;:&lt;key&gt;" spellcheck="false" autocomplete="off"></textarea>
@@ -396,6 +388,15 @@ footer { margin-top: 36px; border-top: 1px solid var(--border); padding: 24px 0 
         <div id="mvAnyStatus" class="status info" style="display:none;"></div>
         <div id="mvAnyResult"></div>
       </div>
+    </div>
+    <div id="dlRow" hidden style="margin-top:14px">
+      <label class="field-label" for="dlId" data-i18n="dl.title">Delayed withdrawal: request ID</label>
+      <input id="dlId" placeholder="3f9c…e21a" spellcheck="false" autocomplete="off">
+      <div class="btn-row">
+        <button id="dlCheckBtn" class="secondary" data-i18n="dl.check">Check state</button>
+        <button id="dlCancelBtn" class="secondary" data-i18n="dl.cancel">Cancel it</button>
+      </div>
+      <div class="status" id="dlStatus" style="display:none" aria-live="polite"></div>
     </div>
   </section>
 
@@ -642,7 +643,7 @@ const I18N = {
     'wd.s1': 'Load the circuit', 'wd.s2': 'Find your deposit on-chain', 'wd.s3': 'Build the Merkle path and pre-checks', 'wd.s4': 'Generate the proof in your browser', 'wd.s5': 'Check the proof on-chain (free)', 'wd.s6': 'Submit the withdrawal',
     'wd.loading': 'Loading circuit files…', 'wd.finding': 'Finding your deposit on-chain…', 'wd.proving': 'Generating proof in your browser…', 'wd.checking': 'Checking the proof on-chain (free)…',
     'wd.submitting': 'Submitting withdrawal — confirm in your wallet…', 'wd.success': 'Withdrawal successful! tx: {tx}', 'status.failed': 'Failed: ',
-    'err.poolAddr': 'Invalid pool address inside the note.', 'err.isMaster': 'This is a master key, not a note. To withdraw with it, open Withdraw → By amount and key. To disclose or withdraw one deposit, open By amount and key, press “Show separate notes” and paste one of those notes here.', 'err.format': 'Unrecognised note format. Expected latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>.',
+    'err.poolAddr': 'Invalid pool address inside the note.', 'err.isMaster': 'This is a master key, not a note. To withdraw with it, open Withdraw and paste it there. To disclose one deposit, paste it there too, press “Show separate notes” and copy one of those notes here.', 'err.format': 'Unrecognised note format. Expected latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>.',
     'err.unknownPool': 'This note belongs to a pool that is not in deployments.json (chain {chain}, {addr}).', 'err.unknownPoolShort': 'This note belongs to a pool that is not in deployments.json.',
     'err.oldNote': 'This is an old-format note (latheon-v4-note). Select the legacy pool it was created in.',
     'err.notFound': "Commitment not found among this pool's deposits. Wrong pool, wrong network, or a mistyped note?",
@@ -754,7 +755,7 @@ const I18N = {
     'da.fileKey': 'Master key',
     'btn.copyKey': 'Copy key',
     'what.key': 'master key',
-    'wa.lead': 'Paste your master key and the amount to withdraw. The page finds your notes, picks the ones that add up exactly, proves each one in your browser, and the router pays them out in one transaction.',
+    'wa.lead': 'Paste your master key (the change of QR payments is found too) and the amount to withdraw. The page finds your notes, picks the ones that add up exactly, proves each one in your browser, and the router pays them out in one transaction.',
     'wa.key': 'Master key',
     'wa.amount': 'Amount to withdraw',
     'wa.find': 'Find my notes',
@@ -776,7 +777,11 @@ const I18N = {
     'wa.batch': 'transaction {i} of {n}',
     'wa.success': 'Withdrawn {amt} {token} to {to}. Transaction {tx}.',
     'wa.sepTitle': 'Separate notes',
-    'wa.sepSub': 'Each line is a normal note. Use "One note" withdraw with a different recipient for each to keep payouts unlinked.',
+    'wo.why': 'This is a single note. Its pool and amount are known, so it is withdrawn whole.',
+    'wo.back': 'Use a master key instead',
+    'wa.change': 'Of this, change from QR payments: <b>{amt} {token}</b>.',
+    'wa.others': 'Another <b>{amt} {token}</b> of this key is in the {gen} pools. One transaction uses one generation of pools: withdraw that amount separately.',
+    'wa.sepSub': 'Each line is a normal note. Paste one into the key field above and withdraw it to a different address each time, to keep payouts unlinked.',
     'wa.errRouter': 'This key is for router {addr} on chain {chain}, which this page does not know.',
     'wa.errAmount': 'Enter a whole positive amount.',
     'wa.failed': 'Failed: ',
@@ -902,7 +907,7 @@ const I18N = {
     'wd.s1': 'Загрузить схему', 'wd.s2': 'Найти ваш депозит в сети', 'wd.s3': 'Построить путь в дереве и проверки', 'wd.s4': 'Создать доказательство в браузере', 'wd.s5': 'Проверить доказательство в сети (бесплатно)', 'wd.s6': 'Отправить вывод',
     'wd.loading': 'Загружаю файлы схемы…', 'wd.finding': 'Ищу ваш депозит в сети…', 'wd.proving': 'Создаю доказательство в браузере…', 'wd.checking': 'Проверяю доказательство в сети (бесплатно)…',
     'wd.submitting': 'Отправляю вывод — подтвердите в кошельке…', 'wd.success': 'Вывод выполнен! Транзакция: {tx}', 'status.failed': 'Ошибка: ',
-    'err.poolAddr': 'В ноте неверный адрес пула.', 'err.isMaster': 'Это мастер-ключ, а не нота. Чтобы вывести по нему, откройте Вывод → По сумме и ключу. Чтобы раскрыть или вывести один депозит, откройте По сумме и ключу, нажмите «Показать отдельные ноты» и вставьте сюда одну из них.', 'err.format': 'Неизвестный формат ноты. Ожидается latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>.',
+    'err.poolAddr': 'В ноте неверный адрес пула.', 'err.isMaster': 'Это мастер-ключ, а не нота. Чтобы вывести по нему, откройте «Вывод» и вставьте его там. Чтобы раскрыть один депозит, тоже вставьте ключ там, нажмите «Показать отдельные ноты» и скопируйте одну из них сюда.', 'err.format': 'Неизвестный формат ноты. Ожидается latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>.',
     'err.unknownPool': 'Нота относится к пулу, которого нет в deployments.json (сеть {chain}, {addr}).', 'err.unknownPoolShort': 'Нота относится к пулу, которого нет в deployments.json.',
     'err.oldNote': 'Это нота старого формата (latheon-v4-note). Выберите устаревший пул, в котором она создана.',
     'err.notFound': 'Commitment не найден среди депозитов этого пула. Не тот пул, не та сеть или опечатка в ноте?',
@@ -1014,7 +1019,7 @@ const I18N = {
     'da.fileKey': 'Мастер-ключ',
     'btn.copyKey': 'Копировать ключ',
     'what.key': 'мастер-ключ',
-    'wa.lead': 'Вставьте мастер-ключ и сумму вывода. Страница найдёт ваши ноты, подберёт ровно на эту сумму, докажет каждую в браузере, а роутер выплатит всё одной транзакцией.',
+    'wa.lead': 'Вставьте мастер-ключ (сдача от оплат по QR тоже найдётся) и сумму вывода. Страница найдёт ваши ноты, подберёт ровно на эту сумму, докажет каждую в браузере, а роутер выплатит всё одной транзакцией.',
     'wa.key': 'Мастер-ключ',
     'wa.amount': 'Сумма вывода',
     'wa.find': 'Найти мои ноты',
@@ -1036,7 +1041,11 @@ const I18N = {
     'wa.batch': 'транзакция {i} из {n}',
     'wa.success': 'Выведено {amt} {token} на {to}. Транзакция {tx}.',
     'wa.sepTitle': 'Отдельные ноты',
-    'wa.sepSub': 'Каждая строка — обычная нота. Выводите её режимом «Одна нота» на свой адрес, чтобы выплаты не связывались.',
+    'wo.why': 'Это отдельная нота. Её пул и сумма известны, она выводится целиком.',
+    'wo.back': 'Ввести мастер-ключ',
+    'wa.change': 'Из них сдача от оплат по QR: <b>{amt} {token}</b>.',
+    'wa.others': 'Ещё <b>{amt} {token}</b> этого ключа лежат в пулах {gen}. Одна транзакция берёт ноты из пулов одного поколения: выведите эту сумму отдельно.',
+    'wa.sepSub': 'Каждая строка — обычная нота. Вставляйте их по одной в поле ключа выше и выводите на разные адреса, чтобы выплаты не связывались.',
     'wa.errRouter': 'Ключ для роутера {addr} в сети {chain}, которого эта страница не знает.',
     'wa.errAmount': 'Введите целую положительную сумму.',
     'wa.failed': 'Не удалось: ',
@@ -1162,7 +1171,7 @@ const I18N = {
     'wd.s1': '加载电路', 'wd.s2': '在链上查找您的存款', 'wd.s3': '构建 Merkle 路径并预检查', 'wd.s4': '在浏览器中生成证明', 'wd.s5': '在链上验证证明（免费）', 'wd.s6': '提交取款',
     'wd.loading': '正在加载电路文件…', 'wd.finding': '正在链上查找您的存款…', 'wd.proving': '正在浏览器中生成证明…', 'wd.checking': '正在链上验证证明（免费）…',
     'wd.submitting': '正在提交取款——请在钱包中确认…', 'wd.success': '取款成功！交易：{tx}', 'status.failed': '失败：',
-    'err.poolAddr': '凭证中的资金池地址无效。', 'err.isMaster': '这是主密钥，不是凭证。要用它取款，请打开 取款 → 按金额与密钥。要披露或取出单笔存款，请打开 按金额与密钥，点击“显示单独凭证”，并将其中一张凭证粘贴到这里。', 'err.format': '无法识别的凭证格式。应为 latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>。',
+    'err.poolAddr': '凭证中的资金池地址无效。', 'err.isMaster': '这是主密钥，不是凭证。要用它取款，请打开“取款”并粘贴到那里。要披露单笔存款，也请在那里粘贴主密钥，点击“显示单独凭证”，再将其中一张复制到这里。', 'err.format': '无法识别的凭证格式。应为 latheon-v5:<chainId>:<pool>:<spendKey>:<viewKey>。',
     'err.unknownPool': '此凭证所属的资金池不在 deployments.json 中（网络 {chain}，{addr}）。', 'err.unknownPoolShort': '此凭证所属的资金池不在 deployments.json 中。',
     'err.oldNote': '这是旧格式凭证（latheon-v4-note）。请选择创建它的旧版资金池。',
     'err.notFound': '在此资金池的存款中未找到该 commitment。资金池或网络是否选错，或凭证有输入错误？',
@@ -1274,7 +1283,7 @@ const I18N = {
     'da.fileKey': '主密钥',
     'btn.copyKey': '复制密钥',
     'what.key': '主密钥',
-    'wa.lead': '粘贴主密钥并输入提取金额。页面会找到你的凭证，选出恰好相加的几张，在浏览器中逐张生成证明，路由器再用一笔交易付出。',
+    'wa.lead': '粘贴主密钥（扫码付款的找零也会找到）并输入提取金额。页面会找到你的凭证，选出恰好相加的几张，在浏览器中逐张生成证明，路由器再用一笔交易付出。',
     'wa.key': '主密钥',
     'wa.amount': '提取金额',
     'wa.find': '查找我的凭证',
@@ -1296,7 +1305,11 @@ const I18N = {
     'wa.batch': '第 {i} 笔交易，共 {n} 笔',
     'wa.success': '已提取 {amt} {token} 到 {to}。交易 {tx}。',
     'wa.sepTitle': '单独凭证',
-    'wa.sepSub': '每行都是普通凭证。用“单张凭证”模式分别提到不同地址，付款即不关联。',
+    'wo.why': '这是一张单独的凭证。其资金池和金额已知，将整张取出。',
+    'wo.back': '改用主密钥',
+    'wa.change': '其中扫码付款的找零：<b>{amt} {token}</b>。',
+    'wa.others': '此密钥另有 <b>{amt} {token}</b> 在 {gen} 资金池中。一笔交易只能使用同一代资金池：请单独提取该金额。',
+    'wa.sepSub': '每行都是普通凭证。逐张粘贴到上方的密钥栏，并分别提到不同地址，付款即不关联。',
     'wa.errRouter': '此密钥属于链 {chain} 上的路由器 {addr}，本页不认识它。',
     'wa.errAmount': '请输入正整数金额。',
     'wa.failed': '失败：',
@@ -1761,7 +1774,7 @@ function updatePoolRow() {
   $('poolRow').hidden = any;
   $('poolInfo').style.display = any ? 'none' : '';
   // the banner is about the chosen pool; it says nothing useful where the deposit goes to an open one
-  const dp = depositPool(); $('legacyBanner').classList.toggle('off', !FIXED_DEPOSITS && sel('tab-deposit') && !!dp && !dp.frozen && !dp.legacy);
+  const dp = depositPool(); $('legacyBanner').classList.toggle('off', !FIXED_DEPOSITS && ((sel('tab-deposit') && !!dp && !dp.frozen && !dp.legacy) || (sel('tab-withdraw') && !$('wdAny').hidden)));
 }
 function selectPool(id) { currentPoolId = id; syncPoolControls(); updatePoolUI(); updatePoolRow(); }
 
@@ -1938,6 +1951,7 @@ function syncWithdrawBtn() {
   $('relayRow').hidden = !relay; $('dlRow').hidden = !relay;
   $('relayDelayWrap').hidden = !$('useRelay').checked;
   $('withdrawBtn').disabled = !(signer || (relay && $('useRelay').checked));
+  waWarnings();   // the by-amount form opens first: its relayer row and warnings follow the network too
 }
 
 // ---------- wallet ----------
@@ -2463,6 +2477,7 @@ $('dlCheckBtn').addEventListener('click', () => delayedCall('GET'));
 $('dlCancelBtn').addEventListener('click', () => delayedCall('DELETE'));
 // a pasted V5 note names its network and pool: select them, so the relayer option (and the button) match the note
 $('noteInput').addEventListener('input', () => {
+  if (!FIXED_DEPOSITS && /^latheon-master:/.test($('noteInput').value.trim())) { $('waKey').value = $('noteInput').value.trim(); $('noteInput').value = ''; setWdMode('any'); return; }
   try {
     const n = decodeNote($('noteInput').value); if (n.kind !== 'v5') return;
     const p = findPool(n.chainId, n.address);
@@ -2539,9 +2554,17 @@ function setWdMode(m) {
 }
 $('depMode-fixed').addEventListener('click', () => setDepMode('fixed'));
 $('depMode-any').addEventListener('click', () => setDepMode('any'));
-if (FIXED_DEPOSITS) { $('depModes').hidden = false; setDepMode('fixed'); }
+if (FIXED_DEPOSITS) { $('depModes').hidden = false; setDepMode('fixed'); $('wdModes').hidden = false; $('wdOneBack').hidden = true; setWdMode('one'); }
 $('wdMode-one').addEventListener('click', () => setWdMode('one'));
 $('wdMode-any').addEventListener('click', () => setWdMode('any'));
+// One field for every key: a master key stays here; a single note (deposits made before 30 December 2026, or one line of
+// "Show separate notes") opens the one-note form, which knows its pool and amount. A master key pasted there comes back.
+$('wdOneBackBtn').addEventListener('click', () => { $('noteInput').value = ''; setWdMode('any'); $('waKey').focus(); });
+function openNoteForm(text) {
+  const rec = $('waRecipient').value.trim(); if (rec) $('recipientInput').value = rec;
+  $('noteInput').value = text; $('waKey').value = ''; $('waSep').innerHTML = ''; $('waPlan').innerHTML = ''; waFound = null; syncWaButtons(); hideStatus('waStatus'); hideStatus('withdrawStatus'); $('checkResult').innerHTML = ''; mvShow('one', null);
+  setWdMode('one'); $('noteInput').dispatchEvent(new Event('input'));
+}
 
 // -- deposit preview
 function refreshDepositAny() {
@@ -2678,7 +2701,11 @@ function syncWaButtons() {
 }
 $('waUseRelay').addEventListener('change', () => { $('waRelayDelayWrap').hidden = !$('waUseRelay').checked; syncWaButtons(); waWarnings(); });
 $('waRelayDelay').addEventListener('change', waWarnings);
-$('waKey').addEventListener('input', () => waWarnings());
+$('waKey').addEventListener('input', () => {
+  const v = $('waKey').value.trim();
+  if (/^latheon-(v5|v4-note):/.test(v)) { let ok = false; try { decodeNote(v); ok = true; } catch (e) { /* not complete yet */ } if (ok) { openNoteForm(v); return; } }
+  waWarnings();
+});
 // Deposits of a router's four pools by commitment. A commitment does not depend on the pool, so anyone can deposit a copy
 // of someone's commitment into another pool (a gift: the owner's keys spend it too). Every pool that holds it is kept, not
 // only the last one scanned, so a copy cannot hide the real note (internal review of 25 November 2026, finding C-1).
@@ -2688,23 +2715,49 @@ function hitsByCommitment(deps) {
   deps.forEach((list, pi) => list.forEach((d) => { const h = m.get(d.commitment) || []; if (!h.some((x) => x.pi === pi)) h.push({ pi, leafIndex: d.leafIndex }); m.set(d.commitment, h); }));
   return m;
 }
-async function waScan(st) {
+// The change of a QR payment (Latheon Pay) is kept under master keys made from the wallet's own one: number k is
+// keccak256("latheon.pay.change", master, k), the same as pay/src/wallet.js. So the key of a deposit finds its change too.
+const CHANGE_GAP = 20, CHANGE_NOTES = 32;   // numbers looked at after the last one found; most notes one deposit can have
+const changeMaster = (master, k) => BigInt(ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(['string', 'uint256', 'uint256'], ['latheon.pay.change', master, k]))) % FIELD_SIZE;
+// Unspent and spent notes of a master key in the pools of `routers`. Change is looked for only in V8 and V8.1 pools.
+// Returns one list per router. A key can have money in both generations: Pay spends V8 notes and leaves the change in V8.
+function keyNotes(mk, routers, depsOf) {
+  const maps = depsOf.map(hitsByCommitment), out = routers.map(() => []);
+  const add = (master, limit, change) => {
+    let first = false;
+    for (let i = 0; i < limit; i++) {
+      const k = deriveNoteKeys(poseidon4, master, mk.chainId, i); let hit = false;
+      routers.forEach((router, ri) => {
+        for (const h of maps[ri].get(commitFor(router.version, k.spendKey, k.viewKey)) || []) {
+          hit = true; const pool = router.pools[h.pi];
+          out[ri].push({ index: i, change, pi: h.pi, leafIndex: h.leafIndex, value: pool.amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(pool, k.spendKey, k.viewKey) });
+        }
+      });
+      if (i === 0) first = hit;
+      if (change && !hit) break;   // the notes of one change are numbered without gaps
+    }
+    return first;
+  };
+  add(mk.master, MASTER_SCAN_LIMIT, false);
+  if (isV8(routers[0].version)) for (let k = 0, last = -1; k <= last + CHANGE_GAP; k++) if (add(changeMaster(mk.master, k), CHANGE_NOTES, true)) last = k;
+  return out;
+}
+async function waScan(st, target) {
   const mk = parseMasterKey($('waKey').value);
   const router = ROUTERS.find((r) => r.net.chainId === mk.chainId && r.address.toLowerCase() === mk.router.toLowerCase());
   if (!router) throw new Error(t('wa.errRouter', { addr: short(mk.router), chain: mk.chainId }));
   const rp = readProvider(router.net);
   st.go(0);
-  const deps = await Promise.all(router.pools.map((p) => fetchDeposits(p, true)));
+  // the router the key names, then the other V8 generation of the same token, where change can be
+  const routers = [router, ...(isV8(router.version) ? routersOf(router.network, router.token).filter((r) => r !== router && isV8(r.version)) : [])];
+  const depsOf = await Promise.all(routers.map((r) => Promise.all(r.pools.map((p) => fetchDeposits(p, true)))));
   st.go(1);
-  const byCommit = hitsByCommitment(deps);
-  const found = [];
-  for (let i = 0; i < MASTER_SCAN_LIMIT; i++) {
-    const k = deriveNoteKeys(poseidon4, mk.master, mk.chainId, i);
-    for (const hit of byCommit.get(commitFor(router.version, k.spendKey, k.viewKey)) || []) found.push({ index: i, pi: hit.pi, leafIndex: hit.leafIndex, value: router.pools[hit.pi].amount, spendKey: k.spendKey, viewKey: k.viewKey, nullifierHash: nullifierOf(router.pools[hit.pi], k.spendKey, k.viewKey) });
-  }
-  const isSpentNow = spentLookup();
-  await Promise.all(found.map((n) => isSpentNow(router.pools[n.pi], n.nullifierHash).then((x) => { n.spent = x; })));
-  return { router, mk, found, deps, rp };
+  const lists = keyNotes(mk, routers, depsOf), isSpentNow = spentLookup();
+  await Promise.all(lists.flatMap((l, ri) => l.map((n) => isSpentNow(routers[ri].pools[n.pi], n.nullifierHash).then((x) => { n.spent = x; }))));
+  const sets = routers.map((r, i) => ({ router: r, mk, found: lists[i], deps: depsOf[i], rp })), left = (x) => x.found.filter((n) => !n.spent);
+  // One transaction uses one router: the first that can pay the amount exactly, else the first that has anything left.
+  const use = (target && sets.find((x) => selectNotes(left(x), target).chosen)) || sets.find((x) => left(x).length) || sets.find((x) => x.found.length) || sets[0];
+  return Object.assign(use, { others: sets.filter((x) => x !== use && left(x).length) });
 }
 function waAmount() {
   const txt = $('waAmount').value.trim();
@@ -2717,7 +2770,9 @@ function waRenderPlan(sc, target) {
   if (!sc.found.length) { box.innerHTML = '<div class="status err">' + esc(t('wa.none')) + '</div>'; return null; }
   const denoms = sc.router.pools.map((p) => p.amount);
   const counts = denoms.map((d) => unspent.filter((n) => n.value === d).length);
-  let html = '<div class="status info">' + th('wa.found', { n: unspent.length, total, token: tok, parts: partsText(counts, denoms) || '—', spent }) + '</div>';
+  let html = '<div class="status info">' + th('wa.found', { n: unspent.length, total, token: tok, parts: partsText(counts, denoms) || '—', spent }) +
+    (unspent.some((n) => n.change) ? '<br>' + th('wa.change', { amt: unspent.filter((n) => n.change).reduce((x, n) => x + n.value, 0), token: tok }) : '') +
+    (sc.others || []).map((o) => '<br>' + th('wa.others', { amt: o.found.filter((n) => !n.spent).reduce((x, n) => x + n.value, 0), token: tok, gen: o.router.generation.toUpperCase(), here: sc.router.generation.toUpperCase() })).join('') + '</div>';
   let plan = null;
   if (target) {
     plan = selectNotes(unspent, target);
@@ -2735,7 +2790,7 @@ $('waFindBtn').addEventListener('click', async () => {
   const st = Steps('waSteps', ['wa.s1', 'wa.s2', 'wa.s3']);
   try {
     let target = null; if ($('waAmount').value.trim()) target = waAmount();
-    const sc = await waScan(st);
+    const sc = await waScan(st, target);
     st.go(2);
     const plan = waRenderPlan(sc, target);
     st.done();
@@ -2825,7 +2880,7 @@ $('waGoBtn').addEventListener('click', async () => {
   try {
     const target = waAmount();
     const recipient = ethers.getAddress($('waRecipient').value.trim());
-    const sc = await waScan(st);
+    const sc = await waScan(st, target);
     st.go(2);
     const plan = waRenderPlan(sc, target);
     if (!plan || !plan.chosen) throw new Error(t('wa.noplanShort'));

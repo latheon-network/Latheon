@@ -33,6 +33,8 @@ const D = {
   'This key belongs to another network': ['Этот ключ от другой сети', '此密钥属于另一个网络'],
   'Private money': ['Приватные деньги', '隐私余额'],
   'Looking for your money…': ['Ищем ваши деньги…', '正在查找您的余额…'],
+  'Key …{0}: {1} LTH': ['Ключ …{0}: {1} LTH', '密钥 …{0}：{1} LTH'],
+  'Single notes: {0} LTH': ['Отдельные ноты: {0} LTH', '单张票据：{0} LTH'],
   'No notes': ['Нот нет', '没有票据'],
   'Scan to pay': ['Сканировать и оплатить', '扫码付款'],
   'Or open the shop’s QR code with the camera of the phone.': ['Или откройте QR-код магазина камерой телефона.', '或用手机相机打开商家的二维码。'],

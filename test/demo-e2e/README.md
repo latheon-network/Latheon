@@ -70,6 +70,8 @@ DEMO=/path/to/demo node router-e2e.js
 
 It is a local test, not a replacement for a run with a real wallet. That was also done: see `STATUS.md`.
 
+The V8 runs make the change notes of a QR payment with Latheon Pay's own code (`pay/src/wallet.js`), so run `npm install` in `pay/` once as well.
+
 ## What `native-e2e.js` checks
 
 For a network whose gas coin is the pooled token (`LatheonShieldedPoolV5Native`, `LatheonDistributionPoolNative`; in

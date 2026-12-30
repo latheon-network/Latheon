@@ -2,7 +2,7 @@
 // The buyer's side: find private notes, choose them for a price, make the change notes and the proofs.
 const { Contract, Interface, Wallet, keccak256, AbiCoder, toBeHex } = require('ethers');
 const { findNotes, planDeposit } = require('../../sdk/src/router');
-const { deriveNotes, parseMasterKey, formatMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
+const { deriveNotes, parseMasterKey, formatMasterKey, isNote, isMasterKey, decodeNote } = require('../../sdk/src/notes');
 const { fetchDeposits, fetchSpent, buildTreeLevels, getMerklePath } = require('../../sdk/src/merkleTree');
 const { buildWithdrawInput, checkWithdrawBinding } = require('../../sdk/src/prove');
 const { computeZeroCascade, contextOf, commitmentFor, nullifierFor, FIELD } = Object.assign({ FIELD: require('../../sdk/src/constants').FIELD_SIZE }, require('../../sdk/src/poseidon'));
@@ -34,9 +34,9 @@ async function scan(provider, router, keys, opts = {}) {
   // Change numbers are counted over all generations (known), so that one number is never used twice.
   const known = opts.known || knownIn([{ deposits }]);
   const notes = [], nextChange = {}, seen = new Set();
-  const add = async (text) => {
+  const add = async (text, key) => {
     const r = await findNotes(provider, router, text, { deposits, spent, anyRouter: true });
-    for (const n of r.notes) { const id = n.poolIndex + ':' + n.nullifierHash; if (!seen.has(id)) { seen.add(id); notes.push(n); } }
+    for (const n of r.notes) { const id = n.poolIndex + ':' + n.nullifierHash; if (!seen.has(id)) { seen.add(id); notes.push({ ...n, key }); } }
   };
   for (const text of keys) {
     if (isNote(text)) {   // one note of a fixed pool; it has no change of its own (change goes to the first master key)
@@ -44,15 +44,15 @@ async function scan(provider, router, keys, opts = {}) {
       if (d.chainId !== router.net.chainId || pi < 0) continue;   // a note of the other generation
       const pool = router.pools[pi], commitment = commitmentFor(router.version, d.spendKey, d.viewKey), hit = deposits[pi].find((x) => x.commitment === commitment); if (!hit) continue;
       const nullifierHash = nullifierFor(pool, d.spendKey, d.viewKey), id = pi + ':' + nullifierHash; if (seen.has(id)) continue; seen.add(id);
-      notes.push({ poolIndex: pi, pool, leafIndex: hit.leafIndex, spendKey: d.spendKey, viewKey: d.viewKey, commitment, nullifierHash, note: text, spent: spent[pi].has(nullifierHash) }); continue;
+      notes.push({ poolIndex: pi, pool, leafIndex: hit.leafIndex, spendKey: d.spendKey, viewKey: d.viewKey, commitment, nullifierHash, note: text, key: null, spent: spent[pi].has(nullifierHash) }); continue;
     }
     const mk = parseMasterKey(text); if (mk.chainId !== router.net.chainId) throw new Error('This key belongs to another network');
-    await add(text);
+    await add(text, text);
     let last = -1;
     for (let k = 0; k <= last + CHANGE_GAP; k++) {
       const m = changeMaster(mk.master, k);
       if (!known.has(deriveNotes(m, mk.chainId, 1, router.version)[0].commitment)) continue;
-      last = k; await add(formatMasterKey(mk.chainId, router.address, m));
+      last = k; await add(formatMasterKey(mk.chainId, router.address, m), text);
     }
     nextChange[text] = last + 1;
   }
@@ -66,6 +66,17 @@ async function scanAll(provider, sets, keys, opts = {}) {
   const reads = await Promise.all(sets.map((s) => readPools(provider, s.router, opts))), known = knownIn(reads);
   const states = []; for (let i = 0; i < sets.length; i++) states.push(await scan(provider, sets[i].router, keys, { read: reads[i], known }));
   return { sets, states, unspent: states.flatMap((s) => s.unspent), nextChange: states[0].nextChange, balance: states.reduce((s, x) => s + x.balance, 0), most: Math.max(...states.map((s) => s.balance)) };
+}
+/** The wallet's key that keeps the change: the one whose notes pay the most of it, so that the key of a deposit always finds
+ *  what is left of it. Single notes have no change of their own: then it is the first master key. */
+function keyForChange(notes, keys) {
+  const paid = new Map(); for (const n of notes) if (n.key) paid.set(n.key, (paid.get(n.key) || 0) + n.pool.amount);
+  return [...paid].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || keys.find(isMasterKey);
+}
+/** Unspent money by key, in the wallet's order: [[key, amount], ...]; single notes together under null. */
+function byKey(unspent, keys) {
+  const m = new Map(keys.filter(isMasterKey).map((k) => [k, 0])); for (const n of unspent) m.set(n.key, (m.get(n.key) || 0) + n.pool.amount);
+  return [...m];
 }
 /** Which generation pays: the oldest one that can, so old money is used up first. Null when none can alone. */
 function choosePayment(all, price) {
@@ -119,4 +130,4 @@ async function buildPayment({ provider, router, payRouter, v = 1, order, state, 
   const data = new Interface(abiOf(v)).encodeFunctionData('pay', [items, [order.merchant, order.price, order.salt], toBeHex(total), commitments, ...(payerKey ? [payerKey] : [])]);
   return { data, used: pick.notes, sum: pick.sum, change: pick.change, commitments, payerKey };
 }
-module.exports = { scan, scanAll, choosePayment, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };
+module.exports = { scan, scanAll, keyForChange, byKey, choosePayment, chooseNotes, buildPayment, changeMaster, payerKeyFor, payInterface };
