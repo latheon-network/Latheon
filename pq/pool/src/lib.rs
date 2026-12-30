@@ -12,10 +12,11 @@ pub mod hash;
 pub mod host;
 pub mod hybrid;
 pub mod hybrid_fast;
+pub mod hybrid_pay;
 pub mod hybrid_registry;
 pub mod hybrid_router;
 pub mod pool;
 pub mod registry;
 
-#[cfg(all(target_arch = "wasm32", any(feature = "pool", feature = "registry", feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")))]
+#[cfg(all(target_arch = "wasm32", any(feature = "pool", feature = "registry", feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router", feature = "hybrid-pay")))]
 mod wasm;

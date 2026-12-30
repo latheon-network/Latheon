@@ -419,3 +419,13 @@ Checked on chain, besides everything in the runs above:
   32 `PayoutOwed` events, `owed` of each recipient one denomination, batch done; nothing stays locked.
 
 Nothing found that does not match the specification.
+
+## V9 step 4: payments (`src/hybrid_pay.rs`)
+
+Design: [`docs/pq-payments-v3-design.md`](../../docs/pq-payments-v3-design.md). A relayer claims the buyer's notes on the
+fast path with this contract as the recipient, and the same total becomes new notes in one transaction. The pool gained
+`setOperator`, so the contract can claim in the relayer's name; it checks that the relayer itself is calling.
+Native tests: `cargo test --release --test hybrid` (56 in all, 8 for payments). Sizes on 30 December 2026: hybrid pool
+65,300 bytes wasm, 23,730 brotli; payment contract 20,252 and 8,176. The run on local Nitro
+(`../sdk/test/e2e-hybrid-pay.mjs`) is written and not done yet, so there is no gas figure. Not reviewed, not audited,
+not deployed, not for real funds.

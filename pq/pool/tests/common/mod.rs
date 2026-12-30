@@ -5,7 +5,7 @@ use latheon_pq::{DEFAULT, Statement, Witness, codec, encode, prove_proof};
 use latheon_pq_pool::abi::{self, Args, error_text, word_address, word_u64};
 use latheon_pq_pool::hash::{D, DEPTH, Digest, TAG_NODE, ZEROS, hash};
 use latheon_pq_pool::host::{Address, Host, Word};
-use latheon_pq_pool::{hybrid, hybrid_registry, hybrid_router, pool, registry};
+use latheon_pq_pool::{hybrid, hybrid_pay, hybrid_registry, hybrid_router, pool, registry};
 use p3_field::PrimeCharacteristicRing;
 use std::collections::HashMap;
 
@@ -30,6 +30,7 @@ pub enum Code {
     Hybrid,
     HybridRegistry,
     HybridRouter,
+    HybridPay,
     /// Stand-in for the V8.1 Groth16 verifier: accepts exactly the proofs made by `classic_mock_proof` for the
     /// public signals it is given, so a wrong order or binding of the public signals is refused.
     ClassicVerifier,
@@ -150,7 +151,7 @@ impl World {
         let reentrant = self.stack.contains(&to);
         self.stack.push(to);
         let r = match code {
-            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry | Code::HybridRouter => {
+            Code::Pool | Code::Registry | Code::Hybrid | Code::HybridRegistry | Code::HybridRouter | Code::HybridPay => {
                 let mut ctx = Ctx {
                     w: self,
                     this: to,
@@ -163,6 +164,7 @@ impl World {
                     Code::Registry => registry::run(&mut ctx, data),
                     Code::Hybrid => hybrid::run(&mut ctx, data),
                     Code::HybridRouter => hybrid_router::run(&mut ctx, data),
+                    Code::HybridPay => hybrid_pay::run(&mut ctx, data),
                     _ => hybrid_registry::run(&mut ctx, data),
                 }
             }

@@ -1340,6 +1340,8 @@ fn fast_path_selectors() {
         ("fund()", fast::sel::FUND),
         ("unfund(uint256)", fast::sel::UNFUND),
         ("claimBatch(bytes,bool)", fast::sel::CLAIM_BATCH),
+        ("setOperator(address,bool)", fast::sel::SET_OPERATOR),
+        ("isOperator(uint256,address)", fast::sel::IS_OPERATOR),
         ("challenge(uint256,bytes,uint256,uint8)", fast::sel::CHALLENGE),
         ("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)", fast::sel::DEFEND),
         ("expire(uint256,bytes,uint256)", fast::sel::EXPIRE),
@@ -1841,4 +1843,403 @@ fn a_challenger_that_refuses_the_coin_does_not_freeze_the_batch() {
     finalize(&mut w, b, &claims).unwrap();
     assert_eq!(settled(&mut w, b), (1, 3));
     assert_eq!(w.balance(&addr(RECIPIENT)), DENOM);
+}
+
+// ---------- Payments V3 (V9 step 4, docs/pq-payments-v3-design.md) ----------
+
+use latheon_pq_pool::hybrid_pay as hp;
+
+const PAY: u8 = 0x70;
+
+/// Four pools (100, 50, 10, 1) with the fast path on, the payment contract, and a relayer (index 1 in every pool) with
+/// stake and vault that made the contract its operator.
+fn pay_world() -> World {
+    let mut w = router_world();
+    for (s, v) in [(hr::SLOT_BOND_C, BOND_C), (hr::SLOT_BOND_B, BOND_B), (hr::SLOT_BOND_M, BOND_M)] {
+        w.s.storage.insert((addr(HREG), word_u64(s)), u128_word(v));
+    }
+    let mut slots = vec![(hp::SLOT_COUNT, word_u64(4))];
+    for (i, p) in ROUTER_POOLS.iter().enumerate() {
+        slots.push((hp::SLOT_POOLS + i as u64, word_address(&addr(*p))));
+        for s in [fast::SLOT_W, fast::SLOT_D] {
+            w.s.storage.insert((addr(*p), word_u64(s)), word_u64(WIN));
+        }
+    }
+    w.deploy(addr(PAY), Code::HybridPay, &slots);
+    for who in [RELAYER, WATCHER, OTHER_RELAYER] {
+        w.fund(&addr(who), 10_000 * DENOM);
+    }
+    for (p, d) in ROUTER_POOLS.iter().zip(ROUTER_DENOMS) {
+        let mut c = sel("registerRelayer(string)");
+        c.extend(word_u64(0x20));
+        c.extend(abi_bytes(b"https://relayer.example/"));
+        w.call(addr(RELAYER), addr(*p), 0, &c).unwrap();
+        w.call(addr(RELAYER), addr(*p), 50 * DENOM, &sel("stake()")).unwrap();
+        w.call(addr(RELAYER), addr(*p), 10 * d, &sel("fund()")).unwrap();
+        set_operator(&mut w, RELAYER, *p, PAY, true).unwrap();
+    }
+    w
+}
+
+/// Deposits one note into one of the four pools.
+fn coin_in(w: &mut World, pool: u8, n: &HNote) {
+    let d = ROUTER_DENOMS[ROUTER_POOLS.iter().position(|&p| p == pool).unwrap()];
+    w.call(addr(USER), addr(pool), d, &deposit_call(&n.classic, &n.pq.commitment())).unwrap();
+}
+
+fn set_operator(w: &mut World, from: u8, pool: u8, who: u8, on: bool) -> Result<Vec<u8>, Vec<u8>> {
+    let mut c = sel("setOperator(address,bool)");
+    c.extend(word_address(&addr(who)));
+    c.extend(word_bool(on));
+    w.call(addr(from), addr(pool), 0, &c)
+}
+
+fn out(pool: u8, n: &HNote) -> Vec<u8> {
+    let mut v = vec![pool];
+    v.extend(n.classic);
+    n.pq.commitment().iter().for_each(|x| v.extend(x.to_be_bytes()));
+    assert_eq!(v.len(), hp::OUT_BYTES);
+    v
+}
+
+fn later(o: &[u8]) -> Vec<u8> {
+    let mut v = vec![o[0]];
+    v.extend(keccak(o));
+    v
+}
+
+fn outputs_hash(shown: &[Vec<u8>], rest: &[Vec<u8>]) -> Word {
+    keccak(&shown.iter().chain(rest).flat_map(|o| later(o)).collect::<Vec<u8>>())
+}
+
+/// The reference as a wallet computes it.
+fn pay_ref(w: &World, outputs: &Word, payer: &Word) -> [u8; 16] {
+    let mut b = [0u8; 32].to_vec();
+    b[..14].copy_from_slice(b"latheon.pay.v3");
+    b.extend(word_u64(w.chain_id));
+    b.extend(word_address(&addr(PAY)));
+    b.extend(outputs);
+    b.extend(payer);
+    keccak(&b)[..16].try_into().unwrap()
+}
+
+/// A claim with its pool index for note `n` (the nullifiers as its proofs would show them).
+fn pay_claim(w: &World, pool: u8, n: &HNote, reference: [u8; 16]) -> Vec<u8> {
+    let ctx = from_f(&latheon_pq::encode::ctx(w.chain_id, &addr(ROUTER_POOLS[pool as usize])));
+    let mut c = vec![pool];
+    c.extend(pq_key(&n.pq.nullifier(&ctx)));
+    c.extend(classic_key(&n.classic_null));
+    c.extend(0u32.to_be_bytes());
+    c.extend(addr(PAY));
+    c.extend(0u32.to_be_bytes());
+    c.extend(1u16.to_be_bytes());
+    c.extend(reference);
+    assert_eq!(c.len(), hp::IN_BYTES);
+    c
+}
+
+fn pay_call(claims: &[u8], shown: &[Vec<u8>], rest: &[Vec<u8>], payer: &Word) -> Vec<u8> {
+    let parts = [claims.to_vec(), shown.concat(), rest.iter().flat_map(|o| later(o)).collect()];
+    let mut v = sel("pay(bytes,bytes,bytes,bytes32)");
+    let mut off = 0x80;
+    for p in &parts {
+        v.extend(word_u64(off));
+        off += 32 + (p.len() as u64).div_ceil(32) * 32;
+    }
+    v.extend(payer);
+    parts.iter().for_each(|p| v.extend(abi_bytes(p)));
+    v
+}
+
+const PAYER: Word = [0x77; 32];
+
+/// Pays with `ins` (pool index, note) into the outputs, sent by the relayer.
+fn pay(w: &mut World, ins: &[(u8, &HNote)], shown: &[Vec<u8>], rest: &[Vec<u8>]) -> Result<Vec<u8>, Vec<u8>> {
+    let r = pay_ref(w, &outputs_hash(shown, rest), &PAYER);
+    let claims: Vec<u8> = ins.iter().flat_map(|(p, n)| pay_claim(w, *p, n, r)).collect();
+    w.call(addr(RELAYER), addr(PAY), 0, &pay_call(&claims, shown, rest, &PAYER))
+}
+
+fn complete(w: &mut World, from: u8, outs: &[Vec<u8>]) -> Result<Vec<u8>, Vec<u8>> {
+    let mut c = sel("complete(bytes)");
+    c.extend(word_u64(0x20));
+    c.extend(abi_bytes(&outs.concat()));
+    w.call(addr(from), addr(PAY), 0, &c)
+}
+
+fn output_state(w: &mut World, o: &[u8]) -> u64 {
+    let mut c = sel("outputState(bytes32)");
+    c.extend(keccak(o));
+    Args { data: &w.call(addr(USER), addr(PAY), 0, &c).unwrap() }.u64(0).unwrap()
+}
+
+/// A payment of 37 from a note of 50: 3x10 + 7x1 for the shop, 1x10 + 3x1 change, in mixed order.
+fn order_37(seed: u64) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    let shop: Vec<Vec<u8>> = (0..10).map(|i| out(if i < 3 { 2 } else { 3 }, &hnote(seed + i))).collect();
+    let change: Vec<Vec<u8>> = (0..4).map(|i| out(if i < 1 { 2 } else { 3 }, &hnote(seed + 50 + i))).collect();
+    (shop, change)
+}
+
+#[test]
+fn pay_selectors_and_reference() {
+    for (sig, s) in [
+        ("pay(bytes,bytes,bytes,bytes32)", hp::sel::PAY),
+        ("complete(bytes)", hp::sel::COMPLETE),
+        ("reference(bytes32,bytes32)", hp::sel::REFERENCE),
+        ("outputState(bytes32)", hp::sel::OUTPUT_STATE),
+        ("pools(uint256)", hp::sel::POOLS),
+        ("poolCount()", hp::sel::POOL_COUNT),
+    ] {
+        assert_eq!(sel(sig), s.to_vec(), "{sig}");
+    }
+    let mut w = pay_world();
+    let mut c = sel("reference(bytes32,bytes32)");
+    c.extend([5; 32]);
+    c.extend(PAYER);
+    let got = w.call(addr(USER), addr(PAY), 0, &c).unwrap();
+    assert_eq!(got[..16], pay_ref(&w, &[5; 32], &PAYER));
+    assert_eq!(got[16..], [0; 16]);
+}
+
+#[test]
+fn a_payment_turns_notes_into_the_shops_notes_and_change() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    coin_in(&mut w, ROUTER_POOLS[1], &coin);
+    let (shop, change) = order_37(100);
+    let mut all = [change.clone(), shop.clone()].concat();
+    all.rotate_left(6);
+    let vault = 10 * ROUTER_DENOMS[1];
+    pay(&mut w, &[(1, &coin)], &all, &[]).unwrap();
+    assert_eq!((next_index(&mut w, ROUTER_POOLS[2]), next_index(&mut w, ROUTER_POOLS[3])), (4, 10));
+    assert_eq!(w.balance(&addr(PAY)), 0);
+    assert_eq!(w.balance(&addr(ROUTER_POOLS[2])), 40 * UNIT + 50 * DENOM + 10 * ROUTER_DENOMS[2]);
+    // The relayer fronted 50 and gets it back after the window.
+    let mut c = sel("relayer(uint256)");
+    c.extend(word_u64(1));
+    let v = w.call(addr(USER), addr(ROUTER_POOLS[1]), 0, &c).unwrap();
+    assert_eq!(v[96..128], u128_word(vault - 50 * UNIT));
+    assert!(all.iter().all(|o| o[0] < 4) && output_state(&mut w, &shop[0]) == hp::OUT_DONE);
+    // The event names the payment, not the price or the shop.
+    let (at, topics, data) = w.s.logs.last().unwrap().clone();
+    assert_eq!(at, addr(PAY));
+    assert_eq!(topics[0], keccak(hp::EVENT_PAYMENT));
+    assert_eq!(topics[1][..16], pay_ref(&w, &outputs_hash(&all, &[]), &PAYER));
+    assert_eq!(data, [PAYER, [0; 32]].concat());
+}
+
+#[test]
+fn an_order_is_paid_once() {
+    let mut w = pay_world();
+    let (a, b) = (hnote(1), hnote(2));
+    coin_in(&mut w, ROUTER_POOLS[1], &a);
+    coin_in(&mut w, ROUTER_POOLS[1], &b);
+    let (shop, change) = order_37(100);
+    let (_, change2) = order_37(300);
+    pay(&mut w, &[(1, &a)], &[shop.clone(), change].concat(), &[]).unwrap();
+    // Another wallet, other change, the same order: refused, also when the shop's outputs are left for later.
+    assert_eq!(err(pay(&mut w, &[(1, &b)], &[shop.clone(), change2.clone()].concat(), &[])), "Output already used");
+    assert_eq!(err(pay(&mut w, &[(1, &b)], &change2, &shop)), "Output already used");
+    // Through another payment contract, which knows nothing of the first: the pool refuses the commitment.
+    let slots: Vec<(u64, Word)> = (0..5).map(|i| (i, w.s.storage[&(addr(PAY), word_u64(i))])).collect();
+    w.deploy(addr(PAY + 1), Code::HybridPay, &slots);
+    set_operator(&mut w, RELAYER, ROUTER_POOLS[1], PAY + 1, true).unwrap();
+    let outs = [shop, change2].concat();
+    let mut r = [0u8; 32].to_vec();
+    r[..14].copy_from_slice(b"latheon.pay.v3");
+    r.extend([word_u64(w.chain_id), word_address(&addr(PAY + 1)), outputs_hash(&outs, &[]), PAYER].concat());
+    let mut claim = pay_claim(&w, 1, &b, keccak(&r)[..16].try_into().unwrap());
+    claim[37..57].copy_from_slice(&addr(PAY + 1));
+    let call = pay_call(&claim, &outs, &[], &PAYER);
+    assert_eq!(err(w.call(addr(RELAYER), addr(PAY + 1), 0, &call)), "Classic commitment already in this pool");
+    assert_eq!(w.balance(&addr(PAY + 1)), 0);
+}
+
+#[test]
+fn outputs_left_for_later_are_completed_by_anyone_and_only_there() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    coin_in(&mut w, ROUTER_POOLS[1], &coin);
+    let (shop, change) = order_37(100);
+    pay(&mut w, &[(1, &coin)], &shop, &change).unwrap();
+    assert_eq!(w.balance(&addr(PAY)), 13 * UNIT);
+    assert_eq!(output_state(&mut w, &change[0]), hp::OUT_WAITING);
+    // Nothing but the exact outputs, whole or in parts, by anyone, once.
+    assert_eq!(err(complete(&mut w, ATTACKER, &[out(2, &hnote(999))])), "Not a waiting output");
+    assert_eq!(err(complete(&mut w, ATTACKER, &[change[0].clone(), change[0].clone()])), "Not a waiting output");
+    assert_eq!(err(complete(&mut w, ATTACKER, &[change[0].clone(), shop[0].clone()])), "Not a waiting output");
+    complete(&mut w, ATTACKER, &change[1..]).unwrap();
+    assert_eq!(w.balance(&addr(PAY)), 10 * UNIT);
+    let mut p = sel("setDepositsPaused(bool)");
+    p.extend(word_bool(true));
+    w.call(addr(GUARDIAN), addr(ROUTER_POOLS[2]), 0, &p).unwrap();
+    assert_eq!(err(complete(&mut w, USER, &change[..1])), "Deposits paused"); // stays waiting
+    let n = p.len();
+    p[n - 1] = 0;
+    w.call(addr(GUARDIAN), addr(ROUTER_POOLS[2]), 0, &p).unwrap();
+    complete(&mut w, USER, &change[..1]).unwrap();
+    assert_eq!(err(complete(&mut w, USER, &change[..1])), "Not a waiting output");
+    assert_eq!(w.balance(&addr(PAY)), 0);
+}
+
+#[test]
+fn several_notes_from_several_pools() {
+    let mut w = pay_world();
+    let ns = notes(1, 4);
+    for (n, p) in ns.iter().zip([0, 0, 1, 3]) {
+        coin_in(&mut w, ROUTER_POOLS[p], n);
+    }
+    let ins = [(0, &ns[0]), (0, &ns[1]), (1, &ns[2]), (3, &ns[3])];
+    let outs = [out(0, &hnote(100)), out(0, &hnote(101)), out(1, &hnote(102)), out(3, &hnote(103))];
+    let unsorted = [ins[2], ins[0], ins[1], ins[3]];
+    assert_eq!(err(pay(&mut w, &unsorted, &outs, &[])), "Claims must be sorted by pool");
+    assert_eq!(err(pay(&mut w, &[ins[0], ins[0], ins[2], ins[3]], &outs, &[])), "Duplicate classic key");
+    pay(&mut w, &ins, &outs, &[]).unwrap();
+    assert_eq!(err(pay(&mut w, &ins[3..], &[out(3, &hnote(200))], &[])), "Classic key not free");
+}
+
+#[test]
+fn pay_refusals_change_nothing() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    coin_in(&mut w, ROUTER_POOLS[1], &coin);
+    let (shop, change) = order_37(100);
+    let all = [shop.clone(), change.clone()].concat();
+    let r = pay_ref(&w, &outputs_hash(&all, &[]), &PAYER);
+    let good = pay_claim(&w, 1, &coin, r);
+    let before = w.s.clone();
+    let mut send = |from: u8, value: u128, data: Vec<u8>| err(w.call(addr(from), addr(PAY), value, &data));
+    let with = |at: usize, bytes: &[u8]| {
+        let mut c = good.clone();
+        c[at..at + bytes.len()].copy_from_slice(bytes);
+        c
+    };
+    // The outputs, their order and the payer key are what the buyer's proofs are made for.
+    let mut swapped = all.clone();
+    swapped[13] = out(3, &hnote(999));
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &swapped, &[], &PAYER)), "Claim is for another payment");
+    let mut order = all.clone();
+    order.swap(0, 1);
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &order, &[], &PAYER)), "Claim is for another payment");
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &all, &[], &[1; 32])), "Claim is for another payment");
+    assert_eq!(send(RELAYER, 0, pay_call(&with(37, &addr(ATTACKER)), &all, &[], &PAYER)), "Claim pays someone else");
+    assert_eq!(send(RELAYER, 0, pay_call(&with(57, &1u32.to_be_bytes()), &all, &[], &PAYER)), "A payment has no fee");
+    assert_eq!(send(RELAYER, 0, pay_call(&with(61, &2u16.to_be_bytes()), &all, &[], &PAYER)), "Not this relayer");
+    // Only the relayer itself can spend its vault through the contract.
+    assert_eq!(send(OTHER_RELAYER, 0, pay_call(&good, &all, &[], &PAYER)), "Not this relayer");
+    // Value in = value out.
+    let short = &all[..13];
+    let c = pay_claim(&World::new(), 1, &coin, {
+        let mut b = [0u8; 32].to_vec();
+        b[..14].copy_from_slice(b"latheon.pay.v3");
+        b.extend([word_u64(CHAIN), word_address(&addr(PAY)), outputs_hash(short, &[]), PAYER].concat());
+        keccak(&b)[..16].try_into().unwrap()
+    });
+    assert_eq!(send(RELAYER, 0, pay_call(&c, short, &[], &PAYER)), "The outputs do not add up to the notes");
+    // Shapes.
+    let twice = [all.clone(), vec![all[0].clone()]].concat();
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &twice, &[], &PAYER)), "Output already used");
+    assert_eq!(send(RELAYER, 0, pay_call(&[], &all, &[], &PAYER)), "Between 1 and 32 notes");
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &[], &[], &PAYER)), "Between 1 and 64 outputs");
+    assert_eq!(send(RELAYER, 0, pay_call(&good[..78], &all, &[], &PAYER)), "Bad calldata");
+    let mut x = out(0, &hnote(5));
+    x[0] = 4;
+    assert_eq!(send(RELAYER, 0, pay_call(&good, &[x], &[], &PAYER)), "Unknown pool");
+    let mut call = pay_call(&good, &all, &[], &PAYER);
+    call.extend([0; 32]);
+    assert_eq!(send(RELAYER, 0, call), "Bad calldata");
+    assert_eq!(send(RELAYER, 1, pay_call(&good, &all, &[], &PAYER)), "Not payable");
+    assert_eq!(send(USER, 1, vec![]), "Not payable");
+    assert_eq!(w.s.storage, before.storage);
+    assert_eq!(w.s.balances, before.balances);
+    // Without the operator's right, and with too little in the vault.
+    set_operator(&mut w, RELAYER, ROUTER_POOLS[1], PAY, false).unwrap();
+    assert_eq!(err(pay(&mut w, &[(1, &coin)], &all, &[])), "Not a registered relayer");
+    set_operator(&mut w, RELAYER, ROUTER_POOLS[1], PAY, true).unwrap();
+    let mut u = sel("unfund(uint256)");
+    u.extend(u128_word(10 * ROUTER_DENOMS[1]));
+    w.call(addr(RELAYER), addr(ROUTER_POOLS[1]), 0, &u).unwrap();
+    assert_eq!(err(pay(&mut w, &[(1, &coin)], &all, &[])), "Not enough in the vault");
+    assert_eq!(err(set_operator(&mut w, USER, ROUTER_POOLS[1], PAY, true)), "Not a registered relayer");
+}
+
+#[test]
+fn a_payment_is_defended_with_the_buyers_proofs_and_a_false_one_is_the_relayers_loss() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    let pool = ROUTER_POOLS[1];
+    coin_in(&mut w, pool, &coin);
+    let (shop, change) = order_37(100);
+    let all = [shop, change].concat();
+    let r = pay_ref(&w, &outputs_hash(&all, &[]), &PAYER);
+    // The proofs the buyer makes: for the payment contract, the relayer, no fee and this reference.
+    let mut ext = to(PAY);
+    ext.relayer = addr(RELAYER);
+    ext.payment_ref = [0; 32];
+    ext.payment_ref[..16].copy_from_slice(&r);
+    let pq = prove(&coin.pq, &[coin.pq.commitment()], 0, w.chain_id, &addr(pool), ext.clone());
+    let c_root = classic_root(&[coin.classic]);
+    let ctx = w.call(addr(USER), addr(pool), 0, &sel("classicCtx()")).unwrap();
+    let mut c = sel("classicExtDataHash((address,address,uint256,bytes32,uint256))");
+    c.extend(ext.words());
+    let e = w.call(addr(USER), addr(pool), 0, &c).unwrap();
+    let c_proof = classic_mock_proof(&[c_root.to_vec(), coin.classic_null.to_vec(), ctx, e].concat());
+    pay(&mut w, &[(1, &coin)], &all, &[]).unwrap();
+    let claim = pay_claim(&w, 1, &coin, r)[1..].to_vec();
+    w.call(addr(WATCHER), addr(pool), BOND_C, &challenge_call(1, &claim, 0, fast::KIND_INVALID)).unwrap();
+    let mut d = sel("defend(uint256,uint256,uint256,uint256,uint32[9],uint32[9],uint256[8],bytes,bytes)");
+    d.extend([word_u64(1), word_u64(0), c_root, coin.classic_null].concat());
+    d.extend(digest_words(&pq.root));
+    d.extend(digest_words(&pq.nullifier));
+    d.extend(&c_proof);
+    let at = 32 * (4 + 18 + 8 + 2) as u64;
+    d.extend(word_u64(at));
+    d.extend(word_u64(at + 32 + (claim.len() as u64).div_ceil(32) * 32));
+    d.extend(abi_bytes(&claim));
+    d.extend(abi_bytes(&pq.proof));
+    w.call(addr(RELAYER), addr(pool), 0, &d).unwrap();
+
+    // A claim for a note that does not exist: the outputs stay good, the relayer pays for them.
+    let ghost = hnote(77);
+    let outs = [out(1, &hnote(500))];
+    pay(&mut w, &[(1, &ghost)], &outs, &[]).unwrap();
+    let g = pay_claim(&w, 1, &ghost, pay_ref(&w, &outputs_hash(&outs, &[]), &PAYER))[1..].to_vec();
+    w.call(addr(WATCHER), addr(pool), BOND_C, &challenge_call(2, &g, 0, fast::KIND_INVALID)).unwrap();
+    w.time += WIN + 1;
+    w.call(addr(WATCHER), addr(pool), 0, &batch_call("expire(uint256,bytes,uint256)", 2, &g, Some(0))).unwrap();
+    let mut q = sel("relayer(uint256)");
+    q.extend(word_u64(1));
+    let v = w.call(addr(USER), addr(pool), 0, &q).unwrap();
+    assert_eq!(v[32..64], u128_word(50 * DENOM - BOND_B)); // the stake of the false claim
+    assert_eq!(v[96..128], u128_word(10 * ROUTER_DENOMS[1] - 100 * UNIT)); // both fronts, the first still to return
+    assert_eq!(next_index(&mut w, pool), 2);
+}
+
+/// The encodings the SDK (pq/sdk/src/pay.js) must produce, from a payment this contract accepted.
+#[test]
+fn pay_vector_for_the_sdk() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    coin_in(&mut w, ROUTER_POOLS[1], &coin);
+    let (shop, change) = order_37(100);
+    let hash = outputs_hash(&shop, &change);
+    let r = pay_ref(&w, &hash, &PAYER);
+    let claim = pay_claim(&w, 1, &coin, r);
+    let call = pay_call(&claim, &shop, &change, &PAYER);
+    w.call(addr(RELAYER), addr(PAY), 0, &call).unwrap();
+    let mut done = sel("complete(bytes)");
+    done.extend(word_u64(0x20));
+    done.extend(abi_bytes(&change.concat()));
+    w.call(addr(USER), addr(PAY), 0, &done).unwrap();
+    let h = |b: &[u8]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let list = |l: &[Vec<u8>]| l.iter().map(|o| format!("\"0x{}\"", h(o))).collect::<Vec<_>>().join(", ");
+    let text = format!(
+        "{{\n  \"source\": \"pq/pool/tests/hybrid.rs pay_vector_for_the_sdk\",\n  \"chainId\": \"{}\",\n  \"contract\": \"0x{}\",\n  \"payerKey\": \"0x{}\",\n  \"now\": [{}],\n  \"later\": [{}],\n  \"outputsHash\": \"0x{}\",\n  \"reference\": \"0x{}\",\n  \"pool\": 1,\n  \"claim\": \"0x{}\",\n  \"pay\": \"0x{}\",\n  \"complete\": \"0x{}\"\n}}\n",
+        w.chain_id, h(&addr(PAY)), h(&PAYER), list(&shop), list(&change), h(&hash), h(&r), h(&claim[1..]), h(&call), h(&done)
+    );
+    let path = "tests/vectors/pay.json";
+    if std::env::var("UPDATE_VECTORS").is_ok() {
+        std::fs::write(path, &text).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(path).unwrap(), text, "run with UPDATE_VECTORS=1 after a deliberate change");
 }

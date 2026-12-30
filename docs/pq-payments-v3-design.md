@@ -1,7 +1,7 @@
 # Payments V3 on hybrid notes: design draft for V9 step 4
 
-Status: draft of 30 December 2026, for approval before any code. Nothing here is built, measured, deployed or
-reviewed. It replaces §3.6 of [`pq-release-design.md`](pq-release-design.md) where the two differ.
+Status: approved by Vladimir on 30 December 2026 (§11). The contract, the pool's operator right and the encodings in the
+SDK are written and tested natively (§12); not run on a Nitro chain, not measured, not deployed, not reviewed. It replaces §3.6 of [`pq-release-design.md`](pq-release-design.md) where the two differ.
 
 ## 1. What today's payments taught us
 
@@ -27,7 +27,9 @@ the signature and that the outputs add up to the price.
 
 **Paid once, by the pools themselves.** A hybrid pool refuses a commitment it already holds, in either part. The
 shop's outputs are fixed in the order, so a second payment of the same order reverts, in this contract or in any
-later one.
+later one. The contract also remembers the hash of every output it has handled, so the rule holds for outputs that
+are still waiting (§5). One gap stays: if a second payment goes through *another* contract and leaves the shop's
+outputs for later there, that contract cannot know; the relayer, which sees all outputs, must refuse it.
 
 ## 3. One payment, step by step
 
@@ -69,9 +71,11 @@ Measured on local Nitro: 27 hybrid deposits fit one transaction, the router's li
 sizes a price up to 9,999 takes at most 20 notes and its change up to 20 more, so price and change do not
 always fit together.
 
-Proposal: the first transaction makes all claims and as many outputs as fit. The value of the rest stays in the
-contract under the hash of the remaining outputs, and **anyone** can finish it with `complete(rest)`; it can go
-nowhere else. The relayer sends it at once. The shop counts an order as paid only when all its outputs are in.
+The first transaction makes all claims and as many outputs as fit. The value of the rest stays in the contract,
+and **anyone** can finish it with `complete(outputs)`; it can go nowhere else. Until then only the hash of each
+waiting output is public. If the commitments were, someone could put one of them into the pool first, together with
+a second part of their own: the pool would then refuse the real output for good. That costs the attacker as much
+as the victim loses, but it must not be possible. The relayer sends it at once. The shop counts an order as paid only when all its outputs are in.
 To check on the way: 24 deposits (about 28-31 M L2 gas by the router's measurements) plus claims are close to the
 32 M limit of one transaction, so the number for the first transaction is set from measurement.
 
@@ -131,10 +135,25 @@ escrow follows as a second part of this step. Until then a buyer always has the 
 | Shop gives a body that does not add up | The wallet adds it up before proving |
 | Quantum computer forges ECDSA | Winternitz signature is checked too; the notes need the STARK in mode BOTH or PQ |
 
-## 11. Decisions needed
+## 11. Decisions (30 December 2026: yes to all three)
 
 1. **Price not published by the contract** (§2). Proposed: yes.
 2. **Order of building** (§9): fast path first, escrow after it. Proposed: yes.
 3. **Refund limit** kept by the shop's page and the report, not by the contract (§6). Proposed: yes.
 
 Estimate for this step: 2-3 weeks as before, of which the escrow is the last part.
+
+## 12. Built so far (30 December 2026)
+
+- `pq/pool/src/hybrid_fast.rs`: `setOperator(address,bool)`, `isOperator(uint256,address)`. The hybrid pool is now
+  23,730 bytes compressed, still under ArbOS 51's 24,576.
+- `pq/pool/src/hybrid_pay.rs`: the payment contract, 8,176 bytes compressed: `pay`, `complete`, `reference`,
+  `outputState`. Up to 32 notes in and 64 out; how many outputs go in at once is the caller's choice.
+- `pq/sdk/src/pay.js`: orders, outputs, reference, calldata, checked against a payment the contract accepted.
+- Tests: 8 new native ones (order paid once, also through a second contract; every refusal leaves nothing behind;
+  completion by anyone; a payment challenged and defended with the buyer's real STARK proof; a false one paid by the
+  relayer).
+- `pq/sdk/test/e2e-hybrid-pay.mjs`: the run for a local Nitro chain with real proofs. Written, **not run yet**.
+
+Not built: one-time signatures of the order and the payer, the relayer's side, the escrow (§9), joining many small notes
+of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).

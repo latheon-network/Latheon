@@ -1,12 +1,13 @@
 //! Stylus host calls and the program's entry point. Build with exactly one of the features `pool`, `registry`,
-//! `hybrid`, `hybrid-registry`, `hybrid-router`.
+//! `hybrid`, `hybrid-registry`, `hybrid-router`, `hybrid-pay`.
 #[cfg(any(
     all(feature = "pool", any(feature = "registry", feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")),
     all(feature = "registry", any(feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")),
     all(feature = "hybrid", any(feature = "hybrid-registry", feature = "hybrid-router")),
     all(feature = "hybrid-registry", feature = "hybrid-router"),
+    all(feature = "hybrid-pay", any(feature = "pool", feature = "registry", feature = "hybrid", feature = "hybrid-registry", feature = "hybrid-router")),
 ))]
-compile_error!("build one program at a time: --features pool, registry, hybrid, hybrid-registry or hybrid-router");
+compile_error!("build one program at a time: --features pool, registry, hybrid, hybrid-registry, hybrid-router or hybrid-pay");
 
 use crate::host::{Address, Host, Word};
 use alloc::vec;
@@ -199,6 +200,8 @@ pub extern "C" fn user_entrypoint(len: usize) -> i32 {
     let r = crate::hybrid_registry::run(&mut Chain, &input);
     #[cfg(feature = "hybrid-router")]
     let r = crate::hybrid_router::run(&mut Chain, &input);
+    #[cfg(feature = "hybrid-pay")]
+    let r = crate::hybrid_pay::run(&mut Chain, &input);
     match r {
         Ok(out) => {
             unsafe { write_result(out.as_ptr(), out.len()) };
