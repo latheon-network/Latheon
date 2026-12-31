@@ -100,10 +100,12 @@ async function scanAll(provider, sets, keys, opts = {}) {
 /** The notes of the wallet's keys in one generation of pools. */
 const scan = async (provider, router, keys, opts = {}) => (await scanAll(provider, [{ router }], keys, opts)).states[0];
 /** The wallet's key that keeps the change: the one whose notes pay the most of it, so that the key of a deposit always finds
- *  what is left of it. Single notes have no change of their own: then it is the first master key. */
-function keyForChange(notes, keys) {
+ *  what is left of it. Single notes have no change of their own: then it is the first master key. guest: keys that the server gave
+ *  to this wallet and therefore knows; the change of their money goes under a key of the owner. */
+function keyForChange(notes, keys, guest = []) {
   const paid = new Map(); for (const n of notes) if (n.key) paid.set(n.key, (paid.get(n.key) || 0) + n.pool.amount);
-  return [...paid].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || keys.find(isMasterKey);
+  const own = keys.find((k) => isMasterKey(k) && !guest.includes(k)), best = [...paid].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0];
+  return best && !(own && guest.includes(best)) ? best : own || best || keys.find(isMasterKey);
 }
 /** Unspent money by key, in the wallet's order: [[key, amount], ...]; single notes together under null. */
 function byKey(unspent, keys) {
