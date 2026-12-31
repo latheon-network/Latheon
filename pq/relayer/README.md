@@ -45,7 +45,11 @@ HTTP (`handler`): `POST /orders`, `GET /orders/{hash}`, `POST /pay`, `GET /claim
 
 - `node pq/relayer/pay-test.mjs`: 40 checks against a stand-in chain (refusals, two wallets at once, a lost answer, a
   failed second transaction, restart, defence, settlement, HTTP).
-- `pq/sdk/test/e2e-pay-relayer.mjs`: shop, buyer and relayer over HTTP on local Nitro with real proofs. Written, **not
-  run yet**.
+- `pq/sdk/test/e2e-pay-relayer.mjs`: shop, buyer and relayer over HTTP on local Nitro with real proofs. First run
+  on 31 December 2026: it found that the relayer read the pools' note sizes in the smallest unit and refused every order
+  (the stand-in chain gave whole coins; it now answers as real pools do). With that one line changed locally all 13 checks
+  passed: 37 paid from a note of 50 in 0.6 s after sending, 41 new notes in two transactions in 1.3 s, refusals in
+  13-40 ms with nothing sent (`pq/pool/results/e2e-pay-relayer-2026-12-31-relayer-patched.jsonl`). A run of the committed
+  fix is still to be done.
 
 Not reviewed, not audited, not deployed, not for real funds.

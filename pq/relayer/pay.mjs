@@ -42,6 +42,7 @@ export function fileStore(dir) {
 }
 
 const DEFAULTS = {
+  coin: 10n ** 18n,        // one coin in the pools' unit
   maxNotes: 16,            // notes in one payment
   outputsAtOnce: 24,       // 30 fit 32 M gas in pools that hold notes; the first note of an empty pool costs more
   perIpHour: 120, failPerIpHour: 20, ordersPerIpHour: 300, dailyCap: 2000, maxOrders: 5000, maxQueue: 30,
@@ -66,7 +67,8 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     if (!readUint(await view(p.address, 'isOperator(uint256,address)', wordUint(p.index), wordAddress(at)), 0)) throw new Error(`the payment contract is not this relayer's operator in pool ${i}`);
     return p;
   }));
-  const denominations = pools.map((p) => p.denomination);
+  // The pools count in the smallest unit, an order's price is in whole coins.
+  const denominations = pools.map((p) => p.denomination), coins = denominations.map((d) => { if (d % o.coin) throw new Error('a pool\'s note is not a whole number of coins'); return d / o.coin; });
 
   // ---------------------------------------------------------------- limits, in memory only
   const hits = { pay: new Map(), fail: new Map(), order: new Map() };
@@ -103,7 +105,7 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     need(body && typeof body.order === 'string' && body.order.length <= 16000, 'Not an order.');
     need(typeof body.root === 'string' && HASH.test(body.root) && typeof body.signature === 'string' && body.signature.length === 2 + 2 * sdk.onetime.SIG_BYTES && /^0x[0-9a-f]+$/.test(body.signature), 'The order is not signed.');
     const hash = hex(P.orderHash(prover, body.order));
-    try { const price = JSON.parse(body.order).price; P.readOrder(prover, body.order, { hash, price, chainId, contract: at, denominations }); } catch (e) { throw new Refusal(400, e.message); }
+    try { const price = JSON.parse(body.order).price; P.readOrder(prover, body.order, { hash, price, chainId, contract: at, denominations: coins }); } catch (e) { throw new Refusal(400, e.message); }
     if (!store.get(orderKey(hash))) {
       need(orders < o.maxOrders, 'The mailbox is full. Try later.', 503);
       store.set(orderKey(hash), { until: clock() + o.orderHours * 3600e3, order: body.order, root: body.root, signature: body.signature }); orders++;
@@ -250,7 +252,7 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
   }
 
   async function status() {
-    const per = await Promise.all(pools.map(async (p) => { const r = await view(p.address, 'relayer(uint256)', wordUint(p.index)); return { address: p.address, denomination: String(p.denomination), relayerIndex: p.index, vault: String(readUint(r, 3)), stake: String(readUint(r, 1)), locked: String(readUint(r, 2)) }; }));
+    const per = await Promise.all(pools.map(async (p) => { const r = await view(p.address, 'relayer(uint256)', wordUint(p.index)); return { address: p.address, denomination: String(p.denomination), coins: String(p.denomination / o.coin), relayerIndex: p.index, vault: String(readUint(r, 3)), stake: String(readUint(r, 1)), locked: String(readUint(r, 2)) }; }));
     return { chainId: String(chainId), contract: at, address: me, maxNotes: o.maxNotes, pools: per, toFinish: store.keys('job-').length };
   }
   return { putOrder, getOrder, pay, entry, tick, status };

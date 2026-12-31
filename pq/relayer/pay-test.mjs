@@ -12,7 +12,7 @@ import { createPayRelayer, fileStore, handler } from './pay.mjs';
 const { fast, pay } = sdk, prover = await sdk.loadProver(readFileSync(process.argv[2] ?? new URL('../latheon-pq/target/wasm32-unknown-unknown/release/latheon_pq.wasm', import.meta.url)));
 let passed = 0, failed = 0; const check = (n, ok, x = '') => { if (ok) passed++; else { failed++; console.log('FAIL ' + n + ' ' + x); } };
 const S = (s) => hex(prover.keccak(new TextEncoder().encode(s)).slice(0, 4)), T = (s) => hex(prover.keccak(new TextEncoder().encode(s)));
-const PAY = '0x' + 'aa'.repeat(20), REG = '0x' + '22'.repeat(20), PQV = '0x' + '33'.repeat(20), CV = '0x' + '44'.repeat(20), ME = '0x' + '77'.repeat(20), CHAIN = 412346n, DEN = [100n, 50n, 10n, 1n], POOLS = DEN.map((_, i) => '0x' + (0x10 + i).toString(16).repeat(20));
+const PAY = '0x' + 'aa'.repeat(20), REG = '0x' + '22'.repeat(20), PQV = '0x' + '33'.repeat(20), CV = '0x' + '44'.repeat(20), ME = '0x' + '77'.repeat(20), CHAIN = 412346n, COIN = 10n ** 18n, DEN = [100n, 50n, 10n, 1n].map((x) => x * COIN), POOLS = DEN.map((_, i) => '0x' + (0x10 + i).toString(16).repeat(20));
 const D9 = [1, 2, 3, 4, 5, 6, 7, 8, 9], W = 64800, err = (m) => { const t = new TextEncoder().encode(m), e = new Error('execution reverted: ' + m); e.data = hex(concat(bytes('0x08c379a0'), wordUint(32), wordUint(t.length), t, new Uint8Array((32 - t.length % 32) % 32))); return e; };
 
 function world() {
@@ -83,7 +83,7 @@ check('orders refused: unsigned, wrong sum, another contract, junk', /not signed
 c.time += 86401; await r.tick(); check('an order is gone after a day', /404/.test(await why((async () => r.getOrder(hash))())));
 
 // ---- a payment
-let x = payment([1], [...shop, ...of13()]), a = await r.pay(x); check('37 of 50 is paid in one transaction', a.state === 'paid' && c.sent.length === 1 && c.vault[1] === 4950n, JSON.stringify(a));
+let x = payment([1], [...shop, ...of13()]), a = await r.pay(x); check('37 of 50 is paid in one transaction', a.state === 'paid' && c.sent.length === 1 && c.vault[1] === 4950n * COIN, JSON.stringify(a));
 check('its proofs are published', r.entry(fast.claimId(prover, bytes(x.claims[0].claim))).proof === '0x01');
 check('the same order from another wallet: refused before sending', /422 This order is already paid/.test(await why(r.pay(payment([1], [...shop, ...of13()])))) && c.sent.length === 1);
 { const o = of37(), [p, q] = [payment([1], [...o, ...of13()]), payment([1], [...o, ...of13()])]; c.slow = 20; const s = (await Promise.all([why(r.pay(p)), why(r.pay(q))])).sort(); c.slow = 0; check('two wallets at the same moment: one pays', s[0].startsWith('409') && s[1] === 'accepted' && c.sent.length === 2, s.join('|')); }
@@ -103,7 +103,7 @@ c.pqOk = false; await no('a false STARK proof', good(), /422 A proof is not vali
 { const p = good(); p.entries[0] = payment([1], [output(1)]).entries[0]; await no('proofs of another note', p, /422/); } { const o = output(1); await no('an output twice', payment([0], [o, o]), /listed twice/); }
 await no('outputs worth more than the notes', payment([1], [output(0)]), /add up/); await no('unsorted notes', payment([1, 0], [output(0), output(1)]), /sorted/); await no('no notes', { ...good(), claims: [], entries: [] }, /Between 1 and 16/); await no('17 notes', payment(Array(17).fill(3), Array.from({ length: 17 }, () => output(3))), /Between 1 and 16/);
 await no('junk', { claims: [{ pool: 1, claim: 'x' }], entries: [{}], outputs: ['0x'], payerKey: '0x' + '00'.repeat(32) }, /Not a payment/); await no('nothing', null, /Not a payment/);
-c.vault[1] = 49n; await no('not enough in the vault', good(), /503 Not enough in the vault/); c.vault[1] = 5000n; check('nothing was sent for any of them', c.sent.length === 0);
+c.vault[1] = 49n * COIN; await no('not enough in the vault', good(), /503 Not enough in the vault/); c.vault[1] = 5000n * COIN; check('nothing was sent for any of them', c.sent.length === 0);
 c.down = true; check('the node is down: an error, not a refusal', /^error/.test(await why(r.pay(good())))); c.down = false; check('… and it works again after', (await r.pay(good())).state === 'paid');
 r = await start(c, { failPerIpHour: 2 }); c.pqOk = false; await why(r.pay(good(), 'a')); await why(r.pay(good(), 'a')); check('after two refusals an address waits, another does not', /429/.test(await why(r.pay(good(), 'a'))) && /422/.test(await why(r.pay(good(), 'b')))); c.pqOk = true;
 r = await start(c, { dailyCap: 1 }); await r.pay(good()); check('daily limit', /429/.test(await why(r.pay(good()))));
@@ -112,7 +112,7 @@ c = world(); r = await start(c); c.loseAnswer = 1; a = await r.pay(good()); chec
 // ---- disputes and settlement
 c = world(); d = mkdtempSync(path.join(dir, 'd-')); r = await start(c, { dir: d }); x = payment([1, 1], [output(0)]); await r.pay(x); check('nothing to do while nobody objects', (await r.tick()).length === 0);
 Object.assign(c.batches[1][0], { open: 1, state: { 1: { time: c.time, state: 1 } } }); r = await start(c, { dir: d }); check('a challenged claim is defended, also after a restart', (await r.tick()).join() === 'defend' && c.batches[1][0].open === 0);
-const id = fast.claimId(prover, bytes(x.claims[0].claim)); c.time += W + 1; check('after the window the money comes back to the vault', (await r.tick()).join() === 'finalize' && c.vault[1] === 5000n); check('the proofs of a settled batch are removed', /404/.test(await why((async () => r.entry(id))())) && (await r.tick()).length === 0);
+const id = fast.claimId(prover, bytes(x.claims[0].claim)); c.time += W + 1; check('after the window the money comes back to the vault', (await r.tick()).join() === 'finalize' && c.vault[1] === 5000n * COIN); check('the proofs of a settled batch are removed', /404/.test(await why((async () => r.entry(id))())) && (await r.tick()).length === 0);
 { const w = world(); w.noOperator = true; check('no start without the operator\'s right', /operator/.test(await why(start(w)))); }
 
 // ---- over HTTP
