@@ -1,7 +1,8 @@
 'use strict';
 const { Contract, Wallet } = require('ethers');
 const snarkjs = require('snarkjs');
-const { parseMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
+const { parseMasterKey, formatMasterKey, isMasterKey, isNote, decodeNote } = require('../../sdk/src/notes');
+const { randomFieldElement } = require('../../sdk/src/poseidon'), { newShopOrder } = require('./till');
 const { CIRCUITS } = require('../../sdk/src/constants');
 const { file, loadArtifacts, sendPayment, minedReceipt } = require('./send'), R = require('./refund'), C = require('./closing');
 const { proveBuyer, provePayer, codeFrom } = require('./proof'), { canScan, camera, stopCamera, startProof, drawList, drawQr, page } = require('./prove-ui');
@@ -9,7 +10,7 @@ const { say, initLanguage } = require('./i18n');
 const O = require('./order'), W = require('./wallet'), { $, show, short, store, setup } = require('./page');
 
 let env, order = null, state = null, scanning = null, linkFiles = null, busy = false, code = null;
-const keys = () => store.get('keys', []);
+const keys = () => store.get('keys', []), guestKeys = () => store.get('guest-keys', []);
 /** Notes by size, largest first: [[100, 2], [10, 1]]. */
 const bySize = (notes) => { const m = new Map(); for (const n of notes) m.set(n.pool.amount, (m.get(n.pool.amount) || 0) + 1); return [...m].sort((a, b) => b[0] - a[0]); };
 
@@ -17,13 +18,28 @@ const loadLink = () => (linkFiles = linkFiles || Promise.all([file('disclose_lin
 const scan = (minBlock) => (scanning = W.scanAll(env.provider, env.sets, keys(), { minBlock, cache: store }).then((s) => { state = s; return s; }));
 
 function home() { busy = false; order = null; history.replaceState(null, '', location.pathname); if (!keys().length) return show('setup'); show('wallet'); refresh().then(() => collectAll(true)); }
+// ---- a test wallet: one private note made beforehand by the server, so a visitor can pay at once, without the faucet and the demo.
+// The server made its key and knows it. So the wallet makes a key of its own too, and the change of a payment goes under that one.
+const TRY_PRICE = 5;
+async function takeGuest() {
+  const b = $('g-take'); b.disabled = true; say($('key-err'), ''); say($('g-state'), 'Getting your test wallet…');
+  try {
+    const own = formatMasterKey(env.router.net.chainId, env.router.address, randomFieldElement()), before = keys();
+    if (!before.some((k) => isMasterKey(k) && !guestKeys().includes(k)) && !store.set('keys', [...before, own])) throw new Error('This browser does not allow the page to keep the key.');
+    const r = await fetch(env.router.net.relayer + '/guest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(20000) }).catch(() => null), j = r && await r.json().catch(() => null);
+    if (!j || !okKey(j.key || '')) { store.set('keys', before); throw new Error((j && j.error) || 'The server did not answer'); }
+    store.set('guest-keys', [...guestKeys(), j.key]); store.set('keys', [...new Set([...keys(), j.key])]); state = null; if (order) openOrder(); else home();
+  } catch (e) { say($('key-err'), e.message); } finally { b.disabled = false; say($('g-state'), ''); }
+}
+/** A payment without a second device: the order comes from the shop of this same browser. */
+function tryPayment() { try { order = newShopOrder(TRY_PRICE); openOrder(); } catch (e) { say($('b-note'), e.message); } }
 async function refresh(minBlock) {
-  $('b-total').textContent = state ? state.balance : '…'; say($('b-note'), 'Looking for your money…');
+  $('b-try').hidden = !guestKeys().length; $('copy-keys').hidden = !guestKeys().length; $('b-total').textContent = state ? state.balance : '…'; say($('b-note'), 'Looking for your money…');
   try {
     const s = await scan(minBlock); $('b-total').textContent = s.balance; say($('b-note'), '');
     say($('b-notes'), bySize(s.unspent).map(([v, n]) => `${n} × ${v}`).join(' · ') || 'No notes');
     // With several keys: how much each one holds, so that the owner knows which key to use in the demo.
-    const list = W.byKey(s.unspent, keys()), box = $('b-keys'); box.hidden = list.length < 2; box.replaceChildren(...(list.length < 2 ? [] : list.map(([k, sum]) => { const p = document.createElement('p'); if (k) say(p, 'Key …{0}: {1} LTH', k.slice(-4), sum); else say(p, 'Single notes: {0} LTH', sum); return p; })));
+    const list = W.byKey(s.unspent, keys()).filter((x) => x[1] || !guestKeys().length), box = $('b-keys'); box.hidden = list.length < 2; box.replaceChildren(...(list.length < 2 ? [] : list.map(([k, sum]) => { const p = document.createElement('p'); if (k) say(p, 'Key …{0}: {1} LTH', k.slice(-4), sum); else say(p, 'Single notes: {0} LTH', sum); return p; })));
   } catch (e) { say($('b-note'), 'Could not read the network: {0}', e.shortMessage || e.message); }
 }
 // ---- a wallet for a guest: a QR code that carries one key with test coins. It is made and read in the browser; the part after '#' is not sent to the server.
@@ -64,7 +80,7 @@ async function openOrder() {
 let ready = null;
 function prepare(o) {
   const reserved = store.get('change', {}), plan = W.choosePayment(state, O.priceOf(o)); if (!plan) throw new Error('Not enough private money for this price');
-  const key = W.keyForChange(plan.pick.notes, keys()), index = Math.max(state.nextChange[key], reserved[key] || 0), t0 = performance.now(), job = { o, plan, key, index, done: 0, n: plan.pick.notes.length, onStep: null };
+  const key = W.keyForChange(plan.pick.notes, keys(), guestKeys()), index = Math.max(state.nextChange[key], reserved[key] || 0), t0 = performance.now(), job = { o, plan, key, index, done: 0, n: plan.pick.notes.length, onStep: null };
   job.made = loadArtifacts(plan.router.circuit).then((art) => W.buildPayment({ provider: env.provider, router: plan.router, payRouter: plan.payRouter, v: plan.v, order: o, state: plan.state, key, changeIndex: index, snarkjs, artifacts: art, onProof: (i) => { job.done = i; if (job.onStep) job.onStep(); } })).then((p) => { job.ms = performance.now() - t0; return p; });
   job.made.catch(() => {}); ready = job; return job;
 }
@@ -156,6 +172,6 @@ initLanguage();
 setup().then((e) => {
   env = e; $('save').onclick = save; $('guest').onclick = () => { $('t-key').value = ''; say($('t-err'), ''); $('t-out').hidden = true; show('give'); }; $('t-make').onclick = giftQr; $('pay').onclick = pay; $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = () => { stopCamera(); home(); };
   document.querySelectorAll('.home').forEach((b) => { b.onclick = home; }); $('retry').onclick = () => (order ? openOrder() : home()); $('add').onclick = () => show('setup'); $('refresh').onclick = () => refresh();
-  $('receipts').onclick = payments; $('a-back').onclick = () => { asking = null; payments(); };
+  $('g-take').onclick = takeGuest; $('g-pay').onclick = tryPayment; $('copy-keys').onclick = () => navigator.clipboard.writeText(keys().join('\n')).then(() => say($('copy-keys'), 'Copied'), () => say($('copy-keys'), 'Could not copy')); $('receipts').onclick = payments; $('a-back').onclick = () => { asking = null; payments(); };
   window.addEventListener('hashchange', route); route();
 }).catch((e) => { say($('fatal'), e.message); show('error'); });

@@ -9,7 +9,7 @@ const { loadDeployments, routerById } = require('../../sdk/src/deployments');
 const src = (f) => ({ content: fs.readFileSync(path.join(ROOT, 'contracts', f), 'utf8') });
 
 /** The same chain with a quick gas estimate: ganache takes many seconds to search for it, a real node milliseconds. A payment that would fail is still refused. */
-class QuickGas extends JsonRpcProvider { async estimateGas(tx) { await this.call(tx); return 6000000n; } }
+class QuickGas extends JsonRpcProvider { async estimateGas(tx) { await this.call(tx); return 20000000n; } }
 async function startChain(port) {
   const out = JSON.parse(solc.compile(JSON.stringify({ language: 'Solidity', sources: { 'contracts/ILatheonV8.sol': src('ILatheonV8.sol'), 'contracts/Pool.sol': src('LatheonShieldedPoolV8Native.sol'), 'contracts/Dist.sol': src('LatheonDistributionPoolV8Native.sol'), 'contracts/PoseidonT3.sol': src('PoseidonT3.sol'), 'contracts/Ver.sol': src('WithdrawVerifierV6.sol'), 'contracts/Pay.sol': src('LatheonPayRouter.sol'), 'contracts/Pay2.sol': src('LatheonPayRouterV2.sol'), 'contracts/Link.sol': src('DiscloseLinkVerifier.sol'), 'contracts/Pool81.sol': src('LatheonShieldedPoolV81Native.sol'), 'contracts/Dist81.sol': src('LatheonDistributionPoolV81Native.sol'), 'contracts/Ver7.sol': src('WithdrawVerifierV7.sol'), 'contracts/Pay3.sol': src('LatheonPayRouterV3.sol'), 'contracts/Link2.sol': src('DiscloseLinkVerifierV2.sol') },
     settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: 'paris', outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.bytecode.linkReferences'] } } } })));

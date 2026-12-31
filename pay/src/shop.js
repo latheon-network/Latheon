@@ -1,20 +1,18 @@
 'use strict';
-const { Wallet, Contract, keccak256, AbiCoder, hexlify, randomBytes } = require('ethers');
+const { Wallet, Contract } = require('ethers');
 const O = require('./order'), { $, show, short, store, setup } = require('./page');
 const { say, t, initLanguage, locale, language } = require('./i18n');
 const { proveShop, salesOf, codeFrom } = require('./proof'), { drawQr, startProof, drawList, canScan, camera, stopCamera } = require('./prove-ui');
 const snarkjs = require('snarkjs'), W = require('./wallet'), R = require('./refund'), { loadArtifacts, sendPayment, minedReceipt } = require('./send');
 const C = require('./closing'), { TEMPLATES } = require('./report-templates');
 
+const { seed, keyOf, newShopOrder } = require('./till');
 let env, order = null, timer = 0, started = 0, code = null;
-const seed = () => { let s = store.get('shop-seed'); if (!s) { s = hexlify(randomBytes(32)); if (!store.set('shop-seed', s)) throw new Error('This browser does not allow the page to keep the shop key'); } return s; };
-const keyOf = (n) => keccak256(AbiCoder.defaultAbiCoder().encode(['string', 'bytes32', 'uint256'], ['latheon.pay.shop', seed(), n]));   // a new receiving address for every order
 
 function create() {
   say($('err'), '');
   try {
-    const n = store.get('shop-count', 0); order = O.newOrder(new Wallet(keyOf(n)).address, $('price').value.trim()); store.set('shop-count', n + 1); order.n = n;
-    store.set('shop-orders', { ...store.get('shop-orders', {}), [n]: [O.priceOf(order), Date.now()] });   // for the sales report
+    order = newShopOrder($('price').value.trim());
   } catch (e) { say($('err'), e.message); return; }
   const link = new URL('./', location.href).href.replace(/#.*$/, '') + O.orderToHash(order);
   drawQr($('qr'), link);
