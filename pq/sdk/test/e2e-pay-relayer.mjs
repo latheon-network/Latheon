@@ -242,7 +242,9 @@ const server = createServer((q, a) => handler(relayer)(q, a));
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const URL0 = `http://127.0.0.1:${server.address().port}`;
 const post = async (u, b) => { const r = await fetch(URL0 + u, { method: 'POST', body: JSON.stringify(b) }); return { status: r.status, ...(await r.json()) }; };
-const nonceOf = () => provider.getTransactionCount(relayerW.address);
+// Read through the plain RPC: ethers' provider answers the same request from a cache for 250 ms, so a payment faster
+// than that read as 0 transactions.
+const nonceOf = async () => Number(await rpc.request({ method: 'eth_getTransactionCount', params: [relayerW.address, 'latest'] }));
 const recover = (digest, sig) => ethers.recoverAddress(digest, ethers.hexlify(sig)).toLowerCase();
 const pair = () => { const k = new ethers.SigningKey(ethers.randomBytes(32)); return pq.onetime.oneTimeKey(prover, ethers.randomBytes(32), { address: ethers.computeAddress(k.publicKey).toLowerCase(), sign: async (d) => k.sign(d).serialized }); };
 /** The shop's page: notes for the price, a signed order at the relayer. Returns what the QR code carries. */
@@ -277,7 +279,8 @@ check('paid in one transaction', r1.status === 200 && r1.state === 'paid' && r1.
 check('the shop sees all its notes, the buyer its change', (await Promise.all([...first.notes, ...p1.change].map(inPool))).every(Boolean));
 
 console.log('\n2. refusals');
-const again = await timedPay((await buy(first.qr, [b])).body, 'the same order from another wallet');
+const pAgain = await buy(first.qr, [b]);
+const again = await timedPay(pAgain.body, 'the same order from another wallet', { proofMs: pAgain.ms });
 check('refused, nothing sent', again.status === 422 && /already paid/.test(again.error) && again.sent === 0);
 await sync();
 const second = await makeOrder(50), good = await buy(second.qr, [b]);
@@ -286,18 +289,18 @@ for (const [name, change] of [['STARK', (e) => { const v = ethers.getBytes(e.pro
   const r = await timedPay(body, `a damaged ${name} proof`);
   check(`a damaged ${name} proof is refused, nothing sent`, r.status === 422 && /not valid/.test(r.error) && r.sent === 0, r.error);
 }
-check('the undamaged one is paid', (await timedPay(good.body, 'pay 50 of 50, no change')).state === 'paid');
+check('the undamaged one is paid', (await timedPay(good.body, 'pay 50 of 50, no change', { proofMs: good.ms })).state === 'paid');
 
 console.log('\n3. refund');
 await sync();
 const refund = await makeOrder(20), p3 = await buy(refund.qr, first.notes.filter((n) => n.pool === 2).slice(0, 2));
-check('20 come back from the shop\'s notes', (await timedPay(p3.body, 'refund 20, 2 notes in')).state === 'paid' && (await Promise.all(refund.notes.map(inPool))).every(Boolean));
+check('20 come back from the shop\'s notes', (await timedPay(p3.body, 'refund 20, 2 notes in', { proofMs: p3.ms })).state === 'paid' && (await Promise.all(refund.notes.map(inPool))).every(Boolean));
 
 console.log('\n4. two transactions');
 const big = await coin(1); await sync();
 {
-  const x = await preparePayment([big], [newNote(2), ...Array.from({ length: 40 }, () => newNote(3))], { proofs: true });
-  const r = await timedPay({ claims: x.claims.map((c) => ({ pool: c.pool, claim: ethers.hexlify(c.claim) })), entries: x.entries, outputs: x.outputs.map((v) => ethers.hexlify(v)), payerKey: x.payerKey }, 'pay 50 into 41 outputs');
+  const t = performance.now(), x = await preparePayment([big], [newNote(2), ...Array.from({ length: 40 }, () => newNote(3))], { proofs: true }), proofMs = Math.round(performance.now() - t);
+  const r = await timedPay({ claims: x.claims.map((c) => ({ pool: c.pool, claim: ethers.hexlify(c.claim) })), entries: x.entries, outputs: x.outputs.map((v) => ethers.hexlify(v)), payerKey: x.payerKey }, 'pay 50 into 41 outputs', { proofMs });
   check('41 outputs in two transactions, the contract keeps nothing', r.state === 'paid' && r.sent === 2 && (await balance(PAY)) === 0n);
 }
 

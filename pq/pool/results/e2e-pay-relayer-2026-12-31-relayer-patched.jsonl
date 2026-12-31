@@ -1,0 +1,38 @@
+{"note":"Diagnostic run. pq/relayer/pay.mjs was changed locally for this run only (not committed): line 69 denominations = pools.map((p) => p.denomination / 10n ** 18n). Without it the relayer refuses the first order with 400 \"the shop's notes do not add up to the price\" (denominations in wei, order price in coins)."}
+{"step":"deploy post-quantum verifier","gasUsed":126575362,"gasUsedForL1":123216000,"l2":3359362,"calldataBytes":15305,"status":"0x1","codeBytes":15291}
+{"step":"activate post-quantum verifier","gasUsed":5050794,"gasUsedForL1":1256000,"l2":3794794,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV7","gasUsed":13603210,"gasUsedForL1":13192000,"l2":411210,"calldataBytes":1688,"status":"0x1"}
+{"step":"deploy PoseidonT3","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"calldataBytes":16917,"status":"0x1"}
+{"step":"deploy hybrid registry","gasUsed":52461670,"gasUsedForL1":50904000,"l2":1557670,"calldataBytes":6266,"status":"0x1","codeBytes":6132}
+{"step":"activate hybrid registry","gasUsed":4532458,"gasUsedForL1":1256000,"l2":3276458,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool 100","gasUsed":196481869,"gasUsedForL1":191152000,"l2":5329869,"calldataBytes":23797,"status":"0x1","codeBytes":23679}
+{"step":"activate hybrid pool 100","gasUsed":5850602,"gasUsedForL1":1256000,"l2":4594602,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool 50","gasUsed":196481869,"gasUsedForL1":191152000,"l2":5329869,"calldataBytes":23797,"status":"0x1","codeBytes":23679}
+{"step":"activate hybrid pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 10","gasUsed":196473853,"gasUsedForL1":191144000,"l2":5329853,"calldataBytes":23796,"status":"0x1","codeBytes":23679}
+{"step":"activate hybrid pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 1","gasUsed":196473853,"gasUsedForL1":191144000,"l2":5329853,"calldataBytes":23796,"status":"0x1","codeBytes":23679}
+{"step":"activate hybrid pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy payment contract","gasUsed":69308317,"gasUsedForL1":67368000,"l2":1940317,"calldataBytes":8324,"status":"0x1","codeBytes":8209}
+{"step":"activate payment contract","gasUsed":4649078,"gasUsedForL1":1256000,"l2":3393078,"calldataBytes":36,"status":"0x1"}
+{"check":"payment contract: four pools","ok":true}
+{"step":"pay 37 of 50 through the relayer","status":200,"state":"paid","ms":574,"transactions":1,"bodyBytes":121180,"proofMs":1738}
+{"check":"paid in one transaction","ok":true}
+{"check":"the shop sees all its notes, the buyer its change","ok":true}
+{"step":"the same order from another wallet","status":422,"ms":28,"transactions":0,"bodyBytes":119388,"proofMs":1317,"error":"This order is already paid."}
+{"check":"refused, nothing sent","ok":true}
+{"step":"a damaged STARK proof","status":422,"ms":40,"transactions":0,"bodyBytes":119577,"error":"A proof is not valid: invalid proof."}
+{"check":"a damaged STARK proof is refused, nothing sent","ok":true}
+{"step":"a damaged classic proof","status":422,"ms":13,"transactions":0,"bodyBytes":119577,"error":"A proof is not valid: invalid classic proof."}
+{"check":"a damaged classic proof is refused, nothing sent","ok":true}
+{"step":"pay 50 of 50, no change","status":200,"state":"paid","ms":111,"transactions":1,"bodyBytes":119577,"proofMs":1370}
+{"check":"the undamaged one is paid","ok":true}
+{"step":"refund 20, 2 notes in","status":200,"state":"paid","ms":187,"transactions":1,"bodyBytes":240826,"proofMs":2668}
+{"check":"20 come back from the shop's notes","ok":true}
+{"step":"pay 50 into 41 outputs","status":200,"state":"paid","ms":1273,"transactions":2,"bodyBytes":126322,"proofMs":1330}
+{"check":"41 outputs in two transactions, the contract keeps nothing","ok":true}
+{"step":"challenge (missing proof)","gasUsed":2767085,"gasUsedForL1":2592000,"l2":175085,"calldataBytes":260,"status":"0x1"}
+{"check":"anyone finds the proofs at the relayer and they are valid","ok":true}
+{"check":"after a restart the relayer defends the challenged claim","ok":true}
+{"check":"after the window everything fronted is back in the vaults","ok":true}
+{"check":"nothing is left to do, the settled proofs are gone","ok":true}
