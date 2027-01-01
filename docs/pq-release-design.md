@@ -160,6 +160,7 @@ So that at least one honest watcher is always there:
 
   Part 1 (local chain) passed on 1 January 2027: `rehearsal/arbos61` in l2-eval-ci. It showed that V9 must be deployed after the upgrade: Stylus programs
   activated at ArbOS 51 stop answering until they are activated again.
+  Part 2 (a throw-away chain on Arbitrum Sepolia, with validator, batches and a withdrawal to the parent chain) passed the same day. The test chain itself is not upgraded yet.
 - **Force-inclusion delay.** 12 hours: `SequencerInbox` `maxTimeVariation`, an owner transaction on Arbitrum
   Sepolia.
 
