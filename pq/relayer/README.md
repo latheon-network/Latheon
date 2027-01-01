@@ -41,7 +41,10 @@ orders, `pay` (checks everything, keeps the proofs, fronts the money), published
 payments, defends challenged claims and takes the money back after the window. **`tick` must run every few minutes:** a
 challenge nobody answers within the defence window (18 hours) costs the stake. It does not watch other relayers.
 
-HTTP (`handler`): `POST /orders`, `GET /orders/{hash}`, `POST /pay`, `GET /claims/{id}.json`, `GET /status`.
+`withdraw` takes claims on notes of one pool to ordinary addresses, checks both proofs of each, keeps them, and pays from the vault. `move` sends a move of V8 and V8.1 notes
+(`contracts/LatheonMoveV9.sol`, option `mover`); it risks only gas. Both share the limits of `pay` and are checked by `pq/sdk/test/move.mjs`.
+
+HTTP (`handler`): `POST /withdraw`, `POST /move`, `POST /orders`, `GET /orders/{hash}`, `POST /pay`, `GET /claims/{id}.json`, `GET /status`.
 
 - `node pq/relayer/pay-test.mjs`: 40 checks against a stand-in chain (refusals, two wallets at once, a lost answer, a
   failed second transaction, restart, defence, settlement, HTTP).

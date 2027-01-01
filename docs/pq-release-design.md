@@ -163,7 +163,8 @@ So that at least one honest watcher is always there:
 ### 3.10 Moving from V8
 
 - V8 and V8.1 pools stay open for withdrawals; their deposits close when V9 opens (as V7 on 25 November).
-- The demo and the wallet move notes: withdraw from V8, deposit into V9.
+- The wallet moves notes in one transaction (`contracts/LatheonMoveV9.sol`, 1 January 2027): up to 16 notes of V8 or V8.1 in, new notes out, both halves of them bound into the old
+  proofs. The coins never reach an address of the owner. The sizes of the notes on both sides are visible. Older notes (V7 and before) are withdrawn in the old demo.
 - Payments V2 keep working until V3 is live, then the pages switch.
 
 ## 4. The way back, summed up

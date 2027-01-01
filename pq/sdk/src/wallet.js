@@ -8,13 +8,14 @@
 // no until then. So the wallet reads the claims themselves; asking the pool alone would show money that is gone.
 //
 // Not reviewed, not audited, local dev chain only.
-import { bytes, concat, encodeDigest, hex, readDigest, readUint, revertReason, wordAddress, wordUint } from './abi.js';
+import { bytes, concat, encodeDigest, encodeExt, hex, isAddress, readDigest, readUint, revertReason, wordAddress, wordUint } from './abi.js';
 import { commitmentOf, noteFromMaster, nullifierOf } from './index.js';
 import * as fast from './fast.js';
 import * as P from './pay.js';
 import * as onetime from './onetime.js';
 import { planJoins } from './join.js';
 import { makeReport } from './report.js';
+import { MAX_MOVE } from './move.js';
 import { DEPTH, STATEMENT, TAG } from './wasm.js';
 
 const te = new TextEncoder(), COIN = 10n ** 18n;
@@ -233,6 +234,8 @@ export class PayRelayer {
   async get(id) { return (await this.ask('/papers/' + id)).data; }
   put(id, data) { return this.ask('/papers', { id, data }); }
   pay(body) { return this.ask('/pay', body); }
+  withdraw(body) { return this.ask('/withdraw', body); }
+  move(body) { return this.ask('/move', body); }
 }
 
 const GAP = { [LANE.WALLET]: 50, [LANE.ORDER]: 300 }, KEPT = 50;   // lanes in a row without a deposit: failed payments, orders nobody paid
@@ -250,6 +253,8 @@ export class HybridWallet {
     if (k === null) k = (await this.scan()).next[kind];   // a key restored in a new browser
     k = Math.max(k, this.state?.next[kind] ?? 0); this.store.set(name, k + 1); need(this.store.get(name, 0) === k + 1, 'This browser does not allow the page to keep its data'); return this.lane(kind, k);
   }
+  /** The number of an operation that was never sent anywhere (the person refused it in their browser wallet) is used for the next one. */
+  giveBack(kind, k) { const name = 'next-' + kind; if (this.store.get(name, 0) === k + 1) this.store.set(name, k); }
   out(pool, note) { return P.encodeOutput({ pool, classic: note.classic, pq: note.pqCommitment }); }
   /** New notes worth `coins`, in one lane: [{ ...note, pool }]. */
   notesFor(lane, coins) { return P.split(coins, this.pools.coins).map((pool, j) => ({ ...lane.note(j), pool })); }
@@ -294,11 +299,16 @@ export class HybridWallet {
       const p = list[n.pool], t = await this.pools.trees(p), pqNullifier = nullifierOf(this.prover, n.pq, p.ctx), classicNullifier = this.host.nullifier(n.sk, n.vk, p.classicCtx);
       const claim = fast.encodeClaim(this.prover, { pqNullifier, classicNullifier, index: t.last, recipient: contract, relayerIndex: info.pools[n.pool].relayerIndex, reference: hex(reference) });
       const ext = fast.claimExt(claim, { relayer: info.address, denomination: p.denomination, chainId });
-      const [g, s] = await Promise.all([this.host.prove({ sk: n.sk, vk: n.vk, path: t.classic.path(n.index), index: n.index, root: t.classic.root, ctx: p.classicCtx, ext }), this.provePq([...n.pq.spend, ...n.pq.view, ...t.pq.path(n.index).flat(), n.index, ...p.ctx, ...this.prover.keccakLimbs(concat(wordAddress(ext.recipient), wordAddress(ext.relayer), wordUint(ext.fee), bytes(ext.paymentRef), wordUint(ext.destChainId)))])]);
-      need(g.root === t.classic.root && g.nullifier === classicNullifier && same(s.public[0], t.pq.root) && same(s.public[1], pqNullifier), 'The prover returned something else than asked');
+      const [g, s] = await this.proveNote(n, ext);
       onProof?.(++done, picked.length); return [{ pool: n.pool, claim: hex(claim) }, fast.proofEntry({ claim, classicRoot: g.root, classicNullifier, root: s.public[0], nullifier: s.public[1], classicProof: g.proof, proof: s.proof })];
     })), claims = proven.map((x) => x[0]), entries = proven.map((x) => x[1]);
     return { body: { claims, entries, outputs: all.map(hex), payerKey: hex(payerKey) }, reference: hex(reference), lane: lane.k, spent: picked, price, change: sum - price, outputs: all };
+  }
+  /** Both proofs of one note for one `ext`: [classic, post-quantum]. */
+  async proveNote(n, ext) {
+    const p = this.pools.list[n.pool], t = await this.pools.trees(p);
+    const [g, s] = await Promise.all([this.host.prove({ sk: n.sk, vk: n.vk, path: t.classic.path(n.index), index: n.index, root: t.classic.root, ctx: p.classicCtx, ext }), this.provePq([...n.pq.spend, ...n.pq.view, ...t.pq.path(n.index).flat(), n.index, ...p.ctx, ...this.prover.keccakLimbs(encodeExt(ext))])]);
+    need(g.root === t.classic.root && g.nullifier === this.host.nullifier(n.sk, n.vk, p.classicCtx) && same(s.public[0], t.pq.root) && same(s.public[1], nullifierOf(this.prover, n.pq, p.ctx)), 'The prover returned something else than asked'); return [g, s];
   }
   /** One STARK proof. A page may replace it with a worker. */
   provePq(words) { return this.prover.prove(STATEMENT.WITHDRAW, words); }
@@ -414,12 +424,67 @@ export class HybridWallet {
     need(this.pools.router, 'This wallet was opened without a deposit router'); const parts = P.split(coins, this.pools.coins); need(parts.length <= 24, 'This amount needs more than 24 notes. Deposit it in parts.');
     const lane = await this.take(LANE.WALLET), ns = parts.map((_, j) => lane.note(j)), n = ns.length, value = BigInt(coins) * COIN;
     const data = concat(this.prover.keccak(te.encode('deposit(uint256,uint256[],uint32[9][])')).slice(0, 4), wordUint(value), wordUint(0x60), wordUint(0x60 + 32 * (1 + n)), wordUint(n), ...ns.map((x) => wordUint(x.classic)), wordUint(n), ...ns.map((x) => encodeDigest(x.pqCommitment)));
-    return { to: this.pools.router, value, data: hex(data) };
+    return { to: this.pools.router, value, data: hex(data), lane: lane.k, notes: n };
   }
   /** One note straight into one pool: { to, data, value }. */
   async noteTx(pool) {
     const lane = await this.take(LANE.WALLET), n = lane.note(0), p = this.pools.list[pool];
     return { to: p.address, value: p.denomination, data: hex(concat(this.prover.keccak(te.encode('deposit(uint256,uint32[9])')).slice(0, 4), wordUint(n.classic), encodeDigest(n.pqCommitment))) };
+  }
+
+  // -------- leaving the pools
+
+  /**
+   * Takes `coins` out to an ordinary address. The relayer sends it and pays at once, so `to` needs no coin and never signed anything. When the notes do not
+   * give the amount exactly, a payment to oneself makes the change first. One transaction for every size of note: { sent: [{ pool, coins, txHash }] }.
+   * Everyone sees `to` and the amount; not where the money came from.
+   */
+  async withdraw(coins, to, { onProof, onStep } = {}) {
+    need(Number.isInteger(coins) && coins > 0, 'The amount must be a whole number'); to = this.checkAddress(to); await this.scan(); let pick = chooseNotes(this.state.unspent, coins, this.pools.coins);
+    if (!pick) throw new Error(this.state.balance < coins ? 'Not enough private money for this amount' : 'This amount needs more than 16 notes. Join small notes first.');
+    if (pick.change) { onStep?.('change'); const lane = await this.take(LANE.WALLET); await this.send(await this.prepare({ outputs: this.notesFor(lane, coins).map((n) => this.out(n.pool, n)), price: coins, notes: pick.notes, onProof })); pick = { notes: this.state.unspent.filter((n) => n.kind === LANE.WALLET && n.k === lane.k) }; need(pick.notes.reduce((s, n) => s + n.coins, 0) === coins, 'The list of deposits is incomplete. Please try again.'); }
+    const info = await this.relayer.status(), sent = []; let done = 0; onStep?.('proof');
+    const bodies = await Promise.all([...new Set(pick.notes.map((n) => n.pool))].map(async (i) => {
+      const p = this.pools.list[i], ns = pick.notes.filter((n) => n.pool === i); need(info.pools[i]?.address === p.address, 'The relayer serves another payment contract'); need(BigInt(info.pools[i].vault) >= BigInt(ns.length) * p.denomination, 'The relayer has too little money for this payment right now');
+      const t = await this.pools.trees(p), made = await Promise.all(ns.map(async (n) => {
+        const classicNullifier = this.host.nullifier(n.sk, n.vk, p.classicCtx), claim = fast.encodeClaim(this.prover, { pqNullifier: nullifierOf(this.prover, n.pq, p.ctx), classicNullifier, index: t.last, recipient: to, relayerIndex: info.pools[i].relayerIndex, reference: hex(crypto.getRandomValues(new Uint8Array(16))) });
+        const [g, s] = await this.proveNote(n, fast.claimExt(claim, { relayer: info.address, denomination: p.denomination, chainId: this.pools.chainId })); onProof?.(++done, pick.notes.length);
+        return fast.proofEntry({ claim, classicRoot: g.root, classicNullifier, root: s.public[0], nullifier: s.public[1], classicProof: g.proof, proof: s.proof });
+      })); return { pool: i, entries: made, coins: ns.length * p.coins };
+    }));
+    onStep?.('send'); let block = 0;
+    try { for (const { coins: c, ...body } of bodies) { const r = await this.relayer.withdraw(body).catch((e) => this.leftAnyway(e, pick.notes.filter((n) => n.pool === body.pool))); sent.push({ pool: body.pool, coins: c, txHash: r.txHash, state: r.state }); block = Math.max(block, r.block ?? 0); } }
+    catch (e) { e.sent = sent; throw e; } finally { await this.scan({ minBlock: block }).catch(() => {}); }   // what already left stays out: the caller says how much
+    return { sent, coins, to };
+  }
+  /** An answer can be lost after the money left: the pool's claims say if it did. */
+  async leftAnyway(e, notes) {
+    if (!e.noAnswer && e.status < 500) throw e;
+    for (let i = 0; i < 10; i++) { await new Promise((ok) => setTimeout(ok, 500)); await this.pools.sync().catch(() => {}); if (notes.every((n) => this.pools.isSpent(this.pools.list[n.pool], n))) return { state: 'paid', txHash: null }; } throw e;
+  }
+  checkAddress(to) { to = String(to).trim(); need(isAddress(to) && !/^0x0{40}$/.test(to), 'This is not an address'); need(to === to.toLowerCase() || to === '0x' + to.slice(2).toUpperCase() || this.host.checksum(to) === to, 'The address has a typing error'); to = to.toLowerCase(); need(to !== this.pools.contract && to !== this.pools.router && !this.pools.list.some((p) => p.address === to), 'Money sent to this contract would be lost'); return to; }
+  /** One note without any relayer: a transaction for the owner's own wallet, which pays the gas and becomes visible as the sender. */
+  async withdrawTx(n, to) {
+    const ext = { recipient: this.checkAddress(to), relayer: '0x' + '00'.repeat(20), fee: 0n, paymentRef: hex(crypto.getRandomValues(new Uint8Array(32))), destChainId: this.pools.chainId }, p = this.pools.list[n.pool], [g, s] = await this.proveNote(n, ext), proof = bytes(s.proof);
+    const data = concat(this.prover.keccak(te.encode('withdraw(uint256,uint256,uint32[9],uint32[9],(address,address,uint256,bytes32,uint256),uint256[8],bytes)')).slice(0, 4), wordUint(g.root), wordUint(g.nullifier), encodeDigest(s.public[0]), encodeDigest(s.public[1]), encodeExt(ext), bytes(g.proof), wordUint(34 * 32), wordUint(proof.length), proof, new Uint8Array((32 - (proof.length % 32)) % 32));
+    return { to: p.address, value: 0n, data: hex(data) };
+  }
+
+  // -------- coming from the pools before V9
+
+  /**
+   * Moves notes found by OldNotes.find into new notes of this key, at most 16 in one transaction, through the relayer. `old`: an OldNotes. Returns
+   * { moved, txHashes }. When something fails on the way, what moved before is here and the rest is still in the old pools.
+   */
+  async moveIn(old, notes, { onProof, onMoved, send = (b) => this.relayer.move(b) } = {}) {
+    need(this.pools.router === old.router, 'The contract that moves notes belongs to other pools'); const txHashes = []; let moved = 0;
+    for (let i = 0; i < notes.length; i += MAX_MOVE) {
+      const part = notes.slice(i, i + MAX_MOVE), coins = part.reduce((s, n) => s + n.pool.amount, 0), lane = await this.take(LANE.WALLET), mine = this.notesFor(lane, coins); need(mine.length <= 24, 'This amount needs more than 24 notes. Deposit it in parts.');
+      const body = await old.prove(part, mine.map((n) => ({ classic: n.classic, pq: n.pqCommitment })), (k) => onProof?.(i + k, notes.length)); let r; try { r = await send(body); } catch (e) { if (!e.noAnswer && e.status < 500) throw e; r = null; }
+      for (let t = 0; r?.state !== 'moved' && !(await this.pools.allIn(mine.map((n) => this.out(n.pool, n)))); t++) { need(t < 20, 'The relayer did not answer. Look again in a minute: the money is either here or still in the old pools.'); await new Promise((ok) => setTimeout(ok, 500)); }
+      moved += coins; txHashes.push(r?.txHash ?? null); await this.scan({ minBlock: r?.block ?? 0 }); onMoved?.(moved);
+    }
+    return { moved, txHashes };
   }
 }
 /** What a checker does with the paper behind a proof: { side, price, time, receipt, number, hash, txHash }, or an error that says why not. */

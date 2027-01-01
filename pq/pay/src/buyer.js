@@ -1,6 +1,6 @@
 'use strict';
 const { $, show, store, setup, save, orderFrom, codeFrom } = require('./page'); require('./texts');
-const { receiptCard, receiptHtml } = require('./paper');
+const { receiptCard, receiptHtml } = require('./paper'), money = require('./money');
 const { say, initLanguage } = require('../../../pay/src/i18n'), { canScan, camera, stopCamera, drawQr, startProof } = require('../../../pay/src/prove-ui');
 const TRY_PRICE = 5, MANY = 16;
 let env, w = null, qr = null, job = null, busy = false, asking = null, code = null;
@@ -109,6 +109,7 @@ setup().then((e) => {
   env = e; w = env.open('wallet'); if (store.get('guest')) w = null;
   $('g-take').onclick = takeGuest; $('save').onclick = () => openKey($('key').value.trim() || 'x'); $('empty').onclick = () => openKey(); $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = home; $('refresh').onclick = refresh; $('receipts').onclick = payments; $('a-back').onclick = () => { asking = null; $('a-copy').hidden = false; payments(); };
   $('pay').onclick = pay; $('g-pay').onclick = tryPayment; $('join').onclick = join; $('retry').onclick = () => (qr ? openOrder() : home()); document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { code = null; home(); }; });
+  money.init({ env, wallet: () => w, why });
   $('my-key').onclick = () => { $('m-key').value = w.text; say($('m-copy'), 'Copy the key'); show('mykey'); }; $('m-copy').onclick = () => navigator.clipboard.writeText(w.text).then(() => say($('m-copy'), 'Copied'), () => say($('m-copy'), 'Could not copy')); $('m-file').onclick = () => save('latheon-wallet-key.txt', w.text + '\n');
   window.addEventListener('hashchange', route); route();
 }).catch((e) => { say($('fatal'), e.message); show('error'); });

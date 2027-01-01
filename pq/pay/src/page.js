@@ -23,14 +23,14 @@ function starkWorker(wasm) {
 }
 async function setup() {
   const cfg = await (await fetch('config.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
-  const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm), C = CIRCUITS.withdraw_v7;
-  const circuit = () => Promise.all([file('circuits/withdraw_v7.wasm', C.wasmSha256), file('circuits/withdraw_v7_final.zkey', C.zkeySha256)]).then(([w, zkey]) => ({ name: 'withdraw_v7', wasm: w, zkey }));
+  const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm);
+  const circuitOf = (n) => Promise.all([file(`circuits/${n}.wasm`, CIRCUITS[n].wasmSha256), file(`circuits/${n}_final.zkey`, CIRCUITS[n].zkeySha256)]).then(([w, zkey]) => ({ name: n, wasm: w, zkey })), circuit = () => circuitOf('withdraw_v7');
   const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkPool(wasm);
   const wallet = (key, name) => { const w = new W.HybridWallet({ pools, relayer, key, store: part(name) }); w.provePq = async (words) => { const r = await stark(words); return { ...r, public: r.public.map((x) => Array.from(x)) }; }; return w; };
   /** The buyer's or the shop's wallet of this browser; null when there is no key yet. */
   const open = (name) => { const t = store.get(name + '-key'); if (!t) return null; const k = W.keyFromString(prover, t); if (k.chainId !== pools.chainId) throw new Error('This key belongs to another network'); return wallet(k.key, name); };
   const create = (name, text) => { const t = text || W.keyToString(prover, pools.chainId, W.newKey()), k = W.keyFromString(prover, t); if (k.chainId !== pools.chainId) throw new Error('This key belongs to another network'); if (!store.set(name + '-key', t)) throw new Error('This browser does not allow the page to keep the key.'); return open(name); };
-  return { cfg, W, report, bytes: sdk.bytes, pools, relayer, wallet, open, create, explorer: cfg.explorer, planJoins: sdk.planJoins };
+  return { rpc, prover, circuitOf, cfg, W, report, bytes: sdk.bytes, pools, relayer, wallet, open, create, explorer: cfg.explorer, planJoins: sdk.planJoins, split: sdk.pay.split };
 }
 const save = (name, text, type = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 /** Links: #o=<code>.<price> an order, #refund=<code> a request for money back. */
