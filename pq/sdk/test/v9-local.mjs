@@ -30,8 +30,8 @@ export async function startV9({ sizes = SIZES, vault = 30n, relayerOptions = {},
     await send(relayerSigner, { to: p, data: call('registerRelayer(string)', 'https://relayer.local/') });
     await send(relayerSigner, { to: p, data: call('stake()'), value: 2000n * COIN }); await send(relayerSigner, { to: p, data: call('fund()'), value: vault * sizes[i] * COIN }); await send(relayerSigner, { to: p, data: call('setOperator(address,bool)', contract, true) });
   }
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'v9-relayer-')), makeRelayer = () => createPayRelayer({ rpc: chain, prover, contract, pools, signer: relayerSigner, store: fileStore(dir), pollMs: 5, log, ...relayerOptions });
-  const env = { chain, prover, host: createHost({ circuit, ethers }), contract, router, pools, sizes, dev, send, relayer: await makeRelayer(), ethers };
+  let env; const dir = mkdtempSync(path.join(os.tmpdir(), 'v9-relayer-')), makeRelayer = () => createPayRelayer({ rpc: chain, prover, contract, pools, signer: relayerSigner, store: fileStore(dir), pollMs: 5, log, mover: env?.mover ?? null, ...relayerOptions });
+  env = { chain, prover, host: createHost({ circuit, ethers }), contract, router, pools, sizes, dev, send, relayer: await makeRelayer(), ethers };
   const server = createServer((q, a) => handler(env.relayer, { log: (m) => console.log('relayer', m) })(q, a)); await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   return Object.assign(env, { url: `http://127.0.0.1:${server.address().port}`, restart: async () => { env.relayer = await makeRelayer(); }, close: () => server.close() });
 }

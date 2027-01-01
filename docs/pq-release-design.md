@@ -157,13 +157,17 @@ So that at least one honest watcher is always there:
   - V8 pools, router and relayer;
   - QR payments V1 and V2;
   - bridge and faucet.
+
+  Part 1 (local chain) passed on 1 January 2027: `rehearsal/arbos61` in l2-eval-ci. It showed that V9 must be deployed after the upgrade: Stylus programs
+  activated at ArbOS 51 stop answering until they are activated again.
 - **Force-inclusion delay.** 12 hours: `SequencerInbox` `maxTimeVariation`, an owner transaction on Arbitrum
   Sepolia.
 
 ### 3.10 Moving from V8
 
 - V8 and V8.1 pools stay open for withdrawals; their deposits close when V9 opens (as V7 on 25 November).
-- The demo and the wallet move notes: withdraw from V8, deposit into V9.
+- The wallet moves notes in one transaction (`contracts/LatheonMoveV9.sol`, 1 January 2027): up to 16 notes of V8 or V8.1 in, new notes out, both halves of them bound into the old
+  proofs. The coins never reach an address of the owner. The sizes of the notes on both sides are visible. Older notes (V7 and before) are withdrawn in the old demo.
 - Payments V2 keep working until V3 is live, then the pages switch.
 
 ## 4. The way back, summed up

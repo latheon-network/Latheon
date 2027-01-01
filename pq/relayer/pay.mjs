@@ -3,6 +3,8 @@
 //   putPaper / getPaper   a mailbox for encrypted texts (orders, refund requests), found by a number only the two sides know;
 //   putOrder / getOrder   the same for orders in the clear, found by the hash in the QR code (the first version; scripts use it);
 //   pay                   checks a buyer's payment completely, keeps its proofs, then sends it;
+//   withdraw              notes of one pool to an ordinary address, paid at once from the vault;
+//   move                  notes of today's pools into V9 (contracts/LatheonMoveV9.sol): only gas is at stake, no money of the relayer;
 //   entry / putEntry      the published proofs: what anyone needs to check or defend a claim;
 //   tick                  finishes payments, defends the relayer's claims when they are challenged, takes the vault's
 //                         money back after the window. It must run every few minutes: a challenge that nobody
@@ -18,9 +20,11 @@
 //
 // Not reviewed, not audited, local dev chain only.
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, openSync, writeSync, fsyncSync, closeSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import * as sdk from '../sdk/src/index.js';
-import { bytes, concat, hex, readUint, revertReason, wordAddress, wordUint } from '../sdk/src/abi.js';
+import { moveCalldata, MAX_MOVE } from '../sdk/src/move.js';
+import { bytes, concat, hex, readAddress, readUint, revertReason, wordAddress, wordUint } from '../sdk/src/abi.js';
 
 const { fast, pay: P } = sdk;
 const te = new TextEncoder();
@@ -54,7 +58,7 @@ const DEFAULTS = {
  * `signer`: { address, sendTransaction({ to, data, gas }) -> hash }. `pools`: the pools' addresses in the payment contract's order;
  * they are compared with the contract. `fromBlock`: a block before the first claim of this relayer.
  */
-export async function createPayRelayer({ rpc, prover, contract, pools: addresses, signer, store, fromBlock = 0, log = () => {}, clock = Date.now, ...options }) {
+export async function createPayRelayer({ rpc, prover, contract, pools: addresses, signer, store, fromBlock = 0, mover = null, log = () => {}, clock = Date.now, ...options }) {
   const o = { ...DEFAULTS, ...options }, me = signer.address.toLowerCase(), at = contract.toLowerCase();
   const sel = (s) => prover.keccak(te.encode(s)).slice(0, 4);
   const view = async (to, signature, ...args) => bytes(await rpc.request({ method: 'eth_call', params: [{ to, data: hex(concat(sel(signature), ...args)) }, 'latest'] }));
@@ -68,6 +72,8 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     if (!readUint(await view(p.address, 'isOperator(uint256,address)', wordUint(p.index), wordAddress(at)), 0)) throw new Error(`the payment contract is not this relayer's operator in pool ${i}`);
     return p;
   }));
+  const gate = mover && mover.toLowerCase();   // the contract that moves notes of the pools before
+  if (gate) { const to = readAddress(await view(gate, 'router()'), 0); for (const [i, a] of addresses.entries()) if (readUint(await view(to, 'pools(uint256)', wordUint(i)), 0) !== BigInt(a)) throw new Error('the contract that moves notes belongs to other pools'); }
   // The pools count in the smallest unit, an order's price is in whole coins.
   const denominations = pools.map((p) => p.denomination), coins = denominations.map((d) => { if (d % o.coin) throw new Error('a pool\'s note is not a whole number of coins'); return d / o.coin; });
 
@@ -202,8 +208,8 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
       x.locks.forEach((l) => busy.add(l)); recent('pay', ip).push(clock()); today.push(clock());
       try {
         // Proofs first, then the list of what must be finished, then the money.
-        for (const e of x.entries) store.set(entryKey(e.claim), e);
-        const job = 'job-' + x.reference.slice(2), keys = x.entries.map((e) => entryKey(e.claim)), drop = () => { store.del(job); keys.forEach((k) => store.del(k)); };
+        const job = 'job-' + x.reference.slice(2), keys = x.entries.map((e) => entryKey(e.claim)), had = new Set([job, ...keys].filter((k) => store.get(k))), drop = () => [job, ...keys].forEach((k) => { if (!had.has(k)) store.del(k); });   // what an earlier request left may belong to a claim that stands
+        x.entries.forEach((e, i) => store.set(keys[i], e));
         store.set(job, { time: clock(), outputs: x.outputs.map(hex), claims: keys });
         const sent = await serial(async () => {
           const again = await refusal(at, x.data); if (again) { drop(); throw new Refusal(422, again); }   // spent meanwhile
@@ -226,6 +232,46 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     paying.set(key, run); run.then(() => setTimeout(() => paying.delete(key), 600e3).unref?.(), () => paying.delete(key));
     return run;
   }
+
+  // ---------------------------------------------------------------- out of the pools, and in from the pools before
+  /** What `pay`, `withdraw` and `move` have in common: limits, one answer for the same request, refusals counted. */
+  function once(kind, body, ip, f) {
+    need(recent('fail', ip).length < o.failPerIpHour, 'Too many refused payments from one address. Try later.', 429);
+    need(recent('pay', ip).length < o.perIpHour, 'Too many payments from one address. Try later.', 429);
+    today = today.filter((t) => clock() - t < 86400e3); need(today.length < o.dailyCap, 'The relayer reached its daily limit. Try tomorrow.', 429);
+    need(waiting < o.maxQueue, 'The relayer is busy. Try again in a minute.', 503);
+    const key = createHash('sha256').update(kind + JSON.stringify(body ?? null)).digest('hex'); if (paying.has(key)) return paying.get(key);
+    waiting++; const run = f().catch((e) => { if (e instanceof Refusal && e.status < 500) failed(ip); throw e; }).finally(() => { waiting--; });
+    paying.set(key, run); run.then(() => setTimeout(() => paying.delete(key), 600e3).unref?.(), () => paying.delete(key)); return run;
+  }
+  const count = (ip) => { recent('pay', ip).push(clock()); today.push(clock()); };
+
+  /** { pool, entries }: claims on notes of one pool, each with both proofs. The vault pays their recipients at once. */
+  const withdraw = async (body, ip = '') => once('withdraw', body, ip, async () => {
+    need(body && Number.isInteger(body.pool) && pools[body.pool] && Array.isArray(body.entries) && body.entries.length >= 1 && body.entries.length <= o.maxNotes, `Between 1 and ${o.maxNotes} notes of one pool.`);
+    const p = pools[body.pool]; let claims; try { claims = body.entries.map((e) => { const claim = bytes(e.claim); return { claim, ...fast.decodeClaim(claim) }; }); } catch { throw new Refusal(400, 'Not a withdrawal.'); }
+    for (const c of claims) { need(c.feeUnits === 0 && c.relayerIndex === p.index, 'The proofs are for another relayer or contract.'); need(c.recipient !== at && c.recipient !== gate && !pools.some((x) => x.address === c.recipient), 'This is not a withdrawal.'); }   // the proofs of a payment must not pay the payment contract outside a payment
+    const mode = (await p.verifiers()).mode, results = await Promise.all(claims.map((c, i) => p.checkEntry(c.claim, body.entries[i], mode).catch(() => ({ ok: false, reason: 'unreadable proof' })))), wrong = results.find((r) => !r.ok); need(!wrong, wrong && `A proof is not valid: ${wrong.reason}.`, 422);
+    const data = fast.calldata.claimBatch(prover, concat(...claims.map((c) => c.claim)), true), why = await refusal(p.address, data); need(!why, why, /vault|stake/i.test(why ?? '') ? 503 : 422);
+    const locks = claims.flatMap((c) => [`${body.pool}:n${hex(c.pqKey)}`, `${body.pool}:m${hex(c.classicKey)}`]); need(!locks.some((l) => busy.has(l)), 'This order or note is already being paid.', 409); locks.forEach((l) => busy.add(l)); count(ip);
+    try {
+      const entries = claims.map((c, i) => fast.proofEntry({ ...body.entries[i], claim: c.claim })), keys = entries.map((e) => entryKey(e.claim)), had = new Set(keys.filter((k) => store.get(k))), drop = () => keys.forEach((k) => { if (!had.has(k)) store.del(k); }); entries.forEach((e, i) => store.set(keys[i], e));   // the proofs first: without them a claim cannot be defended
+      const { hash, receipt } = await serial(async () => { const again = await refusal(p.address, data); if (again) { drop(); throw new Refusal(422, again); } return send(p.address, data); });
+      if (!receipt) return { txHash: hash, state: 'sent' }; if (receipt.status !== '0x1') { drop(); throw new Refusal(422, 'The payment failed on chain. Nothing was paid.'); }
+      log('withdrawn ' + hash); return { txHash: hash, block: Number(receipt.blockNumber), state: 'paid' };
+    } finally { locks.forEach((l) => busy.delete(l)); }
+  });
+
+  /** { notes: [{ pool, proof, root, nullifierHash }], total, outs: [{ classic, pq }] }. The contract checks everything; a refusal costs nothing, because it is asked first. */
+  const move = async (body, ip = '') => once('move', body, ip, async () => {
+    need(gate, 'This relayer does not move notes.', 404); let data, locks;
+    try { if (body.notes.length < 1 || body.notes.length > MAX_MOVE || body.outs.length < 1 || body.outs.length > o.outputsAtOnce || body.outs.some((x) => x.pq.length !== 9)) throw new Error(); data = moveCalldata(prover, body); locks = body.notes.map((n) => `old:${BigInt(n.nullifierHash)}`); } catch { throw new Refusal(400, 'Not a move.'); }
+    const why = await refusal(gate, data); need(!why, why, 422); need(!locks.some((l) => busy.has(l)), 'This order or note is already being paid.', 409); locks.forEach((l) => busy.add(l)); count(ip);
+    try {
+      const { hash, receipt } = await serial(async () => { const again = await refusal(gate, data); if (again) throw new Refusal(422, again); return send(gate, data); });
+      if (!receipt) return { txHash: hash, state: 'sent' }; need(receipt.status === '0x1', 'The payment failed on chain. Nothing was paid.', 422); log('moved ' + hash); return { txHash: hash, block: Number(receipt.blockNumber), state: 'moved' };
+    } finally { locks.forEach((l) => busy.delete(l)); }
+  });
 
   // ---------------------------------------------------------------- what has to be done later
   let ticking = null;
@@ -266,9 +312,9 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
 
   async function status() {
     const per = await Promise.all(pools.map(async (p) => { const r = await view(p.address, 'relayer(uint256)', wordUint(p.index)); return { address: p.address, denomination: String(p.denomination), coins: String(p.denomination / o.coin), relayerIndex: p.index, vault: String(readUint(r, 3)), stake: String(readUint(r, 1)), locked: String(readUint(r, 2)) }; }));
-    return { chainId: String(chainId), contract: at, address: me, maxNotes: o.maxNotes, pools: per, toFinish: store.keys('job-').length };
+    return { chainId: String(chainId), contract: at, mover: gate, address: me, maxNotes: o.maxNotes, pools: per, toFinish: store.keys('job-').length };
   }
-  return { putPaper, getPaper, putOrder, getOrder, pay, entry, tick, status };
+  return { putPaper, getPaper, putOrder, getOrder, pay, withdraw, move, entry, tick, status };
 }
 
 /** The HTTP side. `ipOf(req)`: behind a proxy, read the proxy's header, never a client's. */
@@ -280,11 +326,11 @@ export function handler(relayer, { ipOf = (req) => req.socket.remoteAddress, cor
       const url = req.url.split('?')[0], m = /^\/(orders|claims|papers)\/(0x[0-9a-f]{64})(?:\.json)?$/.exec(url);
       if (req.method === 'GET' && url === '/status') return reply(200, await relayer.status());
       if (req.method === 'GET' && m) return reply(200, m[1] === 'orders' ? relayer.getOrder(m[2]) : m[1] === 'papers' ? relayer.getPaper(m[2]) : relayer.entry(m[2]));
-      if (req.method !== 'POST' || !['/orders', '/papers', '/pay'].includes(url)) return reply(404, { error: 'Not found.' });
-      let size = 0; const parts = [], max = url === '/orders' ? 24_000 : url === '/papers' ? 31_000 : maxBody;
+      if (req.method !== 'POST' || !['/orders', '/papers', '/pay', '/withdraw', '/move'].includes(url)) return reply(404, { error: 'Not found.' });
+      let size = 0; const parts = [], max = url === '/orders' ? 24_000 : url === '/papers' ? 31_000 : url === '/move' ? 60_000 : maxBody;
       for await (const c of req) { size += c.length; if (size > max) return reply(413, { error: 'The request is too large.' }); parts.push(c); }
       let body; try { body = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return reply(400, { error: 'Not JSON.' }); }
-      return reply(200, url === '/orders' ? relayer.putOrder(body, ipOf(req)) : url === '/papers' ? relayer.putPaper(body, ipOf(req)) : await relayer.pay(body, ipOf(req)));
+      return reply(200, url === '/orders' ? relayer.putOrder(body, ipOf(req)) : url === '/papers' ? relayer.putPaper(body, ipOf(req)) : await relayer[url.slice(1)](body, ipOf(req)));
     } catch (e) {
       if (e instanceof Refusal) return reply(e.status, { error: e.message });
       log('error: ' + e.message); return reply(503, { error: 'The relayer has trouble with its node. Try again.' });

@@ -1,6 +1,7 @@
 // A small chain in one Node process that runs the real Stylus programs of pq/pool (the same wasm files that Nitro runs), so
 // that wallet, relayer and pages can be tried in seconds on any machine. The two Solidity contracts they call, PoseidonT3
-// and the Groth16 verifier, are answered by poseidon-lite and snarkjs.
+// and the Groth16 verifier, are answered by poseidon-lite and snarkjs. Other Solidity contracts run in evm.mjs and may call the
+// Stylus programs; the programs cannot call them.
 //
 // It is NOT Nitro: no gas is counted or charged, no size or memory limit applies, every transaction is a block of its own, and
 // reads are always of the latest state. Gas, limits and the final word come from a run on a local Nitro chain.
@@ -13,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { evmCall } from './evm.mjs';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
 const require = createRequire(path.join(ROOT, 'test', 'native-v8', 'x.js'));
 const { ethers } = require('ethers'), { poseidon2 } = require('poseidon-lite'), snarkjs = require('snarkjs');
@@ -21,6 +23,7 @@ export const DEV_KEY = '0xb6b15c8cb491557369f3c7d2c287b053eb229daa9c221388877521
 const ARBWASM = '0x0000000000000000000000000000000000000071';
 const te = new TextDecoder(), B = (h) => ethers.getBytes(h), H = (b) => ethers.hexlify(b), Q = (n) => ethers.toQuantity(n);
 const addressOf = (b) => H(b).toLowerCase(), word = (n) => B(ethers.toBeHex(n, 32)), uint = (b) => (b.length ? BigInt(H(b)) : 0n);
+const POSEIDON = '109b7f411ba0e4c9b2b70caf5c36a7b194be7c11ad24378bfedb68592ba8118b';   // a constant of PoseidonT3
 /** A Groth16 proof nobody has checked yet: snarkjs answers later, so the transaction is run again after it. */
 class Unchecked extends Error { constructor(id, data) { super('unchecked proof'); this.id = id; this.data = data; } }
 
@@ -46,6 +49,7 @@ export class StylusChain {
     const mark = this.undo.length; if (this.stack.length > 30) return { ok: false, out: new Uint8Array() };
     if (value) { if (isStatic || this.balance(from) < value) return { ok: false, out: new Uint8Array() }; this.put(this.balances, from, this.balance(from) - value); this.put(this.balances, to, this.balance(to) + value); }
     const code = this.code.get(to); if (to === ARBWASM || !code) return { ok: true, out: new Uint8Array() };
+    if (code.evm) throw new Error('a Stylus program called a Solidity contract: not possible on this chain');
     const r = code.js ? code.js(data) : this.program(code, { from, to, value, data, isStatic });
     if (!r.ok) this.back(mark); return r;
   }
@@ -73,11 +77,13 @@ export class StylusChain {
     catch (e) { if (e instanceof Unchecked) throw e; if (e instanceof WebAssembly.RuntimeError || /static call/.test(e.message)) return { ok: false, out: new Uint8Array() }; throw e; }
     finally { this.stack.pop(); }
   }
+  /** A message from outside: to a Stylus program or to a Solidity contract. */
+  enter(from, to, value, data) { return this.code.get(to)?.evm ? evmCall(this, { from, to, value, data }) : this.call(from, to, value, data, false); }
   /** Runs one message; a Groth16 proof seen for the first time is checked by snarkjs and the message run again. */
   async run(f, keep) {
     for (;;) {
       Object.assign(this, { undo: [], pending: [], stack: [], time: this.now() });
-      try { const r = f(); if (!keep || !r.ok) this.back(0); return r; }
+      try { const r = await f(); if (!keep || !r.ok) this.back(0); return r; }
       catch (e) { this.back(0); if (!(e instanceof Unchecked)) throw e; this.proofs.set(e.id, await this.checkProof(e.data)); }
     }
   }
@@ -90,17 +96,19 @@ export class StylusChain {
   groth16() { return { js: (d) => { const id = ethers.keccak256(d); if (!this.proofs.has(id)) throw new Unchecked(id, d); return { ok: true, out: word(this.proofs.get(id) ? 1 : 0) }; } }; }
   poseidon() { return { js: (d) => ({ ok: true, out: word(poseidon2([uint(d.slice(4, 36)), uint(d.slice(36, 68))])) }) }; }
   stylus(brotli) { const id = ethers.keccak256(brotli); let module = this.modules.get(id); if (!module) { module = new WebAssembly.Module(brotliDecompressSync(brotli)); this.modules.set(id, module); } return { module }; }
-  /** The init code of the Nitro scripts (pushes, SSTOREs, then the program), or Solidity: then it is one of the two known contracts. */
-  create(at, init) {
+  /** The init code of the Nitro scripts (pushes, SSTOREs, then the program), or Solidity: one of the two known contracts, or any other for the EVM. */
+  async create(from, at, init) {
     const tag = H(init).indexOf('eff00000');
-    if (tag < 0) { const alpha = BigInt(this.vkey.vk_alpha_1[0]).toString(16); this.put(this.code, at, H(init).includes(alpha) ? this.groth16() : this.poseidon()); return; }
+    if (tag < 0) { const own = BigInt(this.vkey.vk_delta_2[0][0]).toString(16), known = H(init).includes(own) ? this.groth16() : H(init).includes(POSEIDON) ? this.poseidon() : null;
+      if (known) { this.put(this.code, at, known); return { ok: true, out: new Uint8Array() }; }
+      return evmCall(this, { from, to: null, value: 0n, data: init }); }
     const stack = [];
     for (let i = 0; ;) {
       const op = init[i++];
       if (op >= 0x5f && op <= 0x7f) { const n = op - 0x5f; stack.push(uint(init.slice(i, i + n))); i += n; } else if (op === 0x80) stack.push(stack.at(-1));
       else if (op === 0x55) { const k = stack.pop(), v = stack.pop(); this.put(this.storage, at + H(word(k)), word(v)); } else if (op === 0x39) break; else throw new Error('init code not understood: 0x' + op.toString(16));
     }
-    this.put(this.code, at, this.stylus(init.slice((tag - 2) / 2 + 4)));
+    this.put(this.code, at, this.stylus(init.slice((tag - 2) / 2 + 4))); return { ok: true, out: new Uint8Array() };
   }
   /** Deploys a program of pq/pool/build directly. slots: { number: value }. */
   deploy(at, what, slots = {}) {
@@ -121,10 +129,10 @@ export class StylusChain {
     switch (method) {
       case 'eth_chainId': return Q(this.chainId); case 'net_version': return String(this.chainId); case 'web3_clientVersion': return 'stylus-chain (test)';
       case 'eth_blockNumber': return Q(this.block); case 'eth_gasPrice': case 'eth_maxPriorityFeePerGas': return '0x1';
-      case 'eth_getBalance': return Q(this.balance(p.toLowerCase())); case 'eth_getTransactionCount': return Q(this.nonces.get(p.toLowerCase()) ?? 0); case 'eth_getCode': return this.code.has(p.toLowerCase()) ? '0xef' : '0x';
+      case 'eth_getBalance': return Q(this.balance(p.toLowerCase())); case 'eth_getTransactionCount': return Q(this.nonces.get(p.toLowerCase()) ?? 0); case 'eth_getCode': { const c = this.code.get(p.toLowerCase()); return c ? (c.evm ? H(c.evm) : '0xef') : '0x'; }
       case 'eth_getBlockByNumber': { const n = /^0x/.test(p) ? Number(p) : this.block; return n <= this.block ? this.blockOf(n) : null; }
-      case 'eth_call': { const m = msg(), r = await this.run(() => this.call(m.from, m.to, m.value, m.data, false)); if (!r.ok) throw this.refuse(r.out); return H(r.out); }
-      case 'eth_estimateGas': { const m = msg(); if (m.to) { const r = await this.run(() => this.call(m.from, m.to, m.value, m.data, false)); if (!r.ok) throw this.refuse(r.out); } return '0xf4240'; }
+      case 'eth_call': { const m = msg(), r = await this.run(() => this.enter(m.from, m.to, m.value, m.data)); if (!r.ok) throw this.refuse(r.out); return H(r.out); }
+      case 'eth_estimateGas': { const m = msg(); if (m.to) { const r = await this.run(() => this.enter(m.from, m.to, m.value, m.data)); if (!r.ok) throw this.refuse(r.out); } return '0xf4240'; }
       case 'eth_sendRawTransaction': return this.send(ethers.Transaction.from(p));
       case 'eth_getTransactionReceipt': return this.receipts.get(p.toLowerCase()) ?? null; case 'eth_getTransactionByHash': return this.txs.get(p.toLowerCase()) ?? null;
       case 'eth_getLogs': {
@@ -138,7 +146,7 @@ export class StylusChain {
   async send(tx) {
     const from = tx.from.toLowerCase(), nonce = this.nonces.get(from) ?? 0, hash = tx.hash; if (tx.chainId !== this.chainId) throw new Error('invalid chain id'); if (tx.nonce !== nonce) throw new Error(`nonce too ${tx.nonce < nonce ? 'low' : 'high'}`);
     const to = tx.to?.toLowerCase() ?? null, made = to ? null : ethers.getCreateAddress({ from, nonce }).toLowerCase(), data = B(tx.data);
-    const r = await this.run(() => { if (to) return this.call(from, to, tx.value, data, false); this.create(made, data); return { ok: true, out: new Uint8Array() }; }, true);
+    const r = await this.run(() => { return to ? this.enter(from, to, tx.value, data) : this.create(from, made, data); }, true);
     this.nonces.set(from, nonce + 1); this.block++; this.times.push(this.time);
     const blockNumber = Q(this.block), blockHash = ethers.id('block ' + this.block), logs = r.ok ? this.pending.map((l, i) => ({ ...l, blockNumber, blockHash, transactionHash: hash, transactionIndex: '0x0', logIndex: Q(i), removed: false })) : [];
     this.logs.push(...logs);

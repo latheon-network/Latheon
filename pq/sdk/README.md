@@ -150,14 +150,25 @@ One file for the buyer's page, the shop's page and the demo.
   one payment to one checker. `closeDay` and [`src/report.js`](src/report.js) make and check the sales report.
 - **A till that cannot spend** (`makeBook`, `Till`, `addSales`): orders in a shop's name on somebody else's device, a cashier's or a marketplace's, without
   a key that spends. `leaveBasket` and `load` pay the orders of up to 20 shops in one payment of at most 64 notes, change included.
+- **Out** (`withdraw`): claims to an ordinary address, sent by the relayer and paid from its vault, one transaction for every size of note. `withdrawTx` is the way without
+  any relayer: one note, both proofs in one transaction that the owner's own wallet sends.
+- **In from today's pools** (`moveIn`, [`src/move.js`](src/move.js), [`src/old.js`](src/old.js), `contracts/LatheonMoveV9.sol`): up to 16 notes of V8 or V8.1 become new notes in one
+  transaction. Every proof names the contract as recipient and, as payment reference, the total and both halves of all new notes, so whoever sends it can change nothing.
 - `src/host.js` brings the classic half from `sdk/` unchanged (V8.1's hashes and `withdraw_v7`) and ECDSA from ethers.
 
 `test/stylus-chain.mjs` is a small chain in one Node process that runs the **real Stylus programs** of `pq/pool/build` and answers the two
-Solidity contracts with poseidon-lite and snarkjs. It counts no gas and has no limits, so it does not replace Nitro; it finds
+Solidity contracts with poseidon-lite and snarkjs. Other Solidity contracts run in a JavaScript EVM on the same state (`test/evm.mjs`, `npm ci` in `test/evm`) and can call the
+programs; `test/old-local.mjs` deploys today's thirteen V8 and V8.1 pools there. It counts no gas and has no limits, so it does not replace Nitro; it finds
 mistakes in seconds. `e2e-pay-relayer.mjs` passes its 16 checks on it as on Nitro. `test/v9-local.mjs` puts a registry,
 nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 68 checks, all passed
 on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
+
+`test/move.mjs`: 33 checks of moving and withdrawing with real proofs of three circuits, among them: new notes of somebody else, only some of the notes, a note twice, a new
+note that somebody deposited first, a payment's proofs sent as a withdrawal, a lost answer, 24 notes in two moves. `test/e2e-move.mjs` is the same for Nitro, with gas. All 9 checks passed on 1 January 2027 on a local Nitro
+chain at ArbOS 61 (`../pool/results/e2e-move-arbos61-2027-01-01.jsonl`, l2-eval-ci run 53094990485). L2 gas: 16 notes into 16, the most in one move, 22.1 M; nine into nine empty pools 24.1 M; one
+1.97 M; four of V8 5.62 M. A withdrawal of one note through the relayer 0.36 M, without any relayer 2.49 M. Note: the `--dev` chain of nitro-node starts at ArbOS 59, so
+the earlier measurements here were made there, not at ArbOS 51.
 
 All notes of a payment are proven side by side; the pages use up to four STARK workers. `pq/pay/bench` builds one page that measures it on a phone.
 

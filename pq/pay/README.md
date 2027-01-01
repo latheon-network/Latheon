@@ -5,6 +5,9 @@ languages and camera are used as they are.
 
 - **Wallet** (`index.html`): a test wallet, or one key (`lkey1-...`); pay by QR code, payments, ask for money back, join small notes.
   The server knows the key of a test wallet, so its money moves to a key made in the browser at once.
+- **Deposit, withdraw, move old money** (on the wallet page; this is the demo of V9). A deposit from MetaMask or another browser wallet, 24 notes at most. A withdrawal
+  to an ordinary address that needs no coins: the relayer sends it and pays at once; change is made first when the notes do not fit. Money of a V8 or V8.1
+  key, or one such note, moves here in transactions of up to 16 notes and never touches an address of the owner. Older keys (V7 and before) stay with the old demo.
 - **Shop** (`shop.html`): one key for the whole shop, saved before the first sale; the price, the QR code, orders, refunds. The shop receives
   private notes in the payment itself, so there is nothing to collect at the end of a day.
 - **Goods, basket, receipt.** The shop keeps a list of goods in its browser, fills a basket and shows one QR code for the total. The goods are
@@ -28,10 +31,10 @@ languages and camera are used as they are.
 
 ```
 PAY_MODULES=../../pay/node_modules node build.js
-PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # both pages in a browser with real proofs, 39 checks; SHOTS=dir keeps pictures
+PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # all pages in a browser with real proofs, 50 checks (also needs `npm ci` in pq/sdk/test/evm); SHOTS=dir keeps pictures
 PAY_MODULES=... SERVE=1 PORT=8099 node test/pages.mjs        # leaves the pages running on this computer, to try by hand
 node test/texts.js                                           # every text in Russian, Chinese and Vietnamese
 ```
 The contracts come from `pq/pool/build` (`tools/build.sh`), the prover from `pq/latheon-pq`.
 
-**Not done yet:** the demo, a commission for a marketplace, a run of these pages on Nitro and on phones.
+**Not done yet:** a commission for a marketplace, a withdrawal without the relayer on the page (the wallet has `withdrawTx`), a run of these pages on Nitro and on phones.

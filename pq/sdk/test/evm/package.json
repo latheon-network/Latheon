@@ -1,0 +1,6 @@
+{
+  "name": "latheon-v9-test-evm",
+  "private": true,
+  "description": "A JavaScript EVM for stylus-chain.mjs: today's Solidity pools next to the Stylus programs. Tests only.",
+  "dependencies": { "@ethereumjs/evm": "10.2.0" }
+}
