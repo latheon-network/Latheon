@@ -122,8 +122,8 @@ export class HybridPools {
     return p.spent.has('c' + c) || p.spent.has('q' + q);
   }
   async outputState(out) { return Number(readUint(await this.view(this.contract, 'outputState(bytes32)', this.prover.keccak(out)), 0)); }
-  /** True when every output is a deposit of its pool. */
-  async allIn(outputs) { return (await Promise.all(outputs.map((o) => { const x = P.decodeOutput(o); return this.view(this.list[x.pool].address, 'commitmentInPool(uint32[9])', encodeDigest(x.pq)); }))).every((r) => readUint(r, 0) === 1n); }
+  /** True when every output is a deposit of its pool. One question while nothing has come. */
+  async allIn(outputs) { const is = async (o) => { const x = P.decodeOutput(o); return readUint(await this.view(this.list[x.pool].address, 'commitmentInPool(uint32[9])', encodeDigest(x.pq)), 0) === 1n; }; return (await is(outputs[0])) && (await Promise.all(outputs.slice(1).map(is))).every(Boolean); }
 }
 
 // ---------------------------------------------------------------- choosing notes
@@ -148,6 +148,23 @@ export function chooseNotes(unspent, price, sizes, max = 16) {
   return { notes: best.c.flatMap((k, i) => by[i].slice(0, k)), sum: best.sum, change: best.sum - price };
 }
 
+// ---------------------------------------------------------------- papers: what the shop and the buyer leave for each other
+
+// Orders and refund requests are too long for a QR code, so they lie at the relayer, encrypted. The QR code carries the 32-byte
+// secret; the number under which the paper lies and the AES-256 key are made from it. So the relayer can neither read a paper nor
+// change it, and sees no price. Every secret is used for one paper only, so a fixed nonce is safe.
+const b64 = (b) => btoa(Array.from(b, (x) => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const un64 = (s) => { need(/^[\w-]*$/.test(s), 'not base64'); return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)); };
+const paperOf = async (prover, secret) => { const k = (s) => prover.keccak(concat(tag32(s), secret)); return { id: hex(k('latheon.paper.id')), key: await crypto.subtle.importKey('raw', k('latheon.paper.key'), 'AES-GCM', false, ['encrypt', 'decrypt']) }; };
+const NONCE = { name: 'AES-GCM', iv: new Uint8Array(12) };
+export async function leavePaper(prover, relayer, value) {
+  const secret = crypto.getRandomValues(new Uint8Array(32)), p = await paperOf(prover, secret); await relayer.put(p.id, b64(new Uint8Array(await crypto.subtle.encrypt(NONCE, p.key, te.encode(JSON.stringify(value)))))); return b64(secret);
+}
+export async function readPaper(prover, relayer, code) {
+  const secret = un64(code); need(secret.length === 32, 'This code is damaged'); const p = await paperOf(prover, secret), data = un64(await relayer.get(p.id));
+  try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(NONCE, p.key, data))); } catch { throw new Error('This code is damaged'); }
+}
+
 // ---------------------------------------------------------------- the wallet
 
 /** The relayer of payments V3 over HTTP (pq/relayer/pay.mjs). */
@@ -159,8 +176,8 @@ export class PayRelayer {
     if (!r.ok) { const e = new Error(j.error ?? 'The relayer refused'); e.status = r.status; throw e; } return j;
   }
   status() { return this.ask('/status'); }
-  order(hash) { return this.ask('/orders/' + hash); }
-  putOrder(signed) { return this.ask('/orders', signed); }
+  async get(id) { return (await this.ask('/papers/' + id)).data; }
+  put(id, data) { return this.ask('/papers', { id, data }); }
   pay(body) { return this.ask('/pay', body); }
 }
 
@@ -201,9 +218,10 @@ export class HybridWallet {
 
   // -------- paying
 
-  /** The order of a QR code: { hash, price }, checked: hash, price, sum of the notes, both signatures. */
-  async loadOrder({ hash, price }) {
-    const o = P.readSignedOrder(this.prover, await this.relayer.order(hash), { hash, price, chainId: this.pools.chainId, contract: this.pools.contract, denominations: this.pools.coins, recover: this.host.recover });
+  /** The order of a QR code: { code, price }, checked: price, sum of the notes, both signatures. */
+  async loadOrder({ code, price }) {
+    const signed = await readPaper(this.prover, this.relayer, code); need(signed && typeof signed.order === 'string', 'This is not an order'); const hash = hex(P.orderHash(this.prover, signed.order));
+    const o = P.readSignedOrder(this.prover, signed, { hash, price, chainId: this.pools.chainId, contract: this.pools.contract, denominations: this.pools.coins, recover: this.host.recover });
     return { ...o, hash, price: Number(price) };
   }
   /**
@@ -250,22 +268,22 @@ export class HybridWallet {
   async newOrder(price) {
     const lane = await this.take(LANE.ORDER), notes = this.notesFor(lane, price), pair = lane.pair(), time = this.clock();
     const text = P.encodeOrder({ chainId: this.pools.chainId, contract: this.pools.contract, price, time, outputs: notes.map((n) => this.out(n.pool, n)), key: pair.key }), signed = await P.signOrder(text, pair);
-    const { hash } = await this.relayer.putOrder(signed); need(hash === hex(P.orderHash(this.prover, text)), 'The relayer returned another order');
-    const order = { k: lane.k, hash, price, time, signed }; this.store.set('orders', { ...this.store.get('orders', {}), [lane.k]: order }); return order;
+    const order = { k: lane.k, hash: hex(P.orderHash(this.prover, text)), code: await leavePaper(this.prover, this.relayer, signed), price, time, signed }; this.store.set('orders', { ...this.store.get('orders', {}), [lane.k]: order }); return order;
   }
   isPaid(order) { return this.pools.allIn(JSON.parse(order.signed.order).outputs.map((x) => bytes(x))); }
 
   // -------- refunds, joining, deposits
 
-  /** The buyer's request for money back: an order of its own notes, signed, and the request signed by the pair of the payment. */
+  /** The buyer's request for money back: an order of its own notes, signed, and the request signed by the pair of the payment. Returns the code for the shop. */
   async askRefund(reference, amount) {
     const all = this.store.get('payments', {}), p = all[reference]; need(p, 'This wallet did not make that payment'); need(amount >= 1 && amount <= p.price, 'A refund is at most the price paid'); need(p.signed < onetime.SIGNATURES, 'This payment has no signatures left');
     const lane = await this.take(LANE.WALLET), notes = this.notesFor(lane, amount), own = lane.pair(), { chainId, contract } = this.pools;
-    const text = P.encodeOrder({ chainId, contract, price: amount, time: this.clock(), outputs: notes.map((n) => this.out(n.pool, n)), key: own.key }), signed = await P.signOrder(text, own), { hash } = await this.relayer.putOrder(signed);
+    const text = P.encodeOrder({ chainId, contract, price: amount, time: this.clock(), outputs: notes.map((n) => this.out(n.pool, n)), key: own.key }), signed = await P.signOrder(text, own), hash = hex(P.orderHash(this.prover, text));
     this.store.set('payments', { ...all, [reference]: { ...p, signed: p.signed + 1 } });   // the leaf is used up before the signature leaves
     const payer = this.lane(LANE.WALLET, p.lane).pair(), request = P.refundText({ chainId, contract, reference, amount, orderHash: hash });
-    return { reference, amount, orderHash: hash, payerKey: hex(payer.key), root: hex(payer.root), signature: hex(await payer.sign(request, p.signed)) };
+    return leavePaper(this.prover, this.relayer, { reference, amount, orderHash: hash, payerKey: hex(payer.key), root: hex(payer.root), signature: hex(await payer.sign(request, p.signed)), order: signed });
   }
+  readRefund(code) { return readPaper(this.prover, this.relayer, code); }
   /** What the shop checks before it pays: the request is signed by whoever made that payment, and the payment paid `order`. */
   async checkRefund(req, order) {
     const { chainId, contract } = this.pools, back = Object.values(this.store.get('refunds', {})).filter((x) => x.order === order.hash).reduce((s, x) => s + x.amount, 0);
@@ -285,7 +303,7 @@ export class HybridWallet {
     return null;
   }
   async refund(req, order, o) {
-    await this.checkRefund(req, order); const back = await this.loadOrder({ hash: req.orderHash, price: req.amount });
+    await this.checkRefund(req, order); const back = P.readSignedOrder(this.prover, req.order, { hash: req.orderHash, price: req.amount, chainId: this.pools.chainId, contract: this.pools.contract, denominations: this.pools.coins, recover: this.host.recover });
     this.store.set('refunds', { ...this.store.get('refunds', {}), [req.orderHash]: { order: order.hash, amount: req.amount, time: this.clock() } });   // counted before it is paid, so that two at once cannot exceed the price
     try { await this.scan(); const r = await this.send(await this.prepare({ outputs: back.outputs, price: req.amount, ...o })); return r; }
     catch (e) { if (!(await this.pools.allIn(back.outputs).catch(() => true))) { const all = this.store.get('refunds', {}); delete all[req.orderHash]; this.store.set('refunds', all); } throw e; }
