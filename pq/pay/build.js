@@ -8,10 +8,10 @@ const empty = { name: 'empty', setup(b) { b.onResolve({ filter: /^(fs|path|crypt
 const ours = { name: 'ours', setup(b) { b.onResolve({ filter: /^\.\/(page|proof)$/ }, (a) => (a.importer.startsWith(path.join(PAY, 'src')) ? (a.path === './page' ? { path: src('page.js') } : { path: src('page.js') }) : undefined)); } };
 async function build() {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, 'circuits'), { recursive: true });
-  for (const f of ['index.html', 'shop.html', 'check.html', 'v9.css']) fs.copyFileSync(src(f), path.join(OUT, f)); fs.copyFileSync(path.join(PAY, 'src', 'style.css'), path.join(OUT, 'style.css'));
+  for (const f of ['index.html', 'shop.html', 'check.html', 'market.html', 'v9.css']) fs.copyFileSync(src(f), path.join(OUT, f)); fs.copyFileSync(path.join(PAY, 'src', 'style.css'), path.join(OUT, 'style.css'));
   for (const f of ['withdraw_v7.wasm', 'withdraw_v7_final.zkey']) fs.copyFileSync(path.join(ROOT, 'circuits', 'build', 'withdraw_v7', f), path.join(OUT, 'circuits', f));
   const wasm = fs.readFileSync(process.env.PQ_WASM || path.join(ROOT, 'pq', 'latheon-pq', 'target', 'wasm32-unknown-unknown', 'release', 'latheon_pq.wasm')); fs.writeFileSync(path.join(OUT, 'latheon_pq.wasm'), wasm);
-  await esbuild.build({ entryPoints: ['buyer.js', 'shop.js', 'check.js', 'stark.js'].map(src), bundle: true, minify: true, format: 'iife', platform: 'browser', target: 'es2022', outdir: OUT, nodePaths: modules, plugins: [ours, empty], define: { 'process.browser': 'true', 'process.env.NODE_ENV': '"production"', global: 'globalThis', __dirname: '""' }, legalComments: 'eof', logLevel: 'warning' });
+  await esbuild.build({ entryPoints: ['buyer.js', 'shop.js', 'check.js', 'market.js', 'stark.js'].map(src), bundle: true, minify: true, format: 'iife', platform: 'browser', target: 'es2022', outdir: OUT, nodePaths: modules, plugins: [ours, empty], define: { 'process.browser': 'true', 'process.env.NODE_ENV': '"production"', global: 'globalThis', __dirname: '""' }, legalComments: 'eof', logLevel: 'warning' });
   return { wasmSha256: crypto.createHash('sha256').update(wasm).digest('hex'), out: OUT };
 }
 module.exports = { build };

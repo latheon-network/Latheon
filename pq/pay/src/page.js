@@ -35,7 +35,10 @@ async function setup() {
 const save = (name, text, type = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 /** Links: #o=<code>.<price> an order, #refund=<code> a request for money back. */
 const orderLink = (o) => new URL('./', location.href).href.replace(/#.*$/, '') + `#o=${o.code}.${o.price}`;
-const orderFrom = (text) => { const m = /#o=([\w-]{43})\.(\d{1,6})$/.exec(String(text).trim()); return m ? { code: m[1], price: Number(m[2]) } : null; };
+const basketLink = (code, price) => new URL('./', location.href).href.replace(/#.*$/, '') + `#m=${code}.${price}`;
+const orderFrom = (text) => { const m = /#([om])=([\w-]{43})\.(\d{1,7})$/.exec(String(text).trim()); return m ? { code: m[2], price: Number(m[3]), ...(m[1] === 'm' ? { many: true } : {}) } : null; };
+/** #shop=<code>: a book for a marketplace; #sales=<code>: the sales it made, for the shop. */
+const linkCode = (kind, text) => { const m = new RegExp(`(?:#${kind}=|^)([\\w-]{43})$`).exec(String(text).trim()); return m ? m[1] : null; };
 const refundFrom = (text) => { const m = /(?:#refund=|^)([\w-]{43})$/.exec(String(text).trim()); return m ? m[1] : null; };
 /** Larger things than localStorage should hold: the sales reports. */
 const files = { db: () => new Promise((ok, no) => { const q = indexedDB.open(P + 'files', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }), async do(mode, f) { const db = await this.db(); try { return await new Promise((ok, no) => { const q = f(db.transaction('f', mode).objectStore('f')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { db.close(); } }, put(k, v) { return this.do('readwrite', (s) => s.put(v, k)); }, get(k) { return this.do('readonly', (s) => s.get(k)); } };
@@ -43,4 +46,4 @@ const files = { db: () => new Promise((ok, no) => { const q = indexedDB.open(P +
 const newCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const codeFrom = (text) => { const m = /(?:#code=|^)([\w-]{22})$/.exec(String(text).trim()); return m ? m[1] : null; };
 const proofFrom = (text) => { const m = /(?:#proof=|^)([\w-]{43})$/.exec(String(text).trim()); return m ? m[1] : null; };
-module.exports = { starkPool, files, newCode, codeFrom, proofFrom, $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };
+module.exports = { basketLink, linkCode, part, starkPool, files, newCode, codeFrom, proofFrom, $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };
