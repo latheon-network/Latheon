@@ -166,9 +166,9 @@ for (const p of pools) p.fast = await fast.FastPool.connect({ rpc, prover, addre
 check('payment contract: four pools', uintAt(await call(PAY, sel('poolCount()'))) === 4n && uintAt(await call(PAY, sel('pools(uint256)') + word(3))) === BigInt(pools[3].address));
 
 // The --dev chain funds one account with about 1,000 coins, so the relayer gets what this run fronts and locks, not
-// more: fronts of 200 / 150 / 100 / 9 coins in pools 100 / 50 / 10 / 1 (with a margin) and at most 10 pending claims a
+// more: fronts of 0 / 200 / 60 / 10 coins in pools 100 / 50 / 10 / 1 (with a margin) and at most 10 pending claims a
 // pool (B = 2 each).
-const FUND = [210n, 160n, 110n, 15n];
+const FUND = [110n, 210n, 110n, 15n];
 for (const [w, amount] of [[relayerW, 600n], [watcherW, 5n], [intruder, 2n]]) await send(dev, w.address, '0x', amount * COIN);
 for (const [i, p] of pools.entries()) {
   await send(relayerW, p.address, sel('registerRelayer(string)') + enc(['string'], ['https://relayer.local/']));
@@ -297,14 +297,30 @@ const refund = await makeOrder(20), p3 = await buy(refund.qr, first.notes.filter
 check('20 come back from the shop\'s notes', (await timedPay(p3.body, 'refund 20, 2 notes in', { proofMs: p3.ms })).state === 'paid' && (await Promise.all(refund.notes.map(inPool))).every(Boolean));
 
 console.log('\n4. two transactions');
-const big = await coin(1); await sync();
+const big = await coin(1), pile = []; await sync();
 {
-  const t = performance.now(), x = await preparePayment([big], [newNote(2), ...Array.from({ length: 40 }, () => newNote(3))], { proofs: true }), proofMs = Math.round(performance.now() - t);
+  pile.push(...remember([newNote(2), ...Array.from({ length: 40 }, () => newNote(3))]));
+  const t = performance.now(), x = await preparePayment([big], pile, { proofs: true }), proofMs = Math.round(performance.now() - t);
   const r = await timedPay({ claims: x.claims.map((c) => ({ pool: c.pool, claim: ethers.hexlify(c.claim) })), entries: x.entries, outputs: x.outputs.map((v) => ethers.hexlify(v)), payerKey: x.payerKey }, 'pay 50 into 41 outputs', { proofMs });
   check('41 outputs in two transactions, the contract keeps nothing', r.state === 'paid' && r.sent === 2 && (await balance(PAY)) === 0n);
 }
 
-console.log('\n5. a challenge, a restart, settlement');
+console.log('\n5. joining small notes');
+await sync();
+{
+  // What the shop holds now: 47 notes of 1 and 4 of 10. One payment to itself: 10 ones and 4 tens become one 50.
+  const mine = [...first.notes.filter((n) => n.pool === 3), ...first.notes.filter((n) => n.pool === 2).slice(2), ...refund.notes, ...pile];
+  const [join] = pq.planJoins(mine, SIZES, { maxPayments: 1 }), got = remember(join.outputs.map(newNote));
+  check('the plan joins 14 notes into one of 50', mine.length === 51 && join.notes.length === 14 && join.outputs.join() === '1', JSON.stringify([mine.length, join.notes.length, join.outputs]));
+  const t = performance.now(), x = await preparePayment(join.notes, got, { proofs: true }), proofMs = Math.round(performance.now() - t);
+  const r = await timedPay({ claims: x.claims.map((c) => ({ pool: c.pool, claim: ethers.hexlify(c.claim) })), entries: x.entries, outputs: x.outputs.map((v) => ethers.hexlify(v)), payerKey: x.payerKey }, 'join 14 notes into one of 50', { proofMs });
+  if (r.txHash) { const q = await rpc.request({ method: 'eth_getTransactionReceipt', params: [r.txHash] }), g = { step: 'gas of joining 14 notes', gasUsed: Number(q.gasUsed), gasUsedForL1: Number(q.gasUsedForL1 ?? 0) }; rows.push(g); console.log(JSON.stringify(g)); }
+  check('joined in one transaction, the note is in its pool, the contract keeps nothing', r.state === 'paid' && r.sent === 1 && (await Promise.all(got.map(inPool))).every(Boolean) && (await balance(PAY)) === 0n, r.error);
+  await sync(); const next = await makeOrder(50), spend = await buy(next.qr, got);
+  check('the joined note can be spent at once', (await timedPay(spend.body, 'pay 50 with the joined note', { proofMs: spend.ms })).state === 'paid');
+}
+
+console.log('\n6. a challenge, a restart, settlement');
 const batch = pools[1].fast, evs = await batch.batches(0), ev = evs.at(-1);
 await send(watcherW, pools[1].address, fast.calldata.challenge(prover, ev.batch, ev.claims, 0, KIND.MISSING), M, 'challenge (missing proof)');
 const found = await fast.fetchEntry(prover, [URL0], ethers.getBytes(ev.claims).slice(0, 78));
@@ -316,7 +332,7 @@ const before = await Promise.all(pools.map((_, i) => vaultOf(i)));
 await advance(W + 60);
 done = await relayer.tick();
 const after = await Promise.all(pools.map((_, i) => vaultOf(i)));
-check('after the window everything fronted is back in the vaults', done.every((x) => x === 'finalize') && after[1] - before[1] === 150n * COIN && after[2] - before[2] === 20n * COIN, JSON.stringify({ done, diff: after.map((v, i) => String((v - before[i]) / COIN)) }));
+check('after the window everything fronted is back in the vaults', done.every((x) => x === 'finalize') && after[1] - before[1] === 200n * COIN && after[2] - before[2] === 60n * COIN && after[3] - before[3] === 10n * COIN, JSON.stringify({ done, diff: after.map((v, i) => String((v - before[i]) / COIN)) }));
 check('nothing is left to do, the settled proofs are gone', (await relayer.tick()).length === 0 && (await fast.fetchEntry(prover, [URL0], ethers.getBytes(ev.claims).slice(0, 78))) === null);
 
 if (OUT) writeFileSync(OUT, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
