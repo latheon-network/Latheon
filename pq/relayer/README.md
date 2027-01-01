@@ -33,3 +33,22 @@ hash in memory. Behind a reverse proxy, the limit sees the proxy's address.
 Open: the key is a raw key in the environment, signed by the SDK's local-only `devKeySigner`; a real
 deployment needs a proper signer and key storage. One withdrawal at a time is slow (as `ROADMAP.md` notes for
 V8). No batch, which waits for aggregation (`docs/pq-aggregation.md`).
+
+## Payments V3 (`pay.mjs`)
+
+The relayer's side of [`docs/pq-payments-v3-design.md`](../../docs/pq-payments-v3-design.md), as a module: a mailbox for signed
+orders, `pay` (checks everything, keeps the proofs, fronts the money), published proofs, and `tick`, which finishes
+payments, defends challenged claims and takes the money back after the window. **`tick` must run every few minutes:** a
+challenge nobody answers within the defence window (18 hours) costs the stake. It does not watch other relayers.
+
+HTTP (`handler`): `POST /orders`, `GET /orders/{hash}`, `POST /pay`, `GET /claims/{id}.json`, `GET /status`.
+
+- `node pq/relayer/pay-test.mjs`: 40 checks against a stand-in chain (refusals, two wallets at once, a lost answer, a
+  failed second transaction, restart, defence, settlement, HTTP).
+- `pq/sdk/test/e2e-pay-relayer.mjs`: shop, buyer and relayer over HTTP on local Nitro with real proofs. The first
+  run found that the relayer read the pools' note sizes in the smallest unit and refused every order (the stand-in chain
+  gave whole coins; it now answers as real pools do). Run of the corrected code: all 13 checks passed; 37 paid from a note
+  of 50 in 0.5 s after sending, 41 new notes in two transactions in 1.1 s, refusals in 12-33 ms with nothing sent
+  (`pq/pool/results/e2e-pay-relayer-2026-12-31.jsonl`; the `-relayer-patched` file is the first, diagnostic run).
+
+Not reviewed, not audited, not deployed, not for real funds.

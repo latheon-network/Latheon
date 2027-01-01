@@ -143,7 +143,7 @@ escrow follows as a second part of this step. Until then a buyer always has the 
 
 Estimate for this step: 2-3 weeks as before, of which the escrow is the last part.
 
-## 12. Built so far (30 December 2026)
+## 12. Built so far
 
 - `pq/pool/src/hybrid_fast.rs`: `setOperator(address,bool)`, `isOperator(uint256,address)`. The hybrid pool is now
   23,730 bytes compressed, still under ArbOS 51's 24,576.
@@ -157,7 +157,11 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
 - `pq/sdk/test/e2e-hybrid-pay.mjs`: run on a local Nitro chain with real proofs, all 21 checks passed; gas in
   `pq/pool/README.md`. About 1.1 M L2 gas per output and 1.8 M for the smallest payment.
 
-Not built: the relayer's side, the escrow (§9), joining many small notes
+- `pq/relayer/pay.mjs` (31 December 2026): the relayer's side: order mailbox, full check before sending, proofs kept and published,
+  second transactions, defence, settlement. 40 checks against a stand-in chain; its first Nitro run
+  (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; the corrected code passed all 13 checks there.
+
+Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), joining many small notes
 of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).
 
 ## 13. Signatures of the shop and the payer
