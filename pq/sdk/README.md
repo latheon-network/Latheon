@@ -157,6 +157,12 @@ nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs
 on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
 
+All notes of a payment are proven side by side; the pages use up to four STARK workers. How much it helps depends on the device:
+`pq/pay/bench` builds one page that measures it on a phone.
+
+`test/e2e-v9.mjs` is the run of all this on a local Nitro chain: gas of the router over nine pools, payments with receipts, a refund, joining, the
+report, settlement. It passes its 17 checks on the stand-in chain; **on Nitro it has not been run yet.**
+
 **Open:** two open pages with one key do not know of each other's payments in progress; the
 relayer refuses the second one.
 
