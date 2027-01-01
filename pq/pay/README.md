@@ -14,6 +14,13 @@ languages and camera are used as they are.
   the one before, and each report is signed.
 - **Check** (`check.html`): an accountant checks reports against the chain without any access to the shop, and one payment proven by the
   buyer or the shop with a code made for this person only; the receipt comes with it.
+- **Marketplace** (`market.html`): goods of several shops in one basket, one QR code, one payment. Every shop has its money at once and signs its
+  own receipt; refunds and proofs are per shop. A shop gives the marketplace a *book* (a link that works for a day): its goods and 30 future orders with
+  commitments that only receive and the secrets that sign those orders. The marketplace cannot spend and does not see other sales. The shop takes
+  the list of sales back for its receipts and report; orders still in a book are named in the report.
+  What a dishonest marketplace could do: put its own notes into an order instead of the shop's. The buyer cannot see that at once; the shop misses a sale, and the
+  buyer's order, signed with the shop's pair, proves it. A commission for the marketplace is not built. This page keeps the tills in the browser; a real one would run them
+  on its server.
 - What only the browser keeps: the list of goods, receipts, orders' goods and reports. The key alone brings back the money, not the receipts.
 - A QR code carries a 32-byte secret and the price. The signed order lies at the relayer, encrypted with that secret: the
   relayer sees neither the price nor which notes are the shop's. It still sees the sizes of all notes of a payment and the IP addresses.
@@ -21,11 +28,10 @@ languages and camera are used as they are.
 
 ```
 PAY_MODULES=../../pay/node_modules node build.js
-PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # both pages in a browser with real proofs, 32 checks; SHOTS=dir keeps pictures
+PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # both pages in a browser with real proofs, 39 checks; SHOTS=dir keeps pictures
 PAY_MODULES=... SERVE=1 PORT=8099 node test/pages.mjs        # leaves the pages running on this computer, to try by hand
 node test/texts.js                                           # every text in Russian, Chinese and Vietnamese
 ```
 The contracts come from `pq/pool/build` (`tools/build.sh`), the prover from `pq/latheon-pq`.
 
-**Not done yet:** one payment for goods of several shops at once (the contract allows it), the demo, proofs of several
-notes in parallel, a run on Nitro and on phones.
+**Not done yet:** the demo, a commission for a marketplace, a run of these pages on Nitro and on phones.

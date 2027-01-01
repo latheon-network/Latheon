@@ -26,7 +26,7 @@ export function goodsOf(orders) {
 }
 function totalsOf(orders, refunds, rate) {
   const paid = orders.filter((o) => o.status === 'paid'), revenue = paid.reduce((s, o) => s + o.price, 0), refunded = refunds.reduce((s, r) => s + r.amount, 0);
-  return { paidOrders: paid.length, unpaidOrders: orders.length - paid.length, revenue, refunds: refunds.length, refunded, net: revenue - refunded, taxRate: rate, tax: taxIn(revenue - refunded, rate) };
+  return { paidOrders: paid.length, unpaidOrders: orders.filter((o) => o.status === 'unpaid').length, reserved: orders.filter((o) => o.status === 'reserved').length, revenue, refunds: refunds.length, refunded, net: revenue - refunded, taxRate: rate, tax: taxIn(revenue - refunded, rate) };
 }
 
 /** `w`: the shop's wallet, just scanned. settings: { name, taxId, address, register, taxRate, template }. */
@@ -37,6 +37,8 @@ export async function makeReport(w, settings = {}) {
     const o = orders[k], late = k < from;
     if (!o) {   // the browser lost its list: the key still finds the money, not the receipt
       const notes = w.state.notes.filter((n) => n.kind === 2 && n.k === k); if (late && !notes.length) continue;
+      // An order that lies in the book of a till and is not sold, as far as the shop knows: its first note is named, so anyone can see that nothing came.
+      if (!notes.length && w.inBook(k)) { rows.push({ number: k + 1, status: 'reserved', late, price: 0, created: null, paid: null, tx: null, receipt: null, order: null, note: hex(w.out(0, w.lane(2, k).note(0)).slice(1)) }); continue; }
       rows.push({ number: k + 1, status: notes.length ? 'paid' : 'unpaid', late, price: notes.reduce((s, n) => s + n.coins, 0), created: null, paid: null, tx: null, receipt: null, order: null }); continue;
     }
     const ds = pools.depositsOf(w.orderOutputs(o)), paid = !ds.includes(null); if (late && !paid) continue;
@@ -47,7 +49,7 @@ export async function makeReport(w, settings = {}) {
   const number = past.length + 1, pair = (n) => w.lane(REPORT, n).pair(), closed = w.clock(), shop = Object.fromEntries(['name', 'taxId', 'address', 'register'].map((f) => [f, String(settings[f] ?? '')]));
   const body = { format: REPORT_FORMAT, template: settings.template ?? 'test', number, closed, currency: 'LTH', chainId: String(pools.chainId), contract: pools.contract, shop, firstOrder: from + 1, lastOrder: to, orders: rows, refunds, goods: goodsOf(rows), totals: totalsOf(rows, refunds, rate), previous: last ? last.hash : null, key: hex(pair(number).key), nextKey: hex(pair(number + 1).key) };
   const text = JSON.stringify(body), k = pair(number), signed = { report: text, root: hex(k.root), signature: hex(await k.sign(text, 0)) }, paidNow = new Set(rows.filter((r) => r.status === 'paid').map((r) => r.number - 1));
-  const record = { number, closed, to, hash: reportHash(prover, text), totals: body.totals, refunds: refunds.map((r) => r.request.orderHash), open: [...open, ...rows.filter((r) => !r.late && r.status === 'unpaid').map((r) => r.number - 1)].filter((n) => !paidNow.has(n)).slice(-500) };
+  const record = { number, closed, to, hash: reportHash(prover, text), totals: body.totals, refunds: refunds.map((r) => r.request.orderHash), open: [...open, ...rows.filter((r) => !r.late && r.status !== 'paid').map((r) => r.number - 1)].filter((n) => !paidNow.has(n)).slice(-500) };
   return { report: body, signed, record };
 }
 
@@ -67,6 +69,7 @@ export async function checkReport(pools, signed) {
   await pools.sync({}); const payment = (ds) => ds.every(Boolean);
   for (const o of r.orders) {
     if (seen.has(o.number) || (o.late && o.number >= r.firstOrder)) bad.push(['Order {0} is listed twice', o.number]); seen.add(o.number);
+    if (o.status === 'reserved') { let d = null; try { d = P.decodeOutput(new Uint8Array([0, ...bytes(o.note)])); } catch { bad.push(['Order {0} does not match the network', o.number]); } if (d && pools.list.some((p) => p.at?.get(d.classic)?.time < r.closed)) bad.push(['Order {0} was paid, but the report says it was not', o.number]); continue; }
     if (!o.order) { bad.push(['Order {0} has no receipt: the shop lost its list', o.number]); continue; }
     try {
       const x = P.readOrder(prover, o.order, { ...q, hash: P.orderHash(prover, o.order), price: o.price }), ds = pools.depositsOf(x.outputs);

@@ -1,5 +1,5 @@
 'use strict';
-const { $, show, short, store, setup, save, orderLink, refundFrom, files, codeFrom } = require('./page'); require('./texts');
+const { $, show, short, store, setup, save, orderLink, refundFrom, files, codeFrom, linkCode } = require('./page'); require('./texts');
 const { receiptCard, receiptHtml, reportHtml, reportCsv, rows } = require('./paper'), { TEMPLATES } = require('../../../pay/src/report-templates');
 const { say, t, initLanguage, locale } = require('../../../pay/src/i18n'), { canScan, camera, stopCamera, drawQr, startProof } = require('../../../pay/src/prove-ui');
 const MAX_PRICE = 100000, MANY = 16;
@@ -48,6 +48,18 @@ function receipt(o) {
   $('t-prove').hidden = !o.paid; $('t-prove').onclick = () => prove(o, () => receipt(o)); $('t-save').onclick = () => save(`latheon-receipt-${o.hash.slice(2, 10)}.html`, receiptHtml({ receipt: o.receipt, price: o.price, time: o.time, hash: o.hash }), 'text/html;charset=utf-8'); $('t-back').onclick = sales; show('receipt');
 }
 function prove(o, back = sales) { startProof({ what: ['The shop received {0} LTH, order {1}', o.price, short(o.hash)], knownCode: code, back: () => { code = null; back(); }, make: (c) => w.proveReceived(o, c) }); }
+// ---- a marketplace: it gets a book of orders it can make in our name, never a key that spends
+const pageLink = (name, hash) => new URL(name, location.href.replace(/[?#].*$/, '')).href + hash;
+function openMarket(text) { order = null; clearTimeout(timer); say($('m-err'), ''); say($('m-state'), ''); $('m-out').hidden = true; $('m-list').value = ''; show('market'); if (text) takeSales(text); }
+async function makeBook() {
+  say($('m-err'), ''); if (!goods().length) return say($('m-err'), 'Add your goods first'); if (!settings().name) return say($('m-err'), 'Enter the name of the shop first: Close the day, Details for the report'); $('m-make').disabled = true;
+  try { const code = await env.W.leaveLong(env.pools.prover, env.relayer, await w.makeBook(30, { shop: settings().name, goods: goods() })), link = pageLink('market.html', '#shop=' + code); drawQr($('m-qr'), link); $('m-out').hidden = false; say($('m-copy'), 'Copy the link'); $('m-copy').onclick = () => navigator.clipboard.writeText(link).then(() => say($('m-copy'), 'Copied'), () => say($('m-copy'), 'Could not copy')); }
+  catch (e) { say($('m-err'), why(e)); } finally { $('m-make').disabled = false; }
+}
+async function takeSales(text) {
+  const code = linkCode('sales', text); say($('m-err'), ''); say($('m-state'), ''); if (!code) return say($('m-err'), 'This is not a list of sales');
+  try { const n = w.addSales(await env.W.readLong(env.pools.prover, env.relayer, code)); say($('m-state'), 'New sales in your list: {0}', n); } catch (e) { say($('m-err'), why(e)); }
+}
 // ---- closing the day: the report. No money moves.
 function openDay() {
   order = null; clearTimeout(timer); say($('d-err'), ''); say($('d-note'), ''); const s = settings(), tpl = TEMPLATES[s.template] || TEMPLATES.test, box = $('d-fields'); box.textContent = '';
@@ -61,7 +73,7 @@ async function closeDay() {
 let last = null;
 async function showReport(n) {
   const signed = last && last.record.number === n ? last.signed : await files.get('report-' + n).catch(() => null); if (!signed) return say($('d-err'), 'This browser no longer has the report. Use the file you downloaded.');
-  const r = env.report.readReport(env.pools.prover, signed), T = r.totals; say($('z-title'), 'Sales report {0}', n); rows($('z-card'), [['Revenue', lth(T.revenue)], ...(T.refunds ? [['Returned to customers', lth(T.refunded)], ['Revenue after refunds', lth(T.net)]] : []), ...(T.taxRate ? [['Tax included', lth(T.tax)]] : []), ['Paid orders', T.paidOrders], ['Orders not paid', T.unpaidOrders]]);
+  const r = env.report.readReport(env.pools.prover, signed), T = r.totals; say($('z-title'), 'Sales report {0}', n); rows($('z-card'), [['Revenue', lth(T.revenue)], ...(T.refunds ? [['Returned to customers', lth(T.refunded)], ['Revenue after refunds', lth(T.net)]] : []), ...(T.taxRate ? [['Tax included', lth(T.tax)]] : []), ['Paid orders', T.paidOrders], ['Orders not paid', T.unpaidOrders], ...(T.reserved ? [['Orders kept for a marketplace', T.reserved]] : [])]);
   $('z-goods').hidden = !r.goods.length; rows($('z-goods'), r.goods.slice(0, 30).map(([name, n2, sum]) => [name ? name + ' × ' + n2 : ['Without a list of goods'], lth(sum)])); const file = 'latheon-sales-report-' + n; $('z-html').onclick = () => save(file + '.html', reportHtml(r, signed), 'text/html;charset=utf-8'); $('z-csv').onclick = () => save(file + '.csv', reportCsv(r), 'text/csv;charset=utf-8'); show('report');
 }
 async function sales() {
@@ -91,12 +103,12 @@ async function payRefund() {
   const { q, o } = refunding; $('q-go').disabled = true; $('q-back').disabled = true; say($('q-err'), ''); say($('q-state'), 'Making the proof');
   try { await w.refund(q, o); say($('q-state'), 'Returned: {0} LTH. The money is private in the customer’s wallet at once.', q.amount); $('q-go').hidden = true; refunding = null; } catch (e) { say($('q-state'), ''); say($('q-err'), why(e)); $('q-go').disabled = false; } finally { $('q-back').disabled = false; }
 }
-function route() { const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return sales(); } if (/^#refund=/.test(location.hash)) { const x = location.hash; history.replaceState(null, '', location.pathname); openRefund(); readRefund(x); } else home(); }
+function route() { if (/^#sales=/.test(location.hash)) { const x = location.hash; history.replaceState(null, '', location.pathname); return openMarket(x); } const c = codeFrom(location.hash); if (c) { code = c; history.replaceState(null, '', location.pathname); return sales(); } if (/^#refund=/.test(location.hash)) { const x = location.hash; history.replaceState(null, '', location.pathname); openRefund(); readRefund(x); } else home(); }
 initLanguage();
 setup().then((e) => {
   env = e; w = env.open('shop') || env.create('shop');
   $('create').onclick = create; $('price').onkeydown = (ev) => { if (ev.key === 'Enter') create(); }; for (const id of ['cancel', 'next', 'l-back']) $(id).onclick = () => { code = null; home(); }; $('sales-btn').onclick = sales; $('refund-btn').onclick = openRefund; $('q-back').onclick = home; $('q-go').onclick = payRefund; $('q-read').onclick = () => readRefund($('q-code').value); $('join').onclick = join;
-  $('goods-btn').onclick = editGoods; $('e-add').onclick = addGoods; $('e-price').onkeydown = (ev) => { if (ev.key === 'Enter') addGoods(); }; $('e-back').onclick = home; $('day-btn').onclick = openDay; $('d-back').onclick = home; $('d-go').onclick = closeDay; $('z-back').onclick = openDay;
+  $('goods-btn').onclick = editGoods; $('e-add').onclick = addGoods; $('e-price').onkeydown = (ev) => { if (ev.key === 'Enter') addGoods(); }; $('e-back').onclick = home; $('day-btn').onclick = openDay; $('market-btn').onclick = () => openMarket(); $('m-make').onclick = makeBook; $('m-take').onclick = () => takeSales($('m-list').value); $('m-back').onclick = home; $('d-back').onclick = home; $('d-go').onclick = closeDay; $('z-back').onclick = openDay;
   $('q-scan').onclick = () => { $('q-camera').hidden = false; $('q-scan').hidden = true; camera($('q-camera'), (t) => { if (!refundFrom(t)) { say($('q-err'), 'This is not a refund code.'); return false; } readRefund(t); return true; }, (m) => { say($('q-err'), m); $('q-camera').hidden = true; }); };
   $('key-btn').onclick = showKey; $('k-saved').onchange = () => { $('k-done').disabled = !$('k-saved').checked; }; $('k-done').onclick = () => { store.set('shop-saved', true); home(); }; $('k-copy').onclick = () => navigator.clipboard.writeText(w.text).then(() => say($('k-copy'), 'Copied'), () => say($('k-copy'), 'Could not copy')); $('k-file').onclick = () => save('latheon-shop-key.txt', w.text + '\n');
   window.addEventListener('hashchange', route); route();

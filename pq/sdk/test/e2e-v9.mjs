@@ -70,7 +70,7 @@ const host = createHost({ circuit: await proving.loadCircuit('withdraw_v7'), eth
 const buyer = await wallet(), shop = await wallet(), vault = async () => (await relayer.status()).pools.map((p) => BigInt(p.vault) / COIN);
 await send(dev, await buyer.depositTx(161), 'the buyer deposits 161 (100 + 50 + 10 + 1)'); await buyer.scan(); check('the wallet finds 161 in four notes', buyer.state.balance === 161 && buyer.state.unspent.length === 4);
 async function pay(price, items, step) {
-  const o = await shop.newOrder(price, { shop: 'Café', items }), t0 = performance.now(), order = await buyer.loadOrder({ code: o.code, price }); await buyer.scan(); const p = await buyer.prepare({ outputs: order.outputs, price }), proofMs = Math.round(performance.now() - t0), t1 = performance.now(); p.order = o.hash; const r = await buyer.send(p), ms = Math.round(performance.now() - t1); buyer.keepReceipt(order);
+  const o = await shop.newOrder(price, { shop: 'Café', items }), t0 = performance.now(), order = await buyer.loadOrder({ code: o.code, price }); await buyer.scan(); const p = await buyer.prepare({ outputs: order.outputs, price }), proofMs = Math.round(performance.now() - t0), t1 = performance.now(); p.orders = [order]; const r = await buyer.send(p), ms = Math.round(performance.now() - t1);
   await gasOf(r.txHash, step, { price, notesIn: p.spent.length, outputs: p.outputs.length, proofMs, ms }); check(`${price} paid, the shop sees it`, r.state === 'paid' && await shop.isPaid(o)); return { o, r };
 }
 const one = await pay(37, [['Coffee', 2, 10], ['Cake', 1, 17]], 'pay 37 from one note of 50'), two = await pay(100, [['Grinder', 1, 100]], 'pay 100 exactly, no change'); const many = await pay(23, [], 'pay 23 from several notes');

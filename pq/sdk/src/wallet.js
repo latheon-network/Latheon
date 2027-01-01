@@ -43,13 +43,14 @@ export function keyFromString(prover, text) {
   need(checkOf(prover, m[1]) === m[4], 'the key has a typing error'); return { chainId: BigInt(m[2]), key: bytes('0x' + m[3]) };
 }
 const laneSecret = (prover, chainId, key, kind, k) => prover.keccak(concat(tag32('latheon.v9.lane'), wordUint(chainId), key, wordUint(kind), wordUint(k)));
+const pairOf = (prover, host, [a, b]) => onetime.oneTimeKey(prover, a, host.ecdsa(b));
 /** The notes and the signing pair of one lane. note(j): { sk, vk, pq: { spend, view }, classic, pqCommitment }. */
 export function laneOf(prover, host, chainId, key, kind, k) {
   const secret = laneSecret(prover, chainId, key, kind, k), sub = (s) => concat(tag32(s), secret);
   const classicMaster = big(prover.keccak(sub('latheon.v9.classic'))) % fast.P_BN254, mk = { chainId, master: prover.keccakLimbs(sub('latheon.v9.pq')) }, made = [];
-  let signer;
+  let signer; const secrets = () => [prover.keccak(sub('latheon.v9.sign')), prover.keccak(sub('latheon.v9.ecdsa'))];
   return {
-    kind, k,
+    kind, k, secrets,
     note(j) {
       return (made[j] ??= (() => {
         const c = host.noteKeys(classicMaster, chainId, j), q = noteFromMaster(prover, mk, '0x' + '00'.repeat(20), j);
@@ -57,7 +58,7 @@ export function laneOf(prover, host, chainId, key, kind, k) {
       })());
     },
     /** Slow (16 signatures are prepared), so only when something is signed. */
-    pair: () => (signer ??= onetime.oneTimeKey(prover, prover.keccak(sub('latheon.v9.sign')), host.ecdsa(prover.keccak(sub('latheon.v9.ecdsa'))))),
+    pair: () => (signer ??= pairOf(prover, host, secrets())),
   };
 }
 
@@ -180,6 +181,44 @@ export async function readPaper(prover, relayer, code) {
   try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(NONCE, p.key, data))); } catch { throw new Error('This code is damaged'); }
 }
 
+/** The same for something longer than one paper: parts, and a first paper that names them. */
+export async function leaveLong(prover, relayer, value) {
+  const text = JSON.stringify(value), size = 14000, parts = []; for (let i = 0; i < text.length; i += size) parts.push(await leavePaper(prover, relayer, text.slice(i, i + size))); need(parts.length <= 100, 'This is too long to send'); return leavePaper(prover, relayer, { parts });
+}
+export async function readLong(prover, relayer, code) {
+  const first = await readPaper(prover, relayer, code); need(Array.isArray(first?.parts) && first.parts.length <= 100, 'This code is damaged'); const parts = []; for (const c of first.parts) parts.push(await readPaper(prover, relayer, c));
+  try { return JSON.parse(parts.join('')); } catch { throw new Error('This code is damaged'); }
+}
+
+// ---------------------------------------------------------------- a till that cannot spend
+
+/**
+ * A shop can let somebody else make orders in its name: a cashier's device, or a marketplace that sells goods of many shops. The
+ * till gets a *book*: for a number of future orders the commitments of the notes, which only receive, and the secrets that sign the order.
+ * The keys of the notes stay with the shop, so a till can neither spend nor see what becomes of the money.
+ *
+ * What it could do: leave the shop's notes out and put its own in. Then the sale is missing at the shop, and the customer holds an order signed
+ * with the shop's pair that proves it. So a book goes only to somebody one has an agreement with.
+ */
+export const BOOK_FORMAT = 'latheon-till/1', BOOK_NOTES = 20;   // 20 notes: every price up to 9,999
+export class Till {
+  /** `store` must be this book's own. */
+  constructor({ prover, host, relayer, book, coins, store, clock = () => Math.floor(Date.now() / 1000) }) {
+    need(book?.format === BOOK_FORMAT && Array.isArray(book.lanes), 'This is not a book of a shop'); Object.assign(this, { prover, host, relayer, book, coins, store, clock });
+  }
+  get left() { return this.book.lanes.length - this.store.get('used', 0); }
+  get orders() { return this.store.get('orders', []); }
+  outputs(o) { const n = un64(this.book.lanes.find((x) => x.k === o.k).notes); return P.split(o.price, this.coins).map((pool, j) => { const b = n.slice(68 * j, 68 * j + 68); need(b.length === 68, 'This price needs more notes than the book has'); return concat(Uint8Array.of(pool), b); }); }
+  async newOrder(price, { shop = this.book.shop, items = [] } = {}) {
+    const used = this.store.get('used', 0), lane = this.book.lanes[used]; need(lane, 'This shop has no orders left here. It has to send a new link.'); P.checkReceipt({ shop, number: 1, items }, price);
+    const o = { k: lane.k, price, time: this.clock(), receipt: { shop, number: lane.k + 1, items } }, outputs = this.outputs(o); this.store.set('used', used + 1); need(this.store.get('used', 0) === used + 1, 'This browser does not allow the page to keep its data');
+    const s = un64(lane.sign), pair = pairOf(this.prover, this.host, [s.slice(0, 32), s.slice(32, 64)]), text = P.encodeOrder({ chainId: this.book.chainId, contract: this.book.contract, price, time: o.time, outputs, key: pair.key, receipt: o.receipt });
+    const order = { ...o, hash: hex(P.orderHash(this.prover, text)), code: await leavePaper(this.prover, this.relayer, await P.signOrder(text, pair)) }; this.store.set('orders', [...this.orders, order]); return order;
+  }
+}
+/** One payment for the orders of several shops: a paper that names them. Returns the code for the QR code. */
+export const leaveBasket = (prover, relayer, { market = '', orders }) => leavePaper(prover, relayer, { market, orders: orders.map((o) => ({ code: o.code, price: o.price })) });
+
 // ---------------------------------------------------------------- the wallet
 
 /** The relayer of payments V3 over HTTP (pq/relayer/pay.mjs). */
@@ -270,14 +309,21 @@ export class HybridWallet {
       if (i >= (r.error && !r.error.noAnswer ? 4 : 30)) { if (r.state === 'unknown' && !(await this.pools.outputState(p.outputs[0]))) throw r.error; return { ...r, state: 'finishing' }; }
       await new Promise((ok) => setTimeout(ok, 500));
     }
-    this.store.set('payments', { ...this.store.get('payments', {}), [p.reference]: { lane: p.lane, price: p.price, change: p.change, time: this.clock(), txHash: r.txHash ?? null, signed: 0, ...(p.order ? { order: p.order } : {}) } }); this.trim();
+    this.store.set('payments', { ...this.store.get('payments', {}), [p.reference]: { lane: p.lane, price: p.price, change: p.change, time: this.clock(), txHash: r.txHash ?? null, signed: 0, ...(p.orders ? { orders: p.orders.map((o) => ({ hash: o.hash, price: o.price })) } : {}) } }); p.orders?.forEach((o) => this.keepReceipt(o)); this.trim();
     await this.scan({ minBlock: r.block ?? 0 }); return { ...r, state: 'paid', reference: p.reference };
   }
   /** The signed orders this wallet paid are its receipts. They are large, so only the newest keep their signature. */
   trim() { const all = this.store.get('receipts', {}), ids = Object.keys(all); if (ids.length <= KEPT) return; for (const id of ids.sort((a, b) => all[b].time - all[a].time).slice(KEPT)) delete all[id].signed; this.store.set('receipts', all); }
   /** Keeps the signed order of a payment: { price, time, receipt, signed }. Found again by the order's hash. */
   keepReceipt(order) { this.store.set('receipts', { ...this.store.get('receipts', {}), [order.hash]: { price: order.price, time: order.time, receipt: order.receipt ?? null, signed: order.signed } }); }
-  async pay(qr, o = {}) { const order = await this.loadOrder(qr), p = await this.prepare({ outputs: order.outputs, price: order.price, ...o }); p.order = order.hash; const r = await this.send(p); this.keepReceipt(order); return r; }
+  /** One payment of a QR code: { code, price }, or { code, price, many: true } for the orders of several shops. Returns { market, price, orders, outputs }. */
+  async load(qr) {
+    if (!qr.many) { const o = await this.loadOrder(qr); return { market: '', price: o.price, orders: [o], outputs: o.outputs }; }
+    const b = await readPaper(this.prover, this.relayer, qr.code); need(Array.isArray(b?.orders) && b.orders.length >= 1 && b.orders.length <= 20 && typeof b.market === 'string' && b.market.length <= P.MAX_NAME, 'This is not an order');
+    const orders = await Promise.all(b.orders.map((x) => this.loadOrder(x))), outputs = orders.flatMap((o) => o.outputs), sum = orders.reduce((s, o) => s + o.price, 0); need(sum === Number(qr.price), 'the price in the order is not the one shown'); need(new Set(outputs.map(hex)).size === outputs.length, 'This is not an order');
+    return { market: b.market, price: sum, orders, outputs };
+  }
+  async pay(qr, o = {}) { const x = await this.load(qr), p = await this.prepare({ outputs: x.outputs, price: x.price, ...o }); p.orders = x.orders; return this.send(p); }
 
   // -------- being paid
 
@@ -287,6 +333,19 @@ export class HybridWallet {
     const lane = await this.take(LANE.ORDER), o = { k: lane.k, price, time: this.clock(), ...(items.length || shop ? { receipt: { shop, number: lane.k + 1, items } } : {}) }, text = this.orderText(o);
     const order = { ...o, hash: hex(P.orderHash(this.prover, text)), code: await leavePaper(this.prover, this.relayer, await P.signOrder(text, lane.pair())) }; this.store.set('orders', { ...this.store.get('orders', {}), [lane.k]: order }); return order;
   }
+  /** A book for a till (see Till): `count` future orders that somebody else may make in the shop's name. */
+  async makeBook(count, { shop = '', goods = [] } = {}) {
+    need(Number.isInteger(count) && count >= 1 && count <= 100, 'between 1 and 100 orders'); const lanes = [];
+    for (let i = 0; i < count; i++) { const l = await this.take(LANE.ORDER); lanes.push({ k: l.k, sign: b64(concat(...l.secrets())), notes: b64(concat(...Array.from({ length: BOOK_NOTES }, (_, j) => this.out(0, l.note(j)).slice(1)))) }); }
+    const books = this.store.get('books', []); this.store.set('books', [...books, [lanes[0].k, lanes.at(-1).k]]); return { format: BOOK_FORMAT, chainId: String(this.pools.chainId), contract: this.pools.contract, shop, goods, lanes };
+  }
+  inBook(k) { return this.store.get('books', []).some(([a, b]) => k >= a && k <= b); }
+  /** Takes the sales a till made, so that they stand in the shop's list and report. Each must be exactly the order its key would make. */
+  addSales(list) {
+    need(Array.isArray(list), 'This is not a list of sales'); const all = this.store.get('orders', {}); let added = 0;
+    for (const o of list) { const r = { k: o.k, price: o.price, time: o.time, receipt: o.receipt }; let same = false; try { same = Number.isInteger(o.k) && this.inBook(o.k) && hex(P.orderHash(this.prover, this.orderText(r))) === o.hash; } catch { /* not an order at all */ } need(same, 'A sale in this list was not made for this shop'); if (!all[o.k]) { all[o.k] = { ...r, hash: o.hash, code: o.code }; added++; } }
+    this.store.set('orders', all); return added;
+  }
   /** Notes and key of an order come from the shop's key, so the shop keeps only { k, price, time, receipt } and makes the same text again. */
   orderText(o) { const lane = this.lane(LANE.ORDER, o.k); return P.encodeOrder({ chainId: this.pools.chainId, contract: this.pools.contract, price: o.price, time: o.time, outputs: this.orderOutputs(o), key: lane.pair().key, receipt: o.receipt }); }
   orderOutputs(o) { return this.notesFor(this.lane(LANE.ORDER, o.k), o.price).map((n) => this.out(n.pool, n)); }
@@ -295,8 +354,9 @@ export class HybridWallet {
 
   // -------- proofs for one checker: `code` is the checker's own, so a proof is of no use to anybody else
 
-  async provePaid(reference, code) {
-    const all = this.store.get('payments', {}), p = all[reference], r = p && this.store.get('receipts', {})[p.order]; need(r && r.signed, 'This browser has no receipt of that payment'); need(p.signed < onetime.SIGNATURES, 'This payment has no signatures left');
+  /** `hash`: which order, when the payment was for several. */
+  async provePaid(reference, code, hash) {
+    const all = this.store.get('payments', {}), p = all[reference], r = p && this.store.get('receipts', {})[hash ?? p.orders?.[0].hash]; need(r && r.signed, 'This browser has no receipt of that payment'); need(p.signed < onetime.SIGNATURES, 'This payment has no signatures left');
     this.store.set('payments', { ...all, [reference]: { ...p, signed: p.signed + 1 } }); const pair = this.lane(LANE.WALLET, p.lane).pair(), { chainId, contract } = this.pools;
     return leavePaper(this.prover, this.relayer, { side: 'payer', order: r.signed, reference, payerKey: hex(pair.key), root: hex(pair.root), signature: hex(await pair.sign(P.payerText({ chainId, contract, reference, code }), p.signed)) });
   }
@@ -317,8 +377,8 @@ export class HybridWallet {
   // -------- refunds, joining, deposits
 
   /** The buyer's request for money back: an order of its own notes, signed, and the request signed by the pair of the payment. Returns the code for the shop. */
-  async askRefund(reference, amount) {
-    const all = this.store.get('payments', {}), p = all[reference]; need(p, 'This wallet did not make that payment'); need(amount >= 1 && amount <= p.price, 'A refund is at most the price paid'); need(p.signed < onetime.SIGNATURES, 'This payment has no signatures left');
+  async askRefund(reference, amount, which) {
+    const all = this.store.get('payments', {}), p = all[reference], of = p?.orders?.find((o) => o.hash === (which ?? p.orders[0].hash)); need(of, 'This wallet did not make that payment'); need(amount >= 1 && amount <= of.price, 'A refund is at most the price paid'); need(p.signed < onetime.SIGNATURES, 'This payment has no signatures left');
     const lane = await this.take(LANE.WALLET), notes = this.notesFor(lane, amount), own = lane.pair(), { chainId, contract } = this.pools;
     const text = P.encodeOrder({ chainId, contract, price: amount, time: this.clock(), outputs: notes.map((n) => this.out(n.pool, n)), key: own.key }), signed = await P.signOrder(text, own), hash = hex(P.orderHash(this.prover, text));
     this.store.set('payments', { ...all, [reference]: { ...p, signed: p.signed + 1 } });   // the leaf is used up before the signature leaves

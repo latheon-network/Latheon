@@ -39,17 +39,22 @@ async function openOrder() {
   if (!w) return show('setup'); const q = qr; busy = false; job = null;
   $('o-amount').textContent = q.price; say($('o-msg'), 'Checking the order…'); $('o-msg').className = 'soft'; $('pay').disabled = true; $('o-plan').hidden = true; $('o-goods').hidden = true; show('order');
   try {
-    const [order, s] = await Promise.all([w.loadOrder(q), w.scan()]); if (qr !== q) return;
-    if (order.receipt) { $('o-goods').hidden = false; receiptCard($('o-goods'), { receipt: order.receipt, price: q.price, short: true }); }
-    if (await env.pools.allIn(order.outputs)) { say($('o-msg'), 'This order is already paid.'); $('o-msg').className = 'gold'; return; }
+    const [order, s] = await Promise.all([w.load(q), w.scan()]); if (qr !== q) return;
+    drawGoods(order);
+    if ((await Promise.all(order.orders.map((o) => env.pools.allIn(o.outputs)))).some(Boolean)) { say($('o-msg'), 'This order is already paid.'); $('o-msg').className = 'gold'; return; }
     const pick = env.W.chooseNotes(s.unspent, q.price, env.pools.coins);
     if (!pick) { const many = s.balance >= q.price; $('n-why').hidden = !many; if (many) say($('n-why'), 'This payment needs more than 16 notes. Join small notes first.'); $('n-price').textContent = q.price + ' LTH'; $('n-have').textContent = s.balance + ' LTH'; return show('low'); }
     $('o-notes').textContent = counts(pick.notes).join(' + ') + ' LTH'; $('o-change').textContent = pick.change + ' LTH'; $('o-plan').hidden = false; say($('o-msg'), ''); $('pay').disabled = false; prepare(q, order, pick.notes);
   } catch (e) { if (qr !== q) return; say($('o-msg'), why(e)); $('o-msg').className = 'red'; }
 }
+/** What is paid, shop by shop. */
+function drawGoods(order) {
+  const box = $('o-goods'); box.textContent = ''; if (order.market) { const p = document.createElement('p'); p.className = 'soft'; say(p, 'Marketplace: {0}', order.market); box.append(p); }
+  for (const o of order.orders) if (o.receipt) { const c = document.createElement('div'); c.className = 'card'; receiptCard(c, { receipt: o.receipt, price: o.price, short: true }); box.append(c); } box.hidden = !box.children.length;
+}
 function prepare(q, order, notes) {
   const t0 = performance.now(), j = { q, order, notes, done: 0, step: null };
-  j.made = w.prepare({ outputs: order.outputs, price: q.price, notes, onProof: (i) => { j.done = i; if (j.step) j.step(); } }).then((p) => { p.order = order.hash; j.ms = performance.now() - t0; return p; }); j.made.catch(() => {}); return (job = j);
+  j.made = w.prepare({ outputs: order.outputs, price: q.price, notes, onProof: (i) => { j.done = i; if (j.step) j.step(); } }).then((p) => { p.orders = order.orders; j.ms = performance.now() - t0; return p; }); j.made.catch(() => {}); return (job = j);
 }
 async function pay() {
   if (busy || !job) return; busy = true; let j = job; const t0 = performance.now(), early = j.ms !== undefined; say($('g-title'), 'Making the proof'); $('g-bar').removeAttribute('value'); show('paying'); let sending = false;
@@ -57,7 +62,7 @@ async function pay() {
     const step = () => { $('g-bar').max = j.notes.length + 1; if (j.done) $('g-bar').value = j.done; }; j.step = step; step();
     const p = await j.made; say($('g-title'), 'Paying the shop'); $('g-bar').max = 1; $('g-bar').value = 1; sending = true; const r = await w.send(p), sec = (ms) => (ms / 1000).toFixed(1);
     if (r.state !== 'paid') throw Object.assign(new Error('The relayer did not answer'), { sent: true });
-    w.keepReceipt(j.order); $('d-receipt').onclick = () => receipt(r.reference, home);
+    $('d-receipt').onclick = () => (j.order.orders.length > 1 ? payments() : receipt(r.reference, j.order.orders[0].hash, home)); say($('d-receipt'), j.order.orders.length > 1 ? 'Show the receipts' : 'Show the receipt');
     $('d-amount').textContent = j.q.price; $('d-change').textContent = p.change + ' LTH'; say($('d-time'), early ? '{0} s (proof made before: {1} s)' : '{0} s (proof {1} s)', sec(performance.now() - t0), sec(j.ms));
     $('d-tx').hidden = !r.txHash || !env.explorer; if (r.txHash) $('d-tx').href = env.explorer + '/tx/' + r.txHash; history.replaceState(null, '', location.pathname); show('done');
   } catch (e) {
@@ -71,24 +76,26 @@ async function join() {
 }
 // ---- payments of this browser, and asking for money back
 function payments() {
-  const box = $('r-items'), list = Object.entries(w.store.get('payments', {})).filter(([, x]) => x.order).sort((a, b) => b[1].time - a[1].time); box.textContent = '';
+  const box = $('r-items'), list = Object.entries(w.store.get('payments', {})).filter(([, x]) => x.orders).sort((a, b) => b[1].time - a[1].time); box.textContent = '';
   if (!list.length) { const p = document.createElement('p'); p.className = 'soft'; say(p, 'No payments in this browser yet.'); box.append(p); }
   for (const [ref, x] of list) {
-    const c = document.createElement('div'), row = document.createElement('p'), a = document.createElement('b'), d = document.createElement('span'), b = document.createElement('button'); c.className = 'card'; row.className = 'row'; d.className = 'soft small'; a.textContent = x.price + ' LTH'; say(d, '{0}', new Date(x.time * 1000)); row.append(a, d); const rc = w.store.get('receipts', {})[x.order], g = document.createElement('p'); g.className = 'small soft'; g.textContent = rc && rc.receipt ? [rc.receipt.shop, rc.receipt.items.map((i) => i[0]).join(', ')].filter(Boolean).join(': ') : ''; b.className = 'second'; say(b, code ? 'Prove this payment' : 'Show the receipt'); b.onclick = () => (code ? prove(ref, x) : receipt(ref, payments)); c.append(row, ...(g.textContent ? [g] : []), b); box.append(c);
+    const c = document.createElement('div'), row = document.createElement('p'), a = document.createElement('b'), d = document.createElement('span'); c.className = 'card'; row.className = 'row'; d.className = 'soft small'; a.textContent = x.price + ' LTH'; say(d, '{0}', new Date(x.time * 1000)); row.append(a, d); c.append(row);
+    for (const o of x.orders) { const rc = (w.store.get('receipts', {})[o.hash] || {}).receipt, g = document.createElement('p'), b = document.createElement('button'); g.className = 'small soft'; g.textContent = [rc && rc.shop, rc && rc.items.map((i) => i[0]).join(', ')].filter(Boolean).join(': ') + (x.orders.length > 1 ? ` · ${o.price} LTH` : ''); b.className = 'second'; say(b, code ? 'Prove this payment' : 'Show the receipt'); b.onclick = () => (code ? prove(ref, x, o.hash) : receipt(ref, o.hash, payments)); c.append(...(g.textContent ? [g] : []), b); }
+    box.append(c);
   }
   $('r-hint').hidden = !code; show('receipt-list');
 }
-function receipt(ref, back) {
-  const x = w.store.get('payments', {})[ref], rc = w.store.get('receipts', {})[x.order], data = { receipt: rc && rc.receipt, price: x.price, time: rc ? rc.time : x.time, hash: x.order, txHash: x.txHash };
-  receiptCard($('t-paper'), data); $('t-save').onclick = () => save(`latheon-receipt-${x.order.slice(2, 10)}.html`, receiptHtml({ ...data, signed: rc && rc.signed }), 'text/html;charset=utf-8'); $('t-prove').onclick = () => prove(ref, x, () => receipt(ref, back)); $('t-back-money').onclick = () => ask(ref, x); $('t-back').onclick = back; show('receipt');
+function receipt(ref, hash, back) {
+  const x = w.store.get('payments', {})[ref], o = x.orders.find((y) => y.hash === hash), rc = w.store.get('receipts', {})[hash], data = { receipt: rc && rc.receipt, price: o.price, time: rc ? rc.time : x.time, hash, txHash: x.txHash };
+  receiptCard($('t-paper'), data); $('t-save').onclick = () => save(`latheon-receipt-${hash.slice(2, 10)}.html`, receiptHtml({ ...data, signed: rc && rc.signed }), 'text/html;charset=utf-8'); $('t-prove').onclick = () => prove(ref, x, hash, () => receipt(ref, hash, back)); $('t-back-money').onclick = () => ask(ref, x, o); $('t-back').onclick = back; show('receipt');
 }
-function prove(ref, x, back = payments) { startProof({ what: ['You paid {0} LTH, {1}', x.price, new Date(x.time * 1000)], knownCode: code, back: () => { code = null; back(); }, make: (c) => w.provePaid(ref, c) }); }
-function ask(ref, x) {
-  asking = null; say($('a-what'), 'You paid {0} LTH, {1}', x.price, new Date(x.time * 1000)); $('a-amount').value = x.price; say($('a-err'), ''); $('a-form').hidden = false; $('a-out').hidden = true; $('a-qr').hidden = false; show('ask');
+function prove(ref, x, hash, back = payments) { const o = x.orders.find((y) => y.hash === hash); startProof({ what: ['You paid {0} LTH, {1}', o.price, new Date(x.time * 1000)], knownCode: code, back: () => { code = null; back(); }, make: (c) => w.provePaid(ref, c, hash) }); }
+function ask(ref, x, o) {
+  asking = null; say($('a-what'), 'You paid {0} LTH, {1}', o.price, new Date(x.time * 1000)); $('a-amount').value = o.price; say($('a-err'), ''); $('a-form').hidden = false; $('a-out').hidden = true; $('a-qr').hidden = false; show('ask');
   $('a-make').onclick = async () => {
-    const amount = Number($('a-amount').value.trim()); if (!Number.isInteger(amount) || amount < 1 || amount > x.price) return say($('a-err'), 'Enter a whole number from 1 to {0}', x.price); $('a-make').disabled = true; say($('a-err'), '');
+    const amount = Number($('a-amount').value.trim()); if (!Number.isInteger(amount) || amount < 1 || amount > o.price) return say($('a-err'), 'Enter a whole number from 1 to {0}', o.price); $('a-make').disabled = true; say($('a-err'), '');
     try {
-      const code = await w.askRefund(ref, amount), link = new URL('shop.html', location.href.replace(/[?#].*$/, '')).href + '#refund=' + code, back = (await w.readRefund(code)).order; drawQr($('a-qr'), link, 'L'); $('a-form').hidden = true; $('a-out').hidden = false; say($('a-state'), 'Waiting for the shop…');
+      const code = await w.askRefund(ref, amount, o.hash), link = new URL('shop.html', location.href.replace(/[?#].*$/, '')).href + '#refund=' + code, back = (await w.readRefund(code)).order; drawQr($('a-qr'), link, 'L'); $('a-form').hidden = true; $('a-out').hidden = false; say($('a-state'), 'Waiting for the shop…');
       say($('a-copy'), 'Copy the link'); $('a-copy').onclick = () => navigator.clipboard.writeText(link).then(() => say($('a-copy'), 'Copied'), () => say($('a-copy'), 'Could not copy')); watch((asking = { order: back }));
     } catch (e) { say($('a-err'), why(e)); } finally { $('a-make').disabled = false; }
   };
