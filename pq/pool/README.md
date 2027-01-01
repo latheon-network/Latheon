@@ -132,7 +132,13 @@ than 32 notes by split or by count, exactly 32 allowed, duplicates in either par
 commitment already in its pool, a paused pool) leaving nothing deposited; pools out of order; a note deposited
 through the router withdrawn from its pool.
 
-Size: 20,221 bytes wasm, 8,006 brotli. Gas not measured. Open: a hybrid deposit does about twice the stage-2
+Since 1 January 2027 the router takes 1 to 32 pools, like the payment contract (slot 0 their number, slots 1.. their addresses,
+`poolCount()`; `split` returns a list and the total), because today's pools have nine sizes. Any amount up to 49,999 fits in
+its 24 notes. Before it is opened every pool must hold a note: the first deposit of a pool costs about 1.1 M L2 gas more, and 24
+notes into nine empty pools would not fit one transaction (estimate about 40 M of 32 M). One more native test, 58 in all; gas over nine
+pools is not measured yet.
+
+Size on 28 December 2026: 20,221 bytes wasm, 8,006 brotli. Gas not measured. Open: a hybrid deposit does about twice the stage-2
 deposit's work (two trees), so 32 notes in one transaction may not fit the chain's per-transaction gas limit;
 the limit of 32 is to be set from measured gas on a Nitro chain.
 

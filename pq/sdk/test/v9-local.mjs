@@ -1,4 +1,4 @@
-// V9 as the test chain would have it, on the stand-in chain (stylus-chain.mjs): registry, nine hybrid pools, the payment
+// V9 as the test chain would have it, on the stand-in chain (stylus-chain.mjs): registry, nine hybrid pools, the deposit router, the payment
 // contract and a running relayer with stake and vault. Used by the wallet's test and by the pages' tests.
 import { createServer } from 'node:http';
 import { mkdtempSync, readFileSync } from 'node:fs';
@@ -22,6 +22,7 @@ export async function startV9({ sizes = SIZES, vault = 30n, relayerOptions = {},
   const registry = chain.deploy(at(4), 'hybrid-registry', { 0: BigInt(verifier), 1: BigInt(groth), 2: sdk.fast.MODE.BOTH, 3: me, 4: 7 * 24 * 3600, 36: COIN, 37: 2n * COIN, 38: (8n * COIN) / 10n });
   const pools = sizes.map((d, i) => chain.deploy(at(16 + i), 'hybrid', { 0: d * COIN, 1: BigInt(registry), 2: me, 3: chain.chainId, 10: BigInt(poseidon), 96: WINDOW, 97: WINDOW }));
   const contract = chain.deploy(at(5), 'hybrid-pay', { 0: pools.length, ...Object.fromEntries(pools.map((p, i) => [i + 1, BigInt(p)])) });
+  const router = chain.deploy(at(6), 'hybrid-router', { 0: pools.length, ...Object.fromEntries(pools.map((p, i) => [i + 1, BigInt(p)])) });
   const send = async (signer, tx) => { const r = await chain.request({ method: 'eth_getTransactionReceipt', params: [await signer.sendTransaction(tx)] }); if (r.status !== '0x1') throw new Error('a transaction of the setup failed'); return r; };
   const relayerKey = ethers.hexlify(ethers.randomBytes(32)), relayerSigner = sdk.devKeySigner(relayerKey, chain, prover.keccak.bind(prover)), call = (s, ...a) => new ethers.Interface(['function ' + s]).encodeFunctionData(s.split('(')[0], a);
   chain.balances.set(relayerSigner.address, 10_000_000n * COIN);
@@ -30,7 +31,7 @@ export async function startV9({ sizes = SIZES, vault = 30n, relayerOptions = {},
     await send(relayerSigner, { to: p, data: call('stake()'), value: 2000n * COIN }); await send(relayerSigner, { to: p, data: call('fund()'), value: vault * sizes[i] * COIN }); await send(relayerSigner, { to: p, data: call('setOperator(address,bool)', contract, true) });
   }
   const dir = mkdtempSync(path.join(os.tmpdir(), 'v9-relayer-')), makeRelayer = () => createPayRelayer({ rpc: chain, prover, contract, pools, signer: relayerSigner, store: fileStore(dir), pollMs: 5, log, ...relayerOptions });
-  const env = { chain, prover, host: createHost({ circuit, ethers }), contract, pools, sizes, dev, send, relayer: await makeRelayer(), ethers };
+  const env = { chain, prover, host: createHost({ circuit, ethers }), contract, router, pools, sizes, dev, send, relayer: await makeRelayer(), ethers };
   const server = createServer((q, a) => handler(env.relayer, { log: (m) => console.log('relayer', m) })(q, a)); await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   return Object.assign(env, { url: `http://127.0.0.1:${server.address().port}`, restart: async () => { env.relayer = await makeRelayer(); }, close: () => server.close() });
 }

@@ -69,8 +69,8 @@ function levelsOf(leaves, hash, zeros) {
 }
 
 export class HybridPools {
-  /** `contract`: the payment contract. `addresses`: its pools in its order; they are compared with the contract. */
-  static async connect({ rpc, prover, host, contract, addresses, fromBlock = 0 }) {
+  /** `contract`: the payment contract. `addresses`: its pools in its order; they are compared with the contract. `router`: the deposit router over the same pools. */
+  static async connect({ rpc, prover, host, contract, addresses, router = null, fromBlock = 0 }) {
     const c = Object.assign(new HybridPools(), { rpc, prover, host, contract: contract.toLowerCase(), next: fromBlock });
     c.chainId = BigInt(await rpc.request({ method: 'eth_chainId', params: [] }));
     need(Number(readUint(await c.view(c.contract, 'poolCount()'), 0)) === addresses.length, 'the payment contract has another number of pools');
@@ -81,21 +81,23 @@ export class HybridPools {
       return { i, address, denomination, coins: Number(denomination / COIN), ctx: readDigest(ctx, 0), classicCtx: readUint(cctx, 0), deposits: [], spent: new Set(), batches: new Map(), trees: null };
     }));
     need(c.list.every((p, i) => !i || (c.list[i - 1].coins > p.coins && c.list[i - 1].coins % p.coins === 0)), 'the pools are not in order of size');
+    if (router) { c.router = router.toLowerCase(); need(Number(readUint(await c.view(c.router, 'poolCount()'), 0)) === addresses.length && (await Promise.all(c.list.map((p) => c.view(c.router, 'pools(uint256)', wordUint(p.i))))).every((x, i) => readUint(x, 0) === BigInt(addresses[i])), 'the router has other pools'); }
     c.coins = c.list.map((p) => p.coins);
     c.topics = Object.fromEntries(['Deposit(uint256,uint32[9],uint32,uint256)', 'Withdrawal(address,uint256,uint32[9],address,uint256,bytes32,uint8,uint256)', 'ClaimBatch(uint256,uint256,bool,bytes)', 'Expired(uint256,uint256)'].map((s) => [hex(prover.keccak(te.encode(s))), s.split('(')[0]]));
     return c;
   }
-  async view(to, signature, ...args) { return bytes(await this.rpc.request({ method: 'eth_call', params: [{ to, data: hex(concat(this.prover.keccak(te.encode(signature)).slice(0, 4), ...args)) }, 'latest'] })); }
+  view(to, signature, ...args) { return this.viewAt('latest', to, signature, ...args); }
+  async viewAt(block, to, signature, ...args) { return bytes(await this.rpc.request({ method: 'eth_call', params: [{ to, data: hex(concat(this.prover.keccak(te.encode(signature)).slice(0, 4), ...args)) }, block] })); }
   async logs(from, to) {
     try { return await this.rpc.request({ method: 'eth_getLogs', params: [{ address: this.list.map((p) => p.address), topics: [Object.keys(this.topics)], fromBlock: '0x' + from.toString(16), toBlock: '0x' + to.toString(16) }] }); }
     catch (e) { if (to - from < 1000) throw e; const mid = Math.floor((from + to) / 2); return [...await this.logs(from, mid), ...await this.logs(mid + 1, to)]; }   // an endpoint that refuses a wide range
   }
-  /** Reads what is new. Every deposit's number is checked, so a list with a hole or in another order is refused. */
+  /** Reads what is new. The pools say how many deposits they hold, so a list with a missing one or in another order is refused. */
   sync({ minBlock = 0 } = {}) { return (this.syncing ??= this.read(minBlock).finally(() => { this.syncing = null; })); }
   async read(minBlock) {
     let head; for (let i = 0; ; i++) { head = Number(await this.rpc.request({ method: 'eth_blockNumber', params: [] })); if (head >= minBlock) break; need(i < 60, 'the network did not answer in time'); await new Promise((ok) => setTimeout(ok, 500)); }
     if (head < this.next) return;
-    const at = new Map(this.list.map((p) => [p.address, p])), logs = await this.logs(this.next, head), fresh = new Map(this.list.map((p) => [p.address, []]));
+    const at = new Map(this.list.map((p) => [p.address, p])), logs = await this.logs(this.next, head), counts = await Promise.all(this.list.map((p) => this.viewAt('0x' + head.toString(16), p.address, 'nextIndex()'))), fresh = new Map(this.list.map((p) => [p.address, []]));
     for (const l of logs) {
       const p = at.get(l.address.toLowerCase()), d = bytes(l.data), topic = this.topics[l.topics[0]];
       if (topic === 'Deposit') fresh.get(p.address).push({ index: Number(readUint(d, 10)), classic: readUint(d, 0), pq: readDigest(d, 1), block: Number(l.blockNumber) });
@@ -103,7 +105,7 @@ export class HybridPools {
       else if (topic === 'ClaimBatch') { const list = fast.splitClaims(hex(d.slice(96, 96 + Number(readUint(d, 2))))).map((c) => fast.decodeClaim(c)); p.batches.set(Number(BigInt(l.topics[1])), list); for (const c of list) { p.spent.add('c' + hex(c.classicKey)); p.spent.add('q' + hex(c.pqKey)); } }
       else { const c = p.batches.get(Number(BigInt(l.topics[1])))?.[Number(readUint(d, 0))]; if (c) { p.spent.delete('c' + hex(c.classicKey)); p.spent.delete('q' + hex(c.pqKey)); } }   // a claim nobody defended: the note is free again
     }
-    for (const p of this.list) { const all = [...p.deposits, ...fresh.get(p.address).sort((a, b) => a.index - b.index)]; need(all.every((x, i) => x.index === i), 'The list of deposits is incomplete. Please try again.'); if (all.length !== p.deposits.length) { p.deposits = all; p.trees = null; } }
+    for (const p of this.list) { const all = [...p.deposits, ...fresh.get(p.address).sort((a, b) => a.index - b.index)]; need(all.length === Number(readUint(counts[p.i], 0)) && all.every((x, i) => x.index === i), 'The list of deposits is incomplete. Please try again.'); if (all.length !== p.deposits.length) { p.deposits = all; p.trees = null; } }
     this.next = head + 1;
   }
   /** Both trees of a pool, checked against the roots the pool itself keeps for that number of deposits. */
@@ -297,8 +299,15 @@ export class HybridWallet {
     }
     return plan.length;
   }
-  /** An ordinary deposit into one pool, from a visible address: { to, data, value } and the note. */
-  async depositTx(pool) {
+  /** A deposit of any amount through the router, at most 24 notes: { to, data, value }. The address that sends it is visible. */
+  async depositTx(coins) {
+    need(this.pools.router, 'This wallet was opened without a deposit router'); const parts = P.split(coins, this.pools.coins); need(parts.length <= 24, 'This amount needs more than 24 notes. Deposit it in parts.');
+    const lane = await this.take(LANE.WALLET), ns = parts.map((_, j) => lane.note(j)), n = ns.length, value = BigInt(coins) * COIN;
+    const data = concat(this.prover.keccak(te.encode('deposit(uint256,uint256[],uint32[9][])')).slice(0, 4), wordUint(value), wordUint(0x60), wordUint(0x60 + 32 * (1 + n)), wordUint(n), ...ns.map((x) => wordUint(x.classic)), wordUint(n), ...ns.map((x) => encodeDigest(x.pqCommitment)));
+    return { to: this.pools.router, value, data: hex(data) };
+  }
+  /** One note straight into one pool: { to, data, value }. */
+  async noteTx(pool) {
     const lane = await this.take(LANE.WALLET), n = lane.note(0), p = this.pools.list[pool];
     return { to: p.address, value: p.denomination, data: hex(concat(this.prover.keccak(te.encode('deposit(uint256,uint32[9])')).slice(0, 4), wordUint(n.classic), encodeDigest(n.pqCommitment))) };
   }

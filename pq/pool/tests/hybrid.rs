@@ -951,13 +951,14 @@ fn router_world() -> World {
             ],
         );
     }
-    deploy_router(&mut w, ROUTER, ROUTER_POOLS);
+    deploy_router(&mut w, ROUTER, &ROUTER_POOLS);
     w.fund(&addr(USER), 10_000 * UNIT);
     w
 }
 
-fn deploy_router(w: &mut World, at: u8, pools: [u8; 4]) {
-    let slots: Vec<(u64, Word)> = pools.iter().enumerate().map(|(i, p)| (i as u64, word_address(&addr(*p)))).collect();
+fn deploy_router(w: &mut World, at: u8, pools: &[u8]) {
+    let mut slots: Vec<(u64, Word)> = pools.iter().enumerate().map(|(i, p)| (hybrid_router::SLOT_POOLS + i as u64, word_address(&addr(*p)))).collect();
+    slots.push((hybrid_router::SLOT_COUNT, word_u64(pools.len() as u64)));
     w.deploy(addr(at), Code::HybridRouter, &slots);
 }
 
@@ -982,12 +983,16 @@ fn route(w: &mut World, value: u128, amount: u128, notes: &[HNote]) -> Result<Ve
     w.call(addr(USER), addr(ROUTER), value, &router_call(amount, notes))
 }
 
+/// The counts per pool, then the total.
 fn split_of(w: &mut World, amount: u128) -> Result<Vec<u64>, Vec<u8>> {
     let mut c = sel("split(uint256)");
     c.extend(u128_word(amount));
     let out = w.call(addr(USER), addr(ROUTER), 0, &c)?;
     let a = Args { data: &out };
-    Ok((0..5).map(|i| a.u64(i).unwrap()).collect())
+    assert_eq!(a.u64(0), Some(0x40));
+    let n = a.u64(2).unwrap() as usize;
+    assert!(a.len_is(3 + n));
+    Ok((3..3 + n).chain([1]).map(|i| a.u64(i).unwrap()).collect())
 }
 
 fn notes(seed: u64, n: usize) -> Vec<HNote> {
@@ -1006,6 +1011,7 @@ fn router_selectors() {
         ("pools(uint256)", hybrid_router::sel::POOLS),
         ("denominations(uint256)", hybrid_router::sel::DENOMINATIONS),
         ("token()", hybrid_router::sel::TOKEN),
+        ("poolCount()", hybrid_router::sel::POOL_COUNT),
     ] {
         assert_eq!(sel(sig), s.to_vec(), "{sig}");
     }
@@ -1119,12 +1125,54 @@ fn router_passes_on_a_paused_pool() {
 #[test]
 fn router_refuses_pools_that_do_not_fit() {
     let mut w = router_world();
-    deploy_router(&mut w, 0x65, [0x61, 0x60, 0x62, 0x63]); // 50 before 100
+    deploy_router(&mut w, 0x65, &[0x61, 0x60, 0x62, 0x63]); // 50 before 100
     let mut c = sel("split(uint256)");
     c.extend(u128_word(UNIT));
     assert_eq!(err(w.call(addr(USER), addr(0x65), 0, &c)), "Denominations must be descending and divide each other");
     w.deploy(addr(0x66), Code::HybridRouter, &[]);
     assert_eq!(err(w.call(addr(USER), addr(0x66), 0, &c)), "Not initialised");
+}
+
+/// Today's nine sizes: every amount up to 49,999 fits in the 24 notes of one deposit.
+#[test]
+fn router_over_nine_pools() {
+    const SIZES: [u128; 9] = [10_000, 5_000, 1_000, 500, 100, 50, 10, 5, 1];
+    let mut w = router_world();
+    let chain = w.chain_id;
+    let pools: Vec<u8> = (0..9).map(|i| 0x80 + i).collect();
+    for (at, d) in pools.iter().zip(SIZES) {
+        w.deploy(
+            addr(*at),
+            Code::Hybrid,
+            &[
+                (hybrid::SLOT_DENOMINATION, u128_word(d * UNIT)),
+                (hybrid::SLOT_REGISTRY, word_address(&addr(HREG))),
+                (hybrid::SLOT_GUARDIAN, word_address(&addr(GUARDIAN))),
+                (hybrid::SLOT_CHAIN_ID, word_u64(chain)),
+                (hybrid::SLOT_CLASSIC_HASHER, word_address(&addr(HASHER))),
+            ],
+        );
+    }
+    deploy_router(&mut w, ROUTER, &pools);
+    w.fund(&addr(USER), 200_000 * UNIT);
+    assert_eq!(w.call(addr(USER), addr(ROUTER), 0, &sel("poolCount()")).unwrap(), word_u64(9).to_vec());
+    assert_eq!(split_of(&mut w, 787 * UNIT).unwrap(), vec![0, 0, 0, 1, 2, 1, 3, 1, 2, 10]);
+    assert_eq!(split_of(&mut w, 49_999 * UNIT).unwrap(), vec![4, 1, 4, 1, 4, 1, 4, 1, 4, 24]);
+    let ns = notes(1_000, 24);
+    route(&mut w, 49_999 * UNIT, 49_999 * UNIT, &ns).unwrap();
+    for (i, (p, d)) in pools.iter().zip(SIZES).enumerate() {
+        let n = [4, 1][i % 2];
+        assert_eq!((next_index(&mut w, *p), w.balance(&addr(*p))), (n, n as u128 * d * UNIT));
+    }
+    assert_eq!(w.balance(&addr(ROUTER)), 0);
+    assert_eq!(err(route(&mut w, 59_999 * UNIT, 59_999 * UNIT, &notes(2_000, 24))), "Too many notes");
+    // One pool is enough, 33 are refused.
+    deploy_router(&mut w, 0x90, &pools[8..]);
+    let mut c = sel("split(uint256)");
+    c.extend(u128_word(3 * UNIT));
+    assert_eq!(w.call(addr(USER), addr(0x90), 0, &c).unwrap(), [0x40, 3, 1, 3].map(word_u64).concat());
+    deploy_router(&mut w, 0x91, &[0x80; 33]);
+    assert_eq!(err(w.call(addr(USER), addr(0x91), 0, &c)), "Not initialised");
 }
 
 #[test]
