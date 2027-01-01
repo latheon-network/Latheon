@@ -47,7 +47,7 @@ HTTP (`handler`): `POST /orders`, `GET /orders/{hash}`, `POST /pay`, `GET /claim
   failed second transaction, restart, defence, settlement, HTTP).
 - `pq/sdk/test/e2e-pay-relayer.mjs`: shop, buyer and relayer over HTTP on local Nitro with real proofs. The first
   run found that the relayer read the pools' note sizes in the smallest unit and refused every order (the stand-in chain
-  gave whole coins; it now answers as real pools do). Run of the corrected code: all 13 checks passed; 37 paid from a note
+  gave whole coins; it now answers as real pools do). Run of the corrected code: all 13 checks passed (sections 1-4 and the settlement; joining small notes was added later and has not been run); 37 paid from a note
   of 50 in 0.5 s after sending, 41 new notes in two transactions in 1.1 s, refusals in 12-33 ms with nothing sent
   (`pq/pool/results/e2e-pay-relayer-2026-12-31.jsonl`; the `-relayer-patched` file is the first, diagnostic run).
 

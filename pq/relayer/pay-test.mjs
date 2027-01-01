@@ -89,6 +89,8 @@ check('the same order from another wallet: refused before sending', /422 This or
 { const o = of37(), [p, q] = [payment([1], [...o, ...of13()]), payment([1], [...o, ...of13()])]; c.slow = 20; const s = (await Promise.all([why(r.pay(p)), why(r.pay(q))])).sort(); c.slow = 0; check('two wallets at the same moment: one pays', s[0].startsWith('409') && s[1] === 'accepted' && c.sent.length === 2, s.join('|')); }
 { const p = payment([1], [output(1)]), [i, j] = await Promise.all([r.pay(p), r.pay(p)]); check('the same request twice is one payment', i.txHash === j.txHash && c.sent.length === 3); }
 
+{ const s = c.sent.length, [j] = sdk.planJoins([...Array(47).fill(3), 2, 2, 2, 2].map((pool) => ({ pool })), [100, 50, 10, 1]), q = await r.pay(payment(j.notes.map((n) => n.pool), j.outputs.map(output))); check('14 small notes are joined into one of 50 in one transaction', q.state === 'paid' && j.notes.length === 14 && j.outputs.join() === '1' && c.sent.length === s + 1); }
+
 // ---- more outputs than fit: the order's outputs that wait are refused a second time as well
 c = world(); r = await start(c); const many = Array.from({ length: 50 }, () => output(3)); a = await r.pay(payment([1], many));
 check('50 outputs: 24 now, then 24 and 2', a.state === 'paid' && c.sent.length === 3 && c.inPool.size === 100);

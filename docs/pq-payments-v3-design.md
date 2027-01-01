@@ -161,8 +161,8 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
   second transactions, defence, settlement. 40 checks against a stand-in chain; its first Nitro run
   (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; the corrected code passed all 13 checks there.
 
-Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), joining many small notes
-of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).
+Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), and the wallet's button for
+joining notes (§14: the plan is in the SDK).
 
 ## 13. Signatures of the shop and the payer
 
@@ -177,3 +177,23 @@ So the key is a small tree of 16 Winternitz keys (Keccak-256, w = 16) under one 
   counter is lost and a leaf is used twice, that key falls back to ECDSA alone. The money never depends on these keys.
 - The construction is our own composition of known parts and needs an outside review; SLH-DSA (stateless, about 8 KB)
   is the standard alternative.
+
+## 14. Joining small notes
+
+A shop collects many small notes in a day, and the relayer takes at most 16 notes in one payment, so a large payment or
+refund could need more notes than fit. The cure is a payment to oneself: small notes in, a few large ones out. The
+contract and the relayer need no change.
+
+`planJoins` in `pq/sdk/src/join.js` decides which notes go together. Each payment takes up to 16 notes that
+make exactly one or several larger notes; a round's payments share no note, and a next round can use the new ones. When a
+round is empty, the money is in the fewest notes possible. In its test, 50 sales of 1 to 300 coins gave 316 notes, and 2
+rounds with 23 payments left 8. The proofs take most of the time: about 1.2 s a note on the machine of the
+Nitro run, so such a day is several minutes of work, best done when the shop is closed.
+
+What it shows: a payment with many notes in and one or two out is probably a joining, and its notes belong to one
+owner. Which deposits they were stays hidden. Joining only when it is needed, and not right after the sales, tells the
+least.
+
+Tested without a chain (`pq/sdk/test/join.mjs`, 9 checks) and with the relayer on the stand-in chain. **Not run on Nitro
+yet:** section 5 of `pq/sdk/test/e2e-pay-relayer.mjs` joins 14 notes with real proofs, measures the gas and spends the new
+note.
