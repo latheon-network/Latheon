@@ -624,21 +624,29 @@ async function deployHelper(name, label) {
   const { r } = await send(dev, null, h.code, 0n, label);
   return { address: ethers.getAddress(r.contractAddress), iface: h.iface };
 }
-const refuser = await deployHelper('Refuser', 'deploy recipient contract that refuses coins');
 const watcherC = await deployHelper('WatcherContract', 'deploy watcher contract that refuses coins');
 const owedTopic = ethers.id('PayoutOwed(address,uint256)');
 const owedLogs = (r) => r.logs.filter((l) => l.topics[0] === owedTopic).map((l) => ({ who: ethers.getAddress('0x' + l.topics[1].slice(26)), amount: uintAt(l.data, 0) }));
 const collectGas = [];
 
+// A claim for a contract must be fronted, so the contracts below get their code only after the claim, at the addresses they
+// will have.
+const devNonce = async () => Number(await rpc.request({ method: 'eth_getTransactionCount', params: [dev.address, 'latest'] }));
+const nextHelpers = async (n) => { const from = await devNonce(); return Array.from({ length: n }, (_, i) => ethers.getCreateAddress({ from: dev.address, nonce: from + i })); };
+const [refuserAt] = await nextHelpers(1);
+
 // Batch P (mode PQ, not fronted): claim 1 pays a contract that refuses; claim 2 is disputed late in the window.
 const pClaims = [
   claimFor(notes[85], { mode: MODE.PQ }),
-  claimFor(notes[86], { mode: MODE.PQ, feeUnits: 5000, recipient: refuser.address }),
+  claimFor(notes[86], { mode: MODE.PQ, feeUnits: 5000, recipient: refuserAt }),
   claimFor(notes[87], { mode: MODE.PQ }),
   claimFor(notes[88], { mode: MODE.PQ, feeUnits: 5000 }),
 ];
 await send(relayerW, F.address, claimBatchData(pClaims, false), 0n, 'claimBatch 4 not fronted, mode PQ (finalize in parts)', { claims: 4, fronted: false });
 const bP = { b: ++batchId, cs: pClaims };
+const refuser = await deployHelper('Refuser', 'deploy recipient contract that refuses coins');
+if (refuser.address !== refuserAt) throw new Error('the recipient contract is at another address');
+await refused('a contract as recipient, not fronted', F.address, claimBatchData([claimFor(notes[87], { mode: MODE.PQ, recipient: watcherC.address })], false), 'A contract must be paid at once', { from: relayerW.address });
 // Batch Q: one false claim, challenged by the watcher contract.
 const qClaim = claimFor(null, { mode: MODE.PQ, keys: { pq: ethers.hexlify(ethers.randomBytes(16)), classic: ZERO16 } });
 await send(relayerW, F.address, claimBatchData([qClaim], false), 0n, 'claimBatch 1 false claim, mode PQ (challenged by a contract)', { claims: 1, fronted: false });
@@ -702,11 +710,11 @@ for (const [label, who, amount] of [['recipient contract', refuser.address, DENO
 
 // Worst case: 32 recipients that burn all the payout gas and refuse.
 console.log('\nworst case');
-const burners = [];
-for (let i = 0; i < 32; i++) burners.push((await deployHelper('Burner', `deploy burner ${i}`)).address);
+const burners = await nextHelpers(32);
 const wClaims = burners.map((addr, i) => claimFor(notes[89 + i], { mode: MODE.PQ, recipient: addr }));
 await send(relayerW, F.address, claimBatchData(wClaims, false), 0n, 'claimBatch 32 not fronted, mode PQ, recipients burn gas', { claims: 32, fronted: false });
 const bW = { b: ++batchId, cs: wClaims };
+for (const [i, at] of burners.entries()) if ((await deployHelper('Burner', `deploy burner ${i}`)).address !== at) throw new Error('a burner is at another address');
 await advance(W);
 {
   const { r, row } = await send(dev, F.address, finalizeData(bW.b, bW.cs), 0n, 'finalize 32 claims, every recipient burns the payout gas and refuses', { claims: 32, fronted: false });

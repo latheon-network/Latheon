@@ -1807,10 +1807,11 @@ fn the_mask_chooses_claims() {
 #[test]
 fn a_recipient_that_refuses_the_coin_does_not_freeze_the_batch() {
     let (mut w, notes, xs) = ready(0);
-    w.deploy(addr(0x50), Code::Refuser, &[]);
     let bad = both(&mut w, &notes, 1, claim_ext(0x50, 0));
     let claims = [claim(&bad, 1, 0, MODE_BOTH), claim(&xs[0], 1, 0, MODE_BOTH)].concat();
     let b = claim_batch(&mut w, RELAYER, &claims, false).unwrap();
+    // A contract cannot be claimed for without fronting, but one can appear at the address during the window.
+    w.deploy(addr(0x50), Code::Refuser, &[]);
     w.time += WIN;
     finalize(&mut w, b, &claims).unwrap();
     assert_eq!(settled(&mut w, b), (1, 3));
@@ -2096,6 +2097,29 @@ fn several_notes_from_several_pools() {
     assert_eq!(err(pay(&mut w, &[ins[0], ins[0], ins[2], ins[3]], &outs, &[])), "Duplicate classic key");
     pay(&mut w, &ins, &outs, &[]).unwrap();
     assert_eq!(err(pay(&mut w, &ins[3..], &[out(3, &hnote(200))], &[])), "Classic key not free");
+}
+
+/// Found on 1 January 2027: a hostile relayer with the buyer's proofs claimed the note past the payment contract, not fronted. After
+/// the window the pool paid the contract, which takes no coin outside a payment, and the money was owed to it for ever.
+#[test]
+fn a_relayer_cannot_take_a_note_past_the_payment_contract() {
+    let mut w = pay_world();
+    let coin = hnote(1);
+    coin_in(&mut w, ROUTER_POOLS[1], &coin);
+    let (shop, change) = order_37(100);
+    let all = [shop, change].concat();
+    let claim = pay_claim(&w, 1, &coin, pay_ref(&w, &outputs_hash(&all, &[]), &PAYER));
+    let mut direct = |fronted: bool| {
+        let mut c = sel("claimBatch(bytes,bool)");
+        c.extend(word_u64(0x40));
+        c.extend(word_bool(fronted));
+        c.extend(abi_bytes(&claim[1..]));
+        err(w.call(addr(RELAYER), addr(ROUTER_POOLS[1]), 0, &c))
+    };
+    assert_eq!(direct(false), "A contract must be paid at once");
+    assert_eq!(direct(true), "Native transfer failed");
+    // The note is untouched: the payment goes through.
+    pay(&mut w, &[(1, &coin)], &all, &[]).unwrap();
 }
 
 #[test]

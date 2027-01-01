@@ -447,6 +447,9 @@ impl<H: Host> Pool<'_, H> {
             require((c.index as u64) < next, "No such deposit")?;
             require(c.fee_units as u128 <= FEE_UNITS, "Fee exceeds denomination")?;
             require(c.recipient != [0; 20], "Zero recipient")?;
+            // A contract learns what it is paid for only in the call that pays it. Without this rule a relayer could take a
+            // payment's proofs past the payment contract: the coin, refused there, would be owed to it for ever.
+            require(fronted || !self.h.has_code(&c.recipient), "A contract must be paid at once")?;
             require((c.classic != [0; 16]) == need_c, "Classic key does not fit the mode")?;
             require((c.pq != [0; 16]) == need_pq, "Post-quantum key does not fit the mode")?;
             if need_c {

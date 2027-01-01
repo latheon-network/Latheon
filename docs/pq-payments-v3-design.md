@@ -161,7 +161,7 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
   second transactions, defence, settlement. 40 checks against a stand-in chain; its first Nitro run
   (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; the corrected code passed all 13 checks there.
 
-Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), and the wallet's button for
+Not built: running it on our server, an independent mirror for the proofs, the escrow (§15, postponed), and the wallet's button for
 joining notes (§14: the plan is in the SDK).
 
 ## 13. Signatures of the shop and the payer
@@ -199,7 +199,12 @@ real proofs on 1 January 2027 (section 5 of `pq/sdk/test/e2e-pay-relayer.mjs`, a
 became one of 50 in one transaction, 16.0 s of proofs, 0.4 s at the relayer, 3.34 M L2 gas; the new note was spent at once
 (`pq/pool/results/e2e-pay-relayer-join-2027-01-01.jsonl`).
 
-## 15. The escrow (path A): design draft, 1 January 2027, not approved, nothing built
+## 15. The escrow (path A): design draft, 1 January 2027, postponed, nothing built
+
+**Decision of 1 January 2027: a separate function, later.** For an ordinary payment the escrow is no better than the fast path: it is slower,
+dearer and needs one transaction a note. It only replaces a vault that is too small. Until it exists, the
+relayer refuses a payment its vault cannot cover before anything is sent, and the buyer keeps the notes. The questions
+on deadline, gas and wallet texts at the end are decided when it is built.
 
 **When.** The fast path cannot be used: the vault does not cover the payment, the stake is used up, or the fast path is off. Each note
 then goes through the ordinary withdrawal with its proofs on chain (about 60 KB), one note per transaction. A payment of
@@ -250,20 +255,19 @@ estimated 0.6-0.8 LTH a note on the test chain, so 10-13 LTH for 16 notes. To be
 | Release and return of one payment | One is possible only before the deadline, the other only after it |
 | The clock of the chain is moved by the sequencer | The choice between release and return can change, the money cannot go elsewhere |
 
-**Found while reading the code for this draft: a relayer can strand a buyer's note on the fast path.** A claim says nothing about whether
-it is fronted. A hostile relayer that has the buyer's proofs can call the pool directly with an unfronted claim, past the
-payment contract. After the window the pool pays the contract, which refuses coin outside a payment; the amount is recorded as
-owed to the contract and nobody can ever collect it. The relayer gains nothing, the buyer loses the note and the shop
-is not paid. Nothing of this is deployed. Proposed fix, in the pool: a claim whose recipient is a contract must be fronted. A
-direct fronted claim fails already, since the contract refuses the coin, so only the way through `pay` is left. To be built with a
-test that shows the loss first. The pool has 846 bytes left under ArbOS 51's limit.
+**Found while reading the code for this draft, and fixed the same day: a relayer could strand a buyer's note on the fast path.** A claim
+says nothing about whether it is fronted. A hostile relayer that had the buyer's proofs could call the pool directly with an
+unfronted claim, past the payment contract. After the window the pool paid the contract, which refuses coin outside a
+payment; the amount was recorded as owed to the contract and nobody could ever collect it. The relayer gained nothing, the
+buyer lost the note and the shop was not paid. A native test showed the loss (50 coins) before the change. Nothing of this was
+deployed. The pool now refuses a claim for a contract that is not fronted ("A contract must be paid at once"); a direct fronted
+claim fails because the contract refuses the coin, so only the way through `pay` is left. The pool is 23,724 bytes
+compressed. An ordinary account with delegated code (EIP-7702) counts as a contract here and must be fronted too.
 
-**Questions to decide.**
+**Questions for when it is built.**
 1. Deadline: proposed 1 hour from the payment. Shorter returns the money sooner, but a chain or relayer that stops for a
    while then breaks payments.
 2. Who pays the gas: proposed the relayer on the test chain, at most 4 notes a payment on this path and a daily limit. A fee
    from the buyer comes with the production design.
 3. Automatic or with a question: proposed that the wallet says "this payment takes longer" and goes on by itself, because the shop
    is waiting. The shop page shows "paid" only after the release.
-4. The fix of the pool in the same step: proposed yes, and first.
-

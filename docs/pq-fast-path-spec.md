@@ -69,7 +69,8 @@ can have at most `stake / B` claims pending: that is the cap on pending value.
 **`claimBatch(bytes claims, bool fronted)`**, by a registered relayer, 1 to 32 claims:
 - each claim: keys free and different from the batch's other keys; the keys the current mode needs are
   non-zero and the others zero; deposit index below `nextIndex`; fee at most 1,000,000; relayer index is the
-  caller's;
+  caller's; a recipient with code only with `fronted` (since 1 January 2027: a contract knows what it is paid for only
+  in the call that pays it, and a relayer could otherwise strand a payment's note, `pq-payments-v3-design.md` §15);
 - locks `n × B` of stake; with `fronted`, takes `n × denomination − fees` from the vault and pays every
   recipient `denomination − fee` in this call (limited gas, as path A);
 - marks the keys pending in batch `b`; stores the batch record: hash of `claims`, relayer, time, mode,
