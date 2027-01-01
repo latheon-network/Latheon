@@ -124,7 +124,7 @@ watching expensive, which is why the change is public for at least 7 days before
 
 | Parameter | Test chain | Why |
 |---|---|---|
-| `W` (challenge window) | 18 hours (agreed 28 December 2026) | longer than the 12-hour force-inclusion delay decided the same day; the test chain's delay must be lowered from 96 hours **before** a pool with W = 18 hours is deployed |
+| `W` (challenge window) | 18 hours (agreed 28 December 2026) | longer than the 12-hour force-inclusion delay decided the same day; the test chain's delay was lowered from 96 to 12 hours on 1 January 2027, as it had to be before a pool with W = 18 hours is deployed |
 | `D` (defence window) | 18 hours (agreed the same day) | same bound: a defence must not be censorable |
 | `M` (bond, missing proof) | 0.8 LTH | about the cost of posting a defence on the test chain: 2.45 M L2 gas in mode BOTH (measured on local Nitro, PR #24) plus about 60 KB of proof data; the data charge is estimated from the V8 withdrawal on the test chain (62.15 M gas in total for 306 k of execution, about 0.006 LTH), so about 0.6-0.8 LTH; to be checked against a defence on the test chain |
 | `C` (bond, invalid proof) | 1 LTH | at least `M`: an honest relayer is paid for posting, and a false accusation costs a little more |
