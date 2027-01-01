@@ -131,6 +131,32 @@ closed. L2 gas (`gasUsed - gasUsedForL1`) of what was sent:
 
 Nothing found that does not match the specification or `src/fast.js`.
 
+## The V9 wallet (`src/wallet.js`, step 5, 1 January 2027)
+
+One file for the buyer's page, the shop's page and the demo.
+
+- **One key** (`lkey1-<chain>-<64 hex>-<check>`) restores all money. Every operation has a lane of its own (kind, number): kind 1
+  the wallet's notes, kind 2 the orders of a shop. A lane gives both halves of its notes and the one-time pair that signs an
+  order or proves who paid. A lane's number is written down before it is used.
+- **`HybridPools`** reads all pools with one log request and checks the numbers of the deposits, and before a proof the roots, against
+  the pool. A note paid on the fast path counts as spent from its *claim*: the pool's `isSpent` and `isClassicSpent` say no until the
+  challenge window ends, 18 hours later. A claim that expired frees the note again. A note whose two halves do not belong
+  together is not counted as money.
+- **`HybridWallet`**: `scan`, `newOrder`, `isPaid`, `pay` (or `prepare` while the buyer reads the price, then `send`), `askRefund`, `checkRefund`,
+  `refund`, `join`, `depositTx`. When the relayer's answer is lost, the chain is asked.
+- `src/host.js` brings the classic half from `sdk/` unchanged (V8.1's hashes and `withdraw_v7`) and ECDSA from ethers.
+
+`test/stylus-chain.mjs` is a small chain in one Node process that runs the **real Stylus programs** of `pq/pool/build` and answers the two
+Solidity contracts with poseidon-lite and snarkjs. It counts no gas and has no limits, so it does not replace Nitro; it finds
+mistakes in seconds. `e2e-pay-relayer.mjs` passes its 16 checks on it as on Nitro. `test/v9-local.mjs` puts a registry,
+nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 34 checks, all passed
+on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
+that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
+
+**Open:** the deposit router of V9 knows four pools, today's pools have nine sizes, so it has to take more; the wallet's
+deposit goes into one pool at a time until then. Two open pages with one key do not know of each other's payments in progress; the
+relayer refuses the second one.
+
 ## Tests
 
 ```sh
