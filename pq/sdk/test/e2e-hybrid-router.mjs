@@ -19,6 +19,9 @@
 //   (cd pq/latheon-pq && RUSTFLAGS="-C target-feature=+simd128" cargo build --release --lib --target wasm32-unknown-unknown)
 //   (cd test/native-v8 && npm ci)        # ethers, poseidon-lite, solc 0.8.39 for the classic part
 //   NODE_PATH=test/native-v8/node_modules node pq/sdk/test/e2e-hybrid-router.mjs [results.jsonl]
+//
+// Kept as the record of that run: it is for the router of 28 December 2026 with four fixed pools. Since 1 January 2027 the router
+// takes 1 to 32 pools (slot 0 their number, `split` answers a list).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';

@@ -8,9 +8,9 @@ import { SIZES, WINDOW, startV9 } from './v9-local.mjs';
 let passed = 0, failed = 0; const check = (n, ok, x = '') => { if (ok) passed++; else failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${x !== '' ? '   [' + x + ']' : ''}`); };
 const why = async (p) => { try { await p; return 'accepted'; } catch (e) { return e.message; } };
 const v = await startV9(), { chain, prover, host } = v, sizes = SIZES.map(Number);
-const connect = () => HybridPools.connect({ rpc: chain, prover, host, contract: v.contract, addresses: v.pools });
+const connect = () => HybridPools.connect({ rpc: chain, prover, host, contract: v.contract, addresses: v.pools, router: v.router });
 const wallet = async (key = newKey(), store = memoryStore(), url = v.url) => new HybridWallet({ pools: await connect(), relayer: new PayRelayer(url, { timeoutMs: 20000 }), key, store });
-const deposit = async (w, size) => v.send(v.dev, await w.depositTx(sizes.indexOf(size)));
+const deposit = async (w, size) => v.send(v.dev, await w.depositTx(size));
 const inPools = (w) => [w.state.balance, w.state.unspent.length].join('/');
 
 // ---- the key
@@ -22,6 +22,9 @@ const buyer = await wallet(), shop = await wallet();
 // ---- choosing
 { const mk = (l) => l.flatMap(([s, n]) => Array.from({ length: n }, () => ({ pool: sizes.indexOf(s), coins: s }))), c = (l, p, m) => { const r = chooseNotes(mk(l), p, sizes, m); return r && r.notes.map((n) => n.coins).join('+') + '-' + r.change; };
   check('choosing: fewest notes, then least change', c([[100, 1], [50, 2], [10, 3]], 60) === '100-40' && c([[50, 2], [10, 3]], 60) === '50+10-0' && c([[5, 2]], 11) === null && c([[1, 40]], 20) === null && c([[10000, 1], [50, 1]], 37) === '50-13'); }
+
+// ---- any amount in one deposit
+{ const w = await wallet(); await deposit(w, 49999); await w.scan(); check('49,999 go in with one transaction, as 24 notes in nine pools', inPools(w) === '49999/24' && (await wallet(w.key).then(async (r) => (await r.scan()).balance)) === 49999, inPools(w)); check('refused before a number is used: more than 24 notes', /in parts/.test(await why(w.depositTx(59999))) && w.store.get('next-1') === 1); }
 
 // ---- an order, a payment
 await deposit(buyer, 1000); await deposit(buyer, 50); await buyer.scan(); check('two deposits are found', inPools(buyer) === '1050/2', inPools(buyer));
@@ -60,7 +63,7 @@ const o3 = await other.newOrder(18); await small.pay({ hash: o3.hash, price: 18 
 { const poor = await wallet(); check('too little money', /Not enough/.test(await why(poor.prepare({ outputs: [], price: 1 })))); const rich = await wallet(), ten = await other.newOrder(1); await deposit(rich, 1); await rich.scan(); const real = rich.relayer.status.bind(rich.relayer); rich.relayer.status = async () => { const s = await real(); s.pools.forEach((p) => { p.vault = '0'; }); return s; }; check('an empty vault: refused before any proof', /too little money for this payment right now/.test(await why(rich.pay({ hash: ten.hash, price: 1 })))); }
 { const w = await wallet(buyer.key), real = chain.request.bind(chain); w.pools.rpc = { request: async (q) => { const r = await real(q); return q.method === 'eth_getLogs' ? r.filter((_, i) => i !== 3) : r; } }; check('a node that hides a deposit is found out', /incomplete|does not match/.test(await why(w.scan().then(() => w.prepare({ outputs: [], price: 1 }))))); }
 { // somebody puts the classic half of a note into a pool with a second half of their own
-  const w = await wallet(), l = await w.take(1), n = l.note(0), tx = await w.depositTx(8), evil = tx.data.slice(0, 10) + n.classic.toString(16).padStart(64, '0') + tx.data.slice(74); await v.send(v.dev, { ...tx, data: evil }); await w.scan(); check('a note with a foreign half is not counted as money', w.state.balance === 0 && w.state.damaged === 1); }
+  const w = await wallet(), l = await w.take(1), n = l.note(0), tx = await w.noteTx(8), evil = tx.data.slice(0, 10) + n.classic.toString(16).padStart(64, '0') + tx.data.slice(74); await v.send(v.dev, { ...tx, data: evil }); await w.scan(); check('a note with a foreign half is not counted as money', w.state.balance === 0 && w.state.damaged === 1); }
 
 // ---- after the window
 chain.advance(WINDOW + 60); await v.send(v.dev, { to: v.dev.address, value: 1n }); await v.restart(); const done = await v.relayer.tick(); check('the relayer gets its money back', done.length > 5 && done.every((x) => x === 'finalize'), done.length);

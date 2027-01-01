@@ -149,12 +149,11 @@ One file for the buyer's page, the shop's page and the demo.
 `test/stylus-chain.mjs` is a small chain in one Node process that runs the **real Stylus programs** of `pq/pool/build` and answers the two
 Solidity contracts with poseidon-lite and snarkjs. It counts no gas and has no limits, so it does not replace Nitro; it finds
 mistakes in seconds. `e2e-pay-relayer.mjs` passes its 16 checks on it as on Nitro. `test/v9-local.mjs` puts a registry,
-nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 34 checks, all passed
+nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 36 checks, all passed
 on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
 
-**Open:** the deposit router of V9 knows four pools, today's pools have nine sizes, so it has to take more; the wallet's
-deposit goes into one pool at a time until then. Two open pages with one key do not know of each other's payments in progress; the
+**Open:** two open pages with one key do not know of each other's payments in progress; the
 relayer refuses the second one.
 
 ## Tests
