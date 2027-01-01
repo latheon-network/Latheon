@@ -159,8 +159,7 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
 
 - `pq/relayer/pay.mjs` (31 December 2026): the relayer's side: order mailbox, full check before sending, proofs kept and published,
   second transactions, defence, settlement. 40 checks against a stand-in chain; its first Nitro run
-  (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; with a local correction all 13 checks passed.
-  The committed correction has **not been run on Nitro yet**.
+  (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; the corrected code passed all 13 checks there.
 
 Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), joining many small notes
 of a shop into larger ones (a payment to itself; the contract allows it, the wallet has to offer it).
