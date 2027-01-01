@@ -13,7 +13,8 @@ async function file(name, sha) {
   const r = await fetch(name).catch(() => null); if (!r || !r.ok) throw bad(); const b = new Uint8Array(await r.arrayBuffer());
   if (sha && ethers.sha256(b).slice(2) !== sha) throw bad(); return b;
 }
-/** The STARK is made in a worker, so the page stays alive meanwhile. */
+/** The STARKs are made in workers: the page stays alive, and the notes of a payment are proven side by side. */
+function starkPool(wasm, size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))) { const all = Array.from({ length: size }, () => ({ run: null, busy: 0 })); return async (words) => { const w = all.reduce((a, b) => (b.busy < a.busy ? b : a)); w.run = w.run || starkWorker(wasm); w.busy++; try { return await w.run(words); } finally { w.busy--; } }; }
 function starkWorker(wasm) {
   const w = new Worker('stark.js'), waiting = new Map(); let n = 0;
   w.onmessage = (e) => { const [id, r, err] = e.data, p = waiting.get(id); waiting.delete(id); if (err) p[1](new Error(err)); else p[0](r); };
@@ -24,7 +25,7 @@ async function setup() {
   const cfg = await (await fetch('config.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
   const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm), C = CIRCUITS.withdraw_v7;
   const circuit = () => Promise.all([file('circuits/withdraw_v7.wasm', C.wasmSha256), file('circuits/withdraw_v7_final.zkey', C.zkeySha256)]).then(([w, zkey]) => ({ name: 'withdraw_v7', wasm: w, zkey }));
-  const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkWorker(wasm);
+  const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkPool(wasm);
   const wallet = (key, name) => { const w = new W.HybridWallet({ pools, relayer, key, store: part(name) }); w.provePq = async (words) => { const r = await stark(words); return { ...r, public: r.public.map((x) => Array.from(x)) }; }; return w; };
   /** The buyer's or the shop's wallet of this browser; null when there is no key yet. */
   const open = (name) => { const t = store.get(name + '-key'); if (!t) return null; const k = W.keyFromString(prover, t); if (k.chainId !== pools.chainId) throw new Error('This key belongs to another network'); return wallet(k.key, name); };
@@ -42,4 +43,4 @@ const files = { db: () => new Promise((ok, no) => { const q = indexedDB.open(P +
 const newCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const codeFrom = (text) => { const m = /(?:#code=|^)([\w-]{22})$/.exec(String(text).trim()); return m ? m[1] : null; };
 const proofFrom = (text) => { const m = /(?:#proof=|^)([\w-]{43})$/.exec(String(text).trim()); return m ? m[1] : null; };
-module.exports = { files, newCode, codeFrom, proofFrom, $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };
+module.exports = { starkPool, files, newCode, codeFrom, proofFrom, $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };

@@ -111,13 +111,13 @@ export class HybridPools {
     this.next = head + 1;
   }
   /** Both trees of a pool, checked against the roots the pool itself keeps for that number of deposits. */
-  async trees(p) {
-    if (p.trees) return p.trees;
+  trees(p) { return (p.trees ??= this.buildTrees(p).catch((e) => { p.trees = null; throw e; })); }
+  async buildTrees(p) {
     const { prover, host } = this; this.zeros ??= Array.from({ length: DEPTH }).reduce((z) => [...z, prover.hash(TAG.NODE, z.at(-1), z.at(-1))], [Array(9).fill(0)]);
     const classic = levelsOf(p.deposits.map((d) => d.classic), host.hash2, host.zeros), pq = levelsOf(p.deposits.map((d) => d.pq), (a, b) => prover.hash(TAG.NODE, a, b), this.zeros), last = p.deposits.length - 1;
     const roots = concat(wordUint(classic.root), ...pq.root.map((x) => wordUint(x).slice(28)));
     need(hex(await this.view(p.address, 'rootsHash(uint256)', wordUint(last))) === hex(prover.keccak(roots)), 'The list of deposits does not match the pool. Please try again.');
-    return (p.trees = { classic, pq, last });
+    return { classic, pq, last };
   }
   isSpent(p, note) {
     const c = hex(fast.classicKey(this.prover, this.host.nullifier(note.sk, note.vk, p.classicCtx))), q = hex(fast.pqKey(this.prover, nullifierOf(this.prover, note.pq, p.ctx)));
@@ -250,17 +250,15 @@ export class HybridWallet {
     need(info.contract === contract && info.chainId === String(chainId) && info.pools.length === list.length && info.pools.every((p, i) => p.address === list[i].address), 'The relayer serves another payment contract');
     for (const p of list) { const n = picked.filter((x) => x.pool === p.i).length; need(!n || BigInt(info.pools[p.i].vault) >= BigInt(n) * p.denomination, 'The relayer has too little money for this payment right now'); }
     const lane = await this.take(LANE.WALLET), change = sum > price ? this.notesFor(lane, sum - price) : [], all = P.shuffle([...outputs, ...change.map((n) => this.out(n.pool, n))]); need(all.length <= P.MAX_OUTPUTS, 'too many notes in one payment');
-    const payerKey = lane.pair().key, reference = P.paymentReference(this.prover, { chainId, contract, outputsHash: P.outputsHash(this.prover, all), payerKey }), claims = [], entries = [];
-    for (const n of picked.slice().sort((a, b) => a.pool - b.pool)) {
+    const payerKey = lane.pair().key, reference = P.paymentReference(this.prover, { chainId, contract, outputsHash: P.outputsHash(this.prover, all), payerKey }), sorted = picked.slice().sort((a, b) => a.pool - b.pool); let done = 0;
+    const proven = await Promise.all(sorted.map(async (n) => {   // all notes at once: how many really run together is up to the prover
       const p = list[n.pool], t = await this.pools.trees(p), pqNullifier = nullifierOf(this.prover, n.pq, p.ctx), classicNullifier = this.host.nullifier(n.sk, n.vk, p.classicCtx);
       const claim = fast.encodeClaim(this.prover, { pqNullifier, classicNullifier, index: t.last, recipient: contract, relayerIndex: info.pools[n.pool].relayerIndex, reference: hex(reference) });
       const ext = fast.claimExt(claim, { relayer: info.address, denomination: p.denomination, chainId });
-      const g = await this.host.prove({ sk: n.sk, vk: n.vk, path: t.classic.path(n.index), index: n.index, root: t.classic.root, ctx: p.classicCtx, ext });
-      const s = await this.provePq([...n.pq.spend, ...n.pq.view, ...t.pq.path(n.index).flat(), n.index, ...p.ctx, ...this.prover.keccakLimbs(concat(wordAddress(ext.recipient), wordAddress(ext.relayer), wordUint(ext.fee), bytes(ext.paymentRef), wordUint(ext.destChainId)))]);
+      const [g, s] = await Promise.all([this.host.prove({ sk: n.sk, vk: n.vk, path: t.classic.path(n.index), index: n.index, root: t.classic.root, ctx: p.classicCtx, ext }), this.provePq([...n.pq.spend, ...n.pq.view, ...t.pq.path(n.index).flat(), n.index, ...p.ctx, ...this.prover.keccakLimbs(concat(wordAddress(ext.recipient), wordAddress(ext.relayer), wordUint(ext.fee), bytes(ext.paymentRef), wordUint(ext.destChainId)))])]);
       need(g.root === t.classic.root && g.nullifier === classicNullifier && same(s.public[0], t.pq.root) && same(s.public[1], pqNullifier), 'The prover returned something else than asked');
-      claims.push({ pool: n.pool, claim: hex(claim) }); entries.push(fast.proofEntry({ claim, classicRoot: g.root, classicNullifier, root: s.public[0], nullifier: s.public[1], classicProof: g.proof, proof: s.proof }));
-      onProof?.(claims.length, picked.length);
-    }
+      onProof?.(++done, picked.length); return [{ pool: n.pool, claim: hex(claim) }, fast.proofEntry({ claim, classicRoot: g.root, classicNullifier, root: s.public[0], nullifier: s.public[1], classicProof: g.proof, proof: s.proof })];
+    })), claims = proven.map((x) => x[0]), entries = proven.map((x) => x[1]);
     return { body: { claims, entries, outputs: all.map(hex), payerKey: hex(payerKey) }, reference: hex(reference), lane: lane.k, spent: picked, price, change: sum - price, outputs: all };
   }
   /** One STARK proof. A page may replace it with a worker. */

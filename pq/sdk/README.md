@@ -157,6 +157,18 @@ nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs
 on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
 
+All notes of a payment are proven side by side; the pages use up to four STARK workers. `pq/pay/bench` builds one page that measures it on a phone.
+
+`test/e2e-v9.mjs` is the run of all this on a local Nitro chain: gas of the router over nine pools, payments with receipts, a refund, joining, the
+report, settlement. All 17 checks passed on Nitro on 1 January 2027
+(`../pool/results/e2e-v9-2027-01-01.jsonl`). L2 gas: one note into each of nine empty pools 22.1 M; 49,999 in 24 notes into pools that hold notes 26.9 M; one
+note 1.86 M; 787 in ten notes 12.2 M; 24 notes into nine empty pools do not fit, so every pool gets a note before the router is opened. Payments: 37 from
+a note of 50 (10 new notes) 12.7 M, 100 exactly 1.83 M, 23 from five notes 6.85 M, a refund of 17 13.0 M.
+
+Phone, Samsung (Android, 10 cores, in the Claude app), 1 January 2027, both proofs of every note: one note 0.92 s, two 1.62 s, four 3.09 s with power saving on;
+0.99, 2.61 and 5.48 s in a second run with it off (the phone may have been warm). Snarkjs on all cores beside the STARK workers, as the pages do it, beat one
+worker a note in every case.
+
 **Open:** two open pages with one key do not know of each other's payments in progress; the
 relayer refuses the second one.
 

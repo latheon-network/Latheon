@@ -1,0 +1,48 @@
+{"step":"deploy post-quantum verifier","gasUsed":125828620,"gasUsedForL1":122488000,"l2":3340620,"calldataBytes":15218,"status":"0x1","codeBytes":15204}
+{"step":"deploy hybrid registry","gasUsed":52815851,"gasUsedForL1":51248000,"l2":1567851,"calldataBytes":6313,"status":"0x1","codeBytes":6179}
+{"step":"deploy pool of 10000","gasUsed":197346061,"gasUsedForL1":191992000,"l2":5354061,"calldataBytes":23906,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 5000","gasUsed":197346073,"gasUsedForL1":191992000,"l2":5354073,"calldataBytes":23906,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 1000","gasUsed":197346073,"gasUsedForL1":191992000,"l2":5354073,"calldataBytes":23906,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 500","gasUsed":197346073,"gasUsedForL1":191992000,"l2":5354073,"calldataBytes":23906,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 100","gasUsed":197338057,"gasUsedForL1":191984000,"l2":5354057,"calldataBytes":23905,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 50","gasUsed":197338057,"gasUsedForL1":191984000,"l2":5354057,"calldataBytes":23905,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 10","gasUsed":197338057,"gasUsedForL1":191984000,"l2":5354057,"calldataBytes":23905,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 5","gasUsed":197338057,"gasUsedForL1":191984000,"l2":5354057,"calldataBytes":23905,"status":"0x1","codeBytes":23790}
+{"step":"deploy pool of 1","gasUsed":197330039,"gasUsedForL1":191976000,"l2":5354039,"calldataBytes":23904,"status":"0x1","codeBytes":23790}
+{"step":"deploy deposit router","gasUsed":72903883,"gasUsedForL1":70784000,"l2":2119883,"calldataBytes":8755,"status":"0x1","codeBytes":8520}
+{"probe":"49,999 (24 notes) into nine empty pools, estimate","answer":"eth_estimateGas: execution reverted"}
+{"step":"first deposit: 16,666, one note into each of the nine empty pools","gasUsed":30299920,"gasUsedForL1":8208000,"l2":22091920,"calldataBytes":3044,"status":"0x1","notes":9}
+{"check":"one note into each of nine empty pools fits","ok":true,"detail":"22091920"}
+{"step":"deposit of 49,999, 24 notes, all pools hold notes","gasUsed":44142198,"gasUsedForL1":17232000,"l2":26910198,"calldataBytes":7844,"status":"0x1","notes":24}
+{"check":"49,999 in 24 notes fits","ok":true,"detail":"26910198"}
+{"step":"deposit of 1, one note","gasUsed":4403329,"gasUsedForL1":2544000,"l2":1859329,"calldataBytes":484,"status":"0x1","notes":1}
+{"step":"deposit of 787, ten notes","gasUsed":20554230,"gasUsedForL1":8340375,"l2":12213855,"calldataBytes":3364,"status":"0x1","notes":10}
+{"check":"more than 24 notes are refused","ok":true}
+{"step":"deploy wallet pool of 100","gasUsed":193523438,"gasUsedForL1":188169345,"l2":5354093,"calldataBytes":23908,"status":"0x1","codeBytes":23790}
+{"step":"deploy wallet pool of 50","gasUsed":190332898,"gasUsedForL1":184978805,"l2":5354093,"calldataBytes":23908,"status":"0x1","codeBytes":23790}
+{"step":"deploy wallet pool of 10","gasUsed":188945585,"gasUsedForL1":183591508,"l2":5354077,"calldataBytes":23907,"status":"0x1","codeBytes":23790}
+{"step":"deploy wallet pool of 5","gasUsed":189367878,"gasUsedForL1":184013801,"l2":5354077,"calldataBytes":23907,"status":"0x1","codeBytes":23790}
+{"step":"deploy wallet pool of 1","gasUsed":188002478,"gasUsedForL1":182648401,"l2":5354077,"calldataBytes":23907,"status":"0x1","codeBytes":23790}
+{"step":"deploy payment contract","gasUsed":65761140,"gasUsedForL1":63797563,"l2":1963577,"calldataBytes":8353,"status":"0x1","codeBytes":8214}
+{"step":"deploy deposit router of the wallet","gasUsed":68101446,"gasUsedForL1":66071529,"l2":2029917,"calldataBytes":8659,"status":"0x1","codeBytes":8520}
+{"step":"the buyer deposits 161 (100 + 50 + 10 + 1)","gasUsed":14774193,"gasUsedForL1":4864175,"l2":9910018,"calldataBytes":1444,"status":"0x1"}
+{"check":"the wallet finds 161 in four notes","ok":true}
+{"step":"pay 37 from one note of 50","gasUsed":21067422,"gasUsedForL1":8325576,"l2":12741846,"calldataBytes":1028,"status":"0x1","price":37,"notesIn":1,"outputs":10,"proofMs":2167,"ms":441}
+{"check":"37 paid, the shop sees it","ok":true}
+{"step":"pay 100 exactly, no change","gasUsed":5076898,"gasUsedForL1":3248000,"l2":1828898,"calldataBytes":420,"status":"0x1","price":100,"notesIn":1,"outputs":1,"proofMs":1403,"ms":145}
+{"check":"100 paid, the shop sees it","ok":true}
+{"step":"pay 23 from several notes","gasUsed":13560864,"gasUsedForL1":6711891,"l2":6848973,"calldataBytes":996,"status":"0x1","price":23,"notesIn":5,"outputs":5,"proofMs":6162,"ms":389}
+{"check":"23 paid, the shop sees it","ok":true}
+{"check":"the same order from another wallet is refused","ok":true}
+{"step":"refund of 17","gasUsed":21883149,"gasUsedForL1":8928000,"l2":12955149,"calldataBytes":1092,"status":"0x1","ms":1888}
+{"check":"17 came back, private","ok":true,"detail":"18"}
+{"step":"the shop joins its notes","notesBefore":18,"notesAfter":8,"payments":[1],"ms":13938}
+{"check":"the shop has 143 in the fewest notes","ok":true,"detail":"8"}
+{"check":"the accountant finds no problems in the report","ok":true,"detail":"[]"}
+{"check":"revenue 160, returned 17","ok":true}
+{"step":"report made and checked","ms":126,"bytes":10077}
+{"check":"\"I paid\", with the receipt","ok":true}
+{"check":"the buyer's key alone finds the same money","ok":true,"detail":"18"}
+{"check":"the shop's key alone finds the same money","ok":true,"detail":"143"}
+{"check":"the relayer has its money back","ok":true,"detail":"{\"before\":[\"0\",\"0\",\"0\",\"25\",\"22\"],\"after\":[\"200\",\"100\",\"60\",\"30\",\"30\"],\"sent\":9}"}
+{"check":"the balances stay","ok":true,"detail":"18"}
