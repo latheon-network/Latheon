@@ -15,7 +15,7 @@ export function compile(names) {
 }
 export const OLD = ['PoseidonT3', 'WithdrawVerifierV6', 'WithdrawVerifierV7', 'LatheonShieldedPoolV8Native', 'LatheonShieldedPoolV81Native', 'LatheonDistributionPoolV8Native', 'LatheonDistributionPoolV81Native', 'LatheonMoveV9'];
 
-/** `decimals`: 12 makes a note of 10,000 cost a hundredth of a coin, for a dev chain with little money. `signer`: an ethers signer with coins. `router`: V9's deposit router. Returns the old world as a page or a wallet sees it. */
+/** `decimals`: 12 makes a note of 10,000 cost a hundredth of a coin, for a dev chain with little money. `signer`: an ethers signer with coins. `router`: V9's deposit router, or null for today's contracts alone. Returns the old world as a page or a wallet sees it. */
 export async function startOld({ signer, chainId, router, decimals = 18, log = () => {} }) {
   const c = compile(OLD), at = {};
   const deploy = async (name, args = []) => { const x = c.of(name); let code = x.code; for (const f of Object.values(x.links)) for (const [lib, places] of Object.entries(f)) for (const { start, length } of places) code = code.slice(0, start * 2) + at[lib].slice(2).toLowerCase() + code.slice((start + length) * 2); const d = await new ethers.ContractFactory(x.abi, '0x' + code, signer).deploy(...args); await d.waitForDeployment(); log(name); return d; };
@@ -26,6 +26,6 @@ export async function startOld({ signer, chainId, router, decimals = 18, log = (
     const list = cfg.pools.filter((p) => p.version === v + '-native'); for (const p of list) { p.address = await (await deploy(pool, [at[ver], BigInt(p.amount) * 10n ** BigInt(decimals), ethers.ZeroAddress])).getAddress(); p.deployBlock = 0; all.push(p.address); }
     const r = cfg.routers.find((x) => x.version === v); r.address = await (await deploy(dist, [list.map((p) => p.address)])).getAddress(); r.deployBlock = 0;
   }
-  const mover = await deploy('LatheonMoveV9', [router, all]), reg = loadDeployments(cfg), v81 = routerById(reg, 'latheon-testnet:LTH:v8.1'), v8 = routerById(reg, 'latheon-testnet:LTH:v8');
+  const mover = router ? await deploy('LatheonMoveV9', [router, all]) : null, reg = loadDeployments(cfg), v81 = routerById(reg, 'latheon-testnet:LTH:v8.1'), v8 = routerById(reg, 'latheon-testnet:LTH:v8');
   return { cfg, mover, pools: all, routers: [v81, v8], v81, v8, warnings: c.warnings, compiled: c, deploy, sdk: (provider) => oldSdk({ provider, circuit: loadCircuit }), deposit: (r, coins, o) => routerSdk.depositAny(signer, r, BigInt(coins) * 10n ** BigInt(decimals), o) };
 }
