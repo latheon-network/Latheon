@@ -261,7 +261,7 @@ unfronted claim, past the payment contract. After the window the pool paid the c
 payment; the amount was recorded as owed to the contract and nobody could ever collect it. The relayer gained nothing, the
 buyer lost the note and the shop was not paid. A native test showed the loss (50 coins) before the change. Nothing of this was
 deployed. The pool now refuses a claim for a contract that is not fronted ("A contract must be paid at once"); a direct fronted
-claim fails because the contract refuses the coin, so only the way through `pay` is left. The pool is 23,724 bytes
+claim fails because the contract refuses the coin, so only the way through `pay` is left. Run on local Nitro the same day, all checks passed. The pool is 23,724 bytes
 compressed. An ordinary account with delegated code (EIP-7702) counts as a contract here and must be fronted too.
 
 **Questions for when it is built.**
