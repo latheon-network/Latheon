@@ -194,6 +194,7 @@ What it shows: a payment with many notes in and one or two out is probably a joi
 owner. Which deposits they were stays hidden. Joining only when it is needed, and not right after the sales, tells the
 least.
 
-Tested without a chain (`pq/sdk/test/join.mjs`, 9 checks) and with the relayer on the stand-in chain. **Not run on Nitro
-yet:** section 5 of `pq/sdk/test/e2e-pay-relayer.mjs` joins 14 notes with real proofs, measures the gas and spends the new
-note.
+Tested without a chain (`pq/sdk/test/join.mjs`, 9 checks) and with the relayer on the stand-in chain, and run on a local Nitro chain with
+real proofs on 1 January 2027 (section 5 of `pq/sdk/test/e2e-pay-relayer.mjs`, all 16 checks of the script passed): 14 notes
+became one of 50 in one transaction, 16.0 s of proofs, 0.4 s at the relayer, 3.34 M L2 gas; the new note was spent at once
+(`pq/pool/results/e2e-pay-relayer-join-2027-01-01.jsonl`).
