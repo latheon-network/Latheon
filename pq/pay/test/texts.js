@@ -3,10 +3,10 @@
 const fs = require('fs'), path = require('path'), read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 globalThis.localStorage = { getItem: () => null, setItem() {} }; const table = (f) => { const s = fs.readFileSync(f, 'utf8'), a = s.indexOf('{\n', s.search(/const D = |Object\.assign\(D/)); return eval('(' + s.slice(a, s.indexOf('\n}', a) + 2) + ')'); };
 const mine = table(path.join(__dirname, '..', 'src', 'texts.js')), D = { ...table(path.join(__dirname, '..', '..', '..', 'pay', 'src', 'i18n.js')), ...mine }, need = new Map(), add = (s, f) => { s = s.trim(); if (/[A-Za-z]{2}/.test(s)) need.set(s, f); };
-for (const f of ['index.html', 'shop.html']) { const h = read('src/' + f).replace(/<head>[\s\S]*?<\/head>|<div class="langs"[\s\S]*?<\/div>|<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>/g, ''); for (const m of h.matchAll(/>([^<>]+)</g)) add(m[1], f); for (const m of h.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)) add(m[1], f); }
-for (const f of ['buyer.js', 'shop.js', 'page.js']) for (const m of read('src/' + f).replace(/\$\{MAX_PRICE\}/g, '100000').matchAll(/(?:say\([^\n;]*?|Error\(|\? |: |\|\| )(['`])([A-Z{][^'`\n]*? [^'`\n]*)\1/g)) add(m[2], f);
-// what wallet.js can say to a person
-for (const m of fs.readFileSync(path.join(__dirname, '..', '..', 'sdk', 'src', 'wallet.js'), 'utf8').matchAll(/(?:Error\(|, |\? |: )'([A-Z][^'\n]* [^'\n]*)'\)/g)) add(m[1], 'wallet.js');
+for (const f of ['index.html', 'shop.html', 'check.html']) { const h = read('src/' + f).replace(/<head>[\s\S]*?<\/head>|<div class="langs"[\s\S]*?<\/div>|<svg[\s\S]*?<\/svg>|<script[\s\S]*?<\/script>/g, ''); for (const m of h.matchAll(/>([^<>]+)</g)) add(m[1], f); for (const m of h.matchAll(/(?:aria-label|placeholder)="([^"]+)"/g)) add(m[1], f); }
+for (const f of ['buyer.js', 'shop.js', 'page.js', 'check.js', 'paper.js']) for (const m of read('src/' + f).replace(/\$\{MAX_PRICE\}/g, '100000').matchAll(/(?:say\([^\n;]*?|Error\(|\? |: |\|\| )(['`])([A-Z{][^'`\n]*? [^'`\n]*)\1/g)) add(m[2], f);
+// what the SDK can say to a person
+for (const m of ['wallet.js', 'report.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', '..', 'sdk', 'src', f), 'utf8')).join('\n').matchAll(/(?:Error\(|, |\? |: |\[)'([A-Z][^'\n]* [^'\n]*)'[\]),]/g)) add(m[1], 'wallet.js');
 const skip = /^(LTH|Latheon|lkey1-…|This wallet was opened without a deposit router|The prover returned something else than asked)$/; let bad = 0;
 for (const [s, f] of need) if (!D[s] && !skip.test(s) && !/^\{0\}$/.test(s)) { bad++; console.log('MISSING', f, JSON.stringify(s)); }
 for (const [k, v] of Object.entries(mine)) { const p = (x) => (x.match(/\{\d\}/g) || []).sort().join(); if (v.length !== 3 || v.some((x) => !x || p(x) !== p(k))) { bad++; console.log('BAD', k); } }

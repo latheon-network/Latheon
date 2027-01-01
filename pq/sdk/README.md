@@ -146,12 +146,14 @@ One file for the buyer's page, the shop's page and the demo.
   `refund`, `join`, `depositTx`. When the relayer's answer is lost, the chain is asked.
 - Orders and refund requests are *papers*: encrypted with AES-256 under a secret that only the QR code carries, and left at the relayer under a
   number made from it (`POST /papers`, `GET /papers/<id>`). The relayer cannot read or change them.
+- An order can carry a receipt (`{ shop, number, items }`, at most 50 items; they must add up to the price). `provePaid`, `proveReceived` and `checkProof` prove
+  one payment to one checker. `closeDay` and [`src/report.js`](src/report.js) make and check the sales report.
 - `src/host.js` brings the classic half from `sdk/` unchanged (V8.1's hashes and `withdraw_v7`) and ECDSA from ethers.
 
 `test/stylus-chain.mjs` is a small chain in one Node process that runs the **real Stylus programs** of `pq/pool/build` and answers the two
 Solidity contracts with poseidon-lite and snarkjs. It counts no gas and has no limits, so it does not replace Nitro; it finds
 mistakes in seconds. `e2e-pay-relayer.mjs` passes its 16 checks on it as on Nitro. `test/v9-local.mjs` puts a registry,
-nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 38 checks, all passed
+nine pools, the payment contract and a relayer on it, and `test/wallet.mjs` runs the wallet there with real proofs: 55 checks, all passed
 on 1 January 2027: payment, one payment per order, restoring from the key alone, refund, joining, a lost answer, an empty vault, a node
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
 

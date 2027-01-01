@@ -57,9 +57,21 @@ export function paymentReference(prover, { chainId, contract, outputsHash: h, pa
 
 // ---------------------------------------------------------------- the order
 
+export const MAX_ITEMS = 50, MAX_NAME = 60;
+/**
+ * The receipt inside an order: { shop, number, items: [[name, how many, price of one]] }. The shop signs it with the order, so
+ * the buyer holds a signed receipt. The items must add up to the price. An order without items has none.
+ */
+export function checkReceipt(r, price) {
+  const text = (x, max) => typeof x === 'string' && x.length <= max && !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(x), whole = (x, max) => Number.isSafeInteger(x) && x >= 1 && x <= max;
+  need(r && text(r.shop, MAX_NAME) && whole(r.number, 2 ** 31) && Array.isArray(r.items) && r.items.length <= MAX_ITEMS, 'the receipt is not readable');
+  need(r.items.every((i) => Array.isArray(i) && i.length === 3 && text(i[0], MAX_NAME) && i[0].trim() && whole(i[1], 9999) && whole(i[2], 1e9)), 'the receipt is not readable');
+  need(!r.items.length || r.items.reduce((s, i) => s + i[1] * i[2], 0) === Number(price), 'the goods in the receipt do not add up to the price');
+  return { shop: r.shop, number: r.number, items: r.items.map((i) => [i[0], i[1], i[2]]) };
+}
 /** The order's text, always the same for the same content. `outputs`: the shop's encoded outputs; `key`: its key for this order. */
-export function encodeOrder({ chainId, contract, price, time, outputs, key }) {
-  return JSON.stringify({ format: ORDER_FORMAT, chainId: String(chainId), contract: contract.toLowerCase(), price: String(price), time: Number(time), key: hex(bytes(key)), outputs: outputs.map(hex) });
+export function encodeOrder({ chainId, contract, price, time, outputs, key, receipt }) {
+  return JSON.stringify({ format: ORDER_FORMAT, chainId: String(chainId), contract: contract.toLowerCase(), price: String(price), time: Number(time), key: hex(bytes(key)), outputs: outputs.map(hex), ...(receipt ? { receipt: checkReceipt(receipt, price) } : {}) });
 }
 export const orderHash = (prover, text) => prover.keccak(te.encode(text));
 /** The order with its signature, as it lies at the relayer: { order, root, signature }. `k`: the order's pair; it signs once. */
@@ -72,6 +84,8 @@ export function readSignedOrder(prover, signed, { recover, ...q }) {
 }
 /** "I paid", for one checker: the text a payer signs. `code` is the checker's own, so the proof is of no use to others. */
 export const payerText = ({ chainId, contract, reference, code }) => `Latheon Pay 3: I made this payment\nchain: ${chainId}\ncontract: ${contract.toLowerCase()}\npayment: ${hex(bytes(reference))}\nfor: ${code}`;
+/** "I received", for one checker: the text the shop signs with the order's key. */
+export const shopText = ({ chainId, contract, orderHash: h, code }) => `Latheon Pay 3: this payment was made to me\nchain: ${chainId}\ncontract: ${contract.toLowerCase()}\norder: ${hex(bytes(h))}\nfor: ${code}`;
 /** A refund request: `orderHash` is the hash of the order the buyer's wallet made for its own outputs. */
 export const refundText = ({ chainId, contract, reference, amount, orderHash: h }) => `Latheon Pay 3: refund request\nchain: ${chainId}\ncontract: ${contract.toLowerCase()}\npayment: ${hex(bytes(reference))}\nreturn: ${amount}\norder: ${hex(bytes(h))}`;
 /** Reads an order that came from a relayer or mirror, against the hash from the QR code and the price shown there. */
@@ -84,6 +98,7 @@ export function readOrder(prover, text, { hash, price, chainId, contract, denomi
   const outputs = o.outputs.map((x) => bytes(x)), sum = outputs.reduce((s, x) => s + BigInt(denominations[decodeOutput(x).pool] ?? need(false, 'unknown pool')), 0n);
   need(sum === BigInt(price), 'the shop\'s notes do not add up to the price');
   need(new Set(outputs.map((x) => hex(x.slice(1, 33)))).size === outputs.length && new Set(outputs.map((x) => hex(x.slice(33)))).size === outputs.length, 'the order lists a note twice');
+  if (o.receipt !== undefined) o.receipt = checkReceipt(o.receipt, price);
   return { ...o, outputs };
 }
 

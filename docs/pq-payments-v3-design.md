@@ -95,6 +95,9 @@ not show when the note is spent.
 
 "I paid": the body, the transaction and a signature with the payer key for the checker's code.
 
+Built on 1 January 2027 (`pq/sdk/src/report.js`, `pq/pay`): the body can carry a receipt with the goods, signed with it; the report holds every
+order with its receipt, and refunds with the payer's signed request.
+
 ## 8. Who sees what
 
 | | Today (V2, V3 contracts) | This design |

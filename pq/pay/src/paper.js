@@ -1,0 +1,40 @@
+'use strict';
+// What a person keeps: the receipt on the screen and as a file, the sales report as a page and as a table. Everything that comes from a
+// shop or a file is written as text, never as markup.
+const { t, say, language, locale } = require('../../../pay/src/i18n'), { TEMPLATES } = require('../../../pay/src/report-templates');
+const el = (tag, cls, text) => { const x = document.createElement(tag); if (cls) x.className = cls; if (text !== undefined) x.textContent = text; return x; }, said = (tag, cls, ...text) => { const x = el(tag, cls); say(x, ...text); return x; };
+const lth = (n) => n + ' LTH', when = (s) => new Date(s * 1000), esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]), day = (s) => esc(when(s).toLocaleString(locale()));
+/** rows: [[label, value]]; a label given as [text] is translated, a plain string from the page's own table too. */
+function rows(box, list) { box.textContent = ''; for (const [a, b] of list) { const p = el('p', 'row'), l = el('span'); say(l, Array.isArray(a) ? a[0] : a); p.append(l, el('b', '', b)); box.append(p); } }
+/** The receipt. short: only the goods, for the order page. */
+function receiptCard(box, { receipt: r, price, time, hash, txHash, short }) {
+  box.textContent = ''; const items = r ? r.items : [];
+  if (short) { if (r && r.shop) box.append(el('b', '', r.shop)); } else { const h = el('h2', '', (r && r.shop) || ''); if (!h.textContent) say(h, 'Receipt'); box.append(h); box.append(r ? said('p', 'mid', 'Receipt No. {0}, {1}', r.number, when(time)) : said('p', 'mid', '{0}', when(time))); }
+  for (const [name, n, one] of items) { const p = el('p', short ? 'row' : 'i'), a = el('span', '', name); if (!short) a.append(el('small', '', `${n} × ${one}`)); else if (n > 1) a.textContent += ` × ${n}`; p.append(a, el('span', '', lth(n * one))); box.append(p); }
+  if (!items.length && !short) { const p = el('p', 'i'); p.append(said('span', '', 'Without a list of goods'), el('span', '', lth(price))); box.append(p); }
+  if (!short) { const p = el('p', 't'); p.append(said('span', '', 'Total'), el('span', '', lth(price))); box.append(p, el('p', 'f', hash + (txHash ? ' · ' + txHash : ''))); } else box.hidden = !items.length && !(r && r.shop);
+}
+const STYLE = 'body{font:15px/1.45 system-ui,Arial,sans-serif;color:#111;background:#fff;max-width:820px;margin:24px auto;padding:0 16px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:22px 0 0}.note{font-weight:600;border:2px solid #111;padding:8px 12px;margin:14px 0}table{border-collapse:collapse;width:100%;margin:12px 0}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ccc;vertical-align:top}.k th{font-weight:400;color:#444;width:52%}.k td{font-weight:600}.n{text-align:right;white-space:nowrap}small{color:#444;word-break:break-all}@media print{body{margin:0;max-width:none}}', head = (title, width) => `<!doctype html><html lang="${esc(language())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${STYLE}${width ? `body{max-width:${width}px}` : ''}</style></head><body>`, json = (id, v) => `<script type="application/json" id="${id}">${JSON.stringify(v).replace(/</g, '\\u003c')}</script>`;
+/** A file the buyer keeps or prints. With the signed order inside, anyone can check later that the shop made it. */
+function receiptHtml({ receipt: r, price, time, hash, txHash, signed }) {
+  const title = t('Receipt'), items = r && r.items.length ? r.items : [[t('Without a list of goods'), 1, price]];
+  return `${head(title, 420)}<h1>${esc((r && r.shop) || title)}</h1><p>${r ? esc(t('Receipt No. {0}, {1}', r.number, when(time))) : day(time)}</p><table>${items.map(([name, n, one]) => `<tr><td>${esc(name)}</td><td class="n">${n} × ${one}</td><td class="n">${n * one} LTH</td></tr>`).join('')}<tr><th>${esc(t('Total'))}</th><td></td><th class="n">${esc(price)} LTH</th></tr></table><p class="note">${esc(t('Test receipt. Not a fiscal document.'))}</p><small>${esc(t('Order'))}: ${esc(hash)}${txHash ? `<br>${esc(t('Payment'))}: ${esc(txHash)}` : ''}</small>${signed ? json('latheon-receipt', signed) : ''}</body></html>`;
+}
+/** `r`: the report as read (with its hash). `signed`: the file's data, so that the page can be checked. */
+function reportHtml(r, signed) {
+  const T = r.totals, tpl = TEMPLATES[r.template] || TEMPLATES.test, row = (a, b) => `<tr><th>${esc(t(a))}</th><td>${esc(b)}</td></tr>`, th = (a, n) => `<th${n ? ' class="n"' : ''}>${esc(t(a))}</th>`, tx = (h) => `<small>${h ? esc(h.slice(0, 10)) + '…' : '—'}</small>`;
+  const goods = (o) => (o.receipt && o.receipt.items.length ? o.receipt.items.map(([name, n, one]) => `${esc(name)} · ${n} × ${one}`).join('<br>') : '—');
+  return `${head(t('Sales report {0}', r.number))}<h1>${esc(t('Sales report {0}', r.number))}</h1><p>${day(r.closed)}</p><p class="note">${esc(t(tpl.note))}</p>
+<table class="k">${tpl.fields.filter(([id]) => r.shop[id]).map(([id, label]) => row(label, r.shop[id])).join('')}${row('Orders', r.lastOrder >= r.firstOrder ? r.firstOrder + '–' + r.lastOrder : '—')}${row('Paid orders', T.paidOrders)}${row('Orders not paid', T.unpaidOrders)}</table>
+<table class="k">${row('Revenue', T.revenue + ' LTH')}${T.refunds ? row('Returned to customers', T.refunded + ' LTH') + row('Revenue after refunds', T.net + ' LTH') : ''}${T.taxRate ? row(tpl.tax, `${T.tax} LTH (${T.taxRate}%)`) : ''}</table>
+${r.goods.length ? `<h2>${esc(t('Goods sold'))}</h2><table><tr>${th('Name')}${th('Quantity', 1)}${th('Sum', 1)}</tr>${r.goods.map(([name, n, sum]) => `<tr><td>${esc(name || t('Without a list of goods'))}</td><td class="n">${n}</td><td class="n">${sum}</td></tr>`).join('')}</table>` : ''}
+<h2>${esc(t('Receipts'))}</h2><table><tr>${th('Order')}${th('Time')}${th('Goods')}${th('State')}${th('Price', 1)}${th('Payment')}</tr>${r.orders.map((o) => `<tr><td>${o.number}</td><td>${o.paid || o.created ? day(o.paid || o.created) : '—'}</td><td>${goods(o)}</td><td>${esc(t(o.status === 'paid' ? (o.late ? 'Paid later' : 'Paid') : 'Not paid'))}</td><td class="n">${o.status === 'paid' ? o.price : '(' + o.price + ')'}</td><td>${tx(o.tx)}</td></tr>`).join('')}</table>
+${r.refunds.length ? `<h2>${esc(t('Refunds'))}</h2><table><tr>${th('Order')}${th('Time')}${th('Returned', 1)}${th('Payment')}</tr>${r.refunds.map((x) => `<tr><td>${x.number}</td><td>${day(x.time)}</td><td class="n">${x.amount}</td><td>${tx(x.tx)}</td></tr>`).join('')}</table>` : ''}
+<p>${esc(t('For the accountant, the tax office and auditors. It shows which payments belong to this shop, so do not publish it. It has no keys in it.'))}</p><small>${esc(t('Fingerprint of this report'))}: ${esc(r.hash)}<br>${esc(t('Fingerprint of the report before'))}: ${esc(r.previous || '—')}</small>${json('latheon-report-3', signed)}</body></html>`;
+}
+/** The data inside a saved report or receipt; null when there is none. */
+const dataFrom = (text, id) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(text); try { return JSON.parse(m ? m[1] : text); } catch { return null; } };
+const cell = (v) => { const s = String(v ?? ''); return '"' + (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""') + '"'; }, iso = (s) => (s ? when(s).toISOString() : '');
+/** One line for each item of each receipt, so a spreadsheet can add them up. */
+const reportCsv = (r) => '\ufeff' + [['report', 'order', 'status', 'item', 'quantity', 'price_of_one', 'sum', 'currency', 'created', 'paid', 'payment_tx'], ...r.orders.flatMap((o) => (o.receipt && o.receipt.items.length ? o.receipt.items : [['', 1, o.price]]).map(([name, n, one]) => [r.number, o.number, o.status, name, n, one, n * one, 'LTH', iso(o.created), iso(o.paid), o.tx])), ...r.refunds.map((x) => [r.number, x.number, 'refund', '', 1, -x.amount, -x.amount, 'LTH', '', iso(x.time), x.tx])].map((l) => l.map(cell).join(',')).join('\r\n');
+module.exports = { rows, receiptCard, receiptHtml, reportHtml, reportCsv, dataFrom };
