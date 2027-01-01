@@ -161,7 +161,7 @@ Estimate for this step: 2-3 weeks as before, of which the escrow is the last par
   second transactions, defence, settlement. 40 checks against a stand-in chain; its first Nitro run
   (`pq/sdk/test/e2e-pay-relayer.mjs`) found a wrong unit in the note sizes; the corrected code passed all 13 checks there.
 
-Not built: running it on our server, an independent mirror for the proofs, the escrow (§9), and the wallet's button for
+Not built: running it on our server, an independent mirror for the proofs, the escrow (§15, postponed), and the wallet's button for
 joining notes (§14: the plan is in the SDK).
 
 ## 13. Signatures of the shop and the payer
@@ -198,3 +198,76 @@ Tested without a chain (`pq/sdk/test/join.mjs`, 9 checks) and with the relayer o
 real proofs on 1 January 2027 (section 5 of `pq/sdk/test/e2e-pay-relayer.mjs`, all 16 checks of the script passed): 14 notes
 became one of 50 in one transaction, 16.0 s of proofs, 0.4 s at the relayer, 3.34 M L2 gas; the new note was spent at once
 (`pq/pool/results/e2e-pay-relayer-join-2027-01-01.jsonl`).
+
+## 15. The escrow (path A): design draft, 1 January 2027, postponed, nothing built
+
+**Decision of 1 January 2027: a separate function, later.** For an ordinary payment the escrow is no better than the fast path: it is slower,
+dearer and needs one transaction a note. It only replaces a vault that is too small. Until it exists, the
+relayer refuses a payment its vault cannot cover before anything is sent, and the buyer keeps the notes. The questions
+on deadline, gas and wallet texts at the end are decided when it is built.
+
+**When.** The fast path cannot be used: the vault does not cover the payment, the stake is used up, or the fast path is off. Each note
+then goes through the ordinary withdrawal with its proofs on chain (about 60 KB), one note per transaction. A payment of
+several notes is no longer one transaction, so the money waits in the payment contract until all notes are in.
+
+**Three rules.**
+1. All notes in before the deadline: `release` puts the payment's outputs into the pools. Nothing else can be done with the money.
+2. Deadline passed without a release: every note that came in goes back as a new note of the same size, to
+   an output the buyer's wallet fixed beforehand. Never both: before the deadline only a release is possible, after it only a return.
+3. Anyone can send each of these calls. The relayer does it, and if it disappears, another one or the buyer can.
+
+**In the same contract as the fast payment.** The set of used outputs is then shared, so an order paid on one path cannot be
+released on the other. The contract has room (8 KB of 24).
+
+**The same proofs for both paths.** `pay` takes `payerKey` as 32 bytes it does not look into. The wallet
+passes `keccak256(payer key hash, returnsHash, deadline)` there. The reference, and so the proofs, then fit the fast path and the
+escrow alike, and a payment the vault cannot cover continues on the escrow without new proofs or a second tap. `returnsHash` is the
+hash of the list of (pool, hash of the return output), one entry per note.
+
+**Calls.**
+
+| Call | What it does |
+|---|---|
+| `put(terms, returns, i, proofs)` | Withdraws one note into slot `i`. The contract builds the withdrawal itself: recipient is itself, fee 0, the reference computed from the terms. Refused: slot filled, another pool than slot `i`'s, deadline passed |
+| `release(terms, returns, outputs, later)` | Before the deadline, when every slot is filled and value in = value out. Outputs as in `pay`, the rest through `complete` |
+| `giveBack(terms, returns, outputs)` | After the deadline without a release: the return outputs of filled slots go into their pools, each once; may be done in parts |
+| `escrow(id)` | Filled slots, returned slots, released or not |
+
+`terms` = outputsHash, returnsHash, deadline, payer key hash. One storage word per payment: 32 bits for filled slots, 32 for returned
+ones, one for released. It lies under the full 32-byte hash of the terms. The 16-byte reference in the proofs must not be
+the key: two sets of terms with the same 16 bytes take about 2^64 tries to find, and with them someone could fill
+slots of 1 and release outputs of 10,000.
+
+**Who sees what.** As in a fast payment, plus: the transactions of one payment can be connected, the deadline is public, and so is a
+return. Return outputs are shown only when they are used; until then only their hashes are.
+
+**Cost.** Measured on local Nitro: 2.5 M L2 gas a note for the withdrawal, about 1.1 M per output. The proof data is extra;
+estimated 0.6-0.8 LTH a note on the test chain, so 10-13 LTH for 16 notes. To be measured.
+
+**Attacks to test.**
+
+| Attack | Answer |
+|---|---|
+| The relayer puts some notes in and stops | Return after the deadline, by anyone who has the return outputs |
+| The same order is paid by somebody else meanwhile | `release` is refused, the notes go back after the deadline |
+| A stranger fills a slot with their own note | They give that money away; the buyer's note stays unspent |
+| Proofs sent to the pool directly, past the contract | The contract takes coin only while it is running, so the pool refuses |
+| Release and return of one payment | One is possible only before the deadline, the other only after it |
+| The clock of the chain is moved by the sequencer | The choice between release and return can change, the money cannot go elsewhere |
+
+**Found while reading the code for this draft, and fixed the same day: a relayer could strand a buyer's note on the fast path.** A claim
+says nothing about whether it is fronted. A hostile relayer that had the buyer's proofs could call the pool directly with an
+unfronted claim, past the payment contract. After the window the pool paid the contract, which refuses coin outside a
+payment; the amount was recorded as owed to the contract and nobody could ever collect it. The relayer gained nothing, the
+buyer lost the note and the shop was not paid. A native test showed the loss (50 coins) before the change. Nothing of this was
+deployed. The pool now refuses a claim for a contract that is not fronted ("A contract must be paid at once"); a direct fronted
+claim fails because the contract refuses the coin, so only the way through `pay` is left. Run on local Nitro the same day, all checks passed. The pool is 23,724 bytes
+compressed. An ordinary account with delegated code (EIP-7702) counts as a contract here and must be fronted too.
+
+**Questions for when it is built.**
+1. Deadline: proposed 1 hour from the payment. Shorter returns the money sooner, but a chain or relayer that stops for a
+   while then breaks payments.
+2. Who pays the gas: proposed the relayer on the test chain, at most 4 notes a payment on this path and a daily limit. A fee
+   from the buyer comes with the production design.
+3. Automatic or with a question: proposed that the wallet says "this payment takes longer" and goes on by itself, because the shop
+   is waiting. The shop page shows "paid" only after the release.

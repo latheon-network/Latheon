@@ -1,0 +1,69 @@
+{"step":"deploy post-quantum verifier","gasUsed":126230374,"gasUsedForL1":122880000,"l2":3350374,"calldataBytes":15263,"status":"0x1","codeBytes":15249}
+{"step":"activate post-quantum verifier","gasUsed":5050962,"gasUsedForL1":1256000,"l2":3794962,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy WithdrawVerifierV7","gasUsed":13603210,"gasUsedForL1":13192000,"l2":411210,"calldataBytes":1688,"status":"0x1"}
+{"step":"deploy PoseidonT3","gasUsed":65407103,"gasUsedForL1":61712000,"l2":3695103,"calldataBytes":16917,"status":"0x1"}
+{"step":"deploy hybrid registry","gasUsed":52461670,"gasUsedForL1":50904000,"l2":1557670,"calldataBytes":6266,"status":"0x1","codeBytes":6132}
+{"step":"activate hybrid registry","gasUsed":4532458,"gasUsedForL1":1256000,"l2":3276458,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool 100","gasUsed":197394093,"gasUsedForL1":192040000,"l2":5354093,"calldataBytes":23908,"status":"0x1","codeBytes":23790}
+{"step":"activate hybrid pool 100","gasUsed":5853878,"gasUsedForL1":1256000,"l2":4597878,"calldataBytes":36,"status":"0x1"}
+{"step":"deploy hybrid pool 50","gasUsed":197394093,"gasUsedForL1":192040000,"l2":5354093,"calldataBytes":23908,"status":"0x1","codeBytes":23790}
+{"step":"activate hybrid pool 50","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 10","gasUsed":197386077,"gasUsedForL1":192032000,"l2":5354077,"calldataBytes":23907,"status":"0x1","codeBytes":23790}
+{"step":"activate hybrid pool 10","note":"code already activated on this chain: no gas"}
+{"step":"deploy hybrid pool 1","gasUsed":197386077,"gasUsedForL1":192032000,"l2":5354077,"calldataBytes":23907,"status":"0x1","codeBytes":23790}
+{"step":"activate hybrid pool 1","note":"code already activated on this chain: no gas"}
+{"step":"deploy payment contract","gasUsed":69308317,"gasUsedForL1":67368000,"l2":1940317,"calldataBytes":8324,"status":"0x1","codeBytes":8209}
+{"step":"activate payment contract","gasUsed":4649078,"gasUsedForL1":1256000,"l2":3393078,"calldataBytes":36,"status":"0x1"}
+{"check":"payment contract: four pools","ok":true}
+{"check":"the order is read back and adds up to 37","ok":true}
+{"check":"the relayer checks the buyer's proofs before sending","ok":true}
+{"check":"without the operator's right","ok":true}
+{"step":"setOperator","gasUsed":1554942,"gasUsedForL1":1456000,"l2":98942,"calldataBytes":68,"status":"0x1"}
+{"step":"setOperator","gasUsed":1554942,"gasUsedForL1":1456000,"l2":98942,"calldataBytes":68,"status":"0x1"}
+{"step":"setOperator","gasUsed":1554942,"gasUsedForL1":1456000,"l2":98942,"calldataBytes":68,"status":"0x1"}
+{"step":"setOperator","gasUsed":1554942,"gasUsedForL1":1456000,"l2":98942,"calldataBytes":68,"status":"0x1"}
+{"check":"another sender","ok":true}
+{"check":"an output changed on the way","ok":true}
+{"step":"pay 37 of 50: 1 note in, 14 out","gasUsed":28129427,"gasUsedForL1":10664000,"l2":17465427,"calldataBytes":1316,"status":"0x1","notesIn":1,"outputs":14,"now":14}
+{"check":"every output is in its pool, the contract keeps nothing","ok":true}
+{"check":"the relayer fronted 50","ok":true}
+{"check":"the same order from another wallet","ok":true}
+{"step":"the same order sent together, first (1 note in, 14 out)","gasUsed":25888623,"gasUsedForL1":10656000,"l2":15232623,"status":"0x1"}
+{"step":"the same order sent together, second (1 note in, 14 out)","gasUsed":10777250,"gasUsedForL1":10640000,"l2":137250,"status":"0x0"}
+{"check":"sent together: the first goes through, the second reverts","ok":true}
+{"check":"the shop's received notes prove","ok":true}
+{"step":"refund 20 from the shop's notes: 2 in, 2 out","gasUsed":7139947,"gasUsedForL1":4224000,"l2":2915947,"calldataBytes":548,"status":"0x1","notesIn":2,"outputs":2,"now":2}
+{"check":"the buyer's outputs are in the pools","ok":true}
+{"step":"pay with 16 notes","gasUsed":28913621,"gasUsedForL1":13784000,"l2":15129621,"calldataBytes":2340,"status":"0x1","notesIn":16,"outputs":12,"now":12}
+{"step":"outputs a gas estimate allows, 1 note in, 50 outputs (estimate capped at 50M in all by the node)","now":23}
+{"step":"pay, 40 outputs now and 10 later","gasUsed":59575932,"gasUsedForL1":27584000,"l2":31991932,"calldataBytes":3460,"status":"0x0"}
+{"step":"pay, 39 outputs now and 11 later","gasUsed":59255914,"gasUsedForL1":27264000,"l2":31991914,"calldataBytes":3428,"status":"0x0"}
+{"step":"pay, 38 outputs now and 12 later","gasUsed":58927890,"gasUsedForL1":26936000,"l2":31991890,"calldataBytes":3364,"status":"0x0"}
+{"step":"pay, 37 outputs now and 13 later","gasUsed":58615871,"gasUsedForL1":26624000,"l2":31991871,"calldataBytes":3332,"status":"0x0"}
+{"step":"pay, 36 outputs now and 14 later","gasUsed":57695007,"gasUsedForL1":25703155,"l2":31991852,"calldataBytes":3300,"status":"0x0"}
+{"step":"pay, 35 outputs now and 15 later","gasUsed":56262250,"gasUsedForL1":24270416,"l2":31991834,"calldataBytes":3268,"status":"0x0"}
+{"step":"pay, 34 outputs now and 16 later","gasUsed":54992438,"gasUsedForL1":23000623,"l2":31991815,"calldataBytes":3236,"status":"0x0"}
+{"step":"pay, 33 outputs now and 17 later","gasUsed":53921560,"gasUsedForL1":21929492,"l2":31992068,"calldataBytes":3204,"status":"0x0"}
+{"step":"pay, 32 outputs now and 18 later","gasUsed":52822441,"gasUsedForL1":20830387,"l2":31992054,"calldataBytes":3140,"status":"0x0"}
+{"step":"pay, 31 outputs now and 19 later","gasUsed":51636754,"gasUsedForL1":19644709,"l2":31992045,"calldataBytes":3108,"status":"0x0"}
+{"step":"pay, 30 outputs now and 20 later","gasUsed":49941023,"gasUsedForL1":18609545,"l2":31331478,"calldataBytes":3076,"status":"0x1"}
+{"check":"at least 20 outputs fit one transaction","ok":true}
+{"check":"the largest first transaction goes through below 32M of execution gas, one more output does not","ok":true}
+{"step":"outputs that fit one transaction, 1 note in, 50 outputs","now":30,"estimateAllows":23}
+{"check":"the contract holds the value of the outputs still waiting","ok":true}
+{"check":"complete with a foreign output","ok":true}
+{"step":"complete, by a third party","gasUsed":29335550,"gasUsedForL1":9249528,"l2":20086022,"calldataBytes":1476,"status":"0x1","outputs":20}
+{"check":"all outputs in, nothing left in the contract","ok":true}
+{"check":"complete again","ok":true}
+{"check":"the proofs check","ok":true}
+{"step":"pay 100, to be challenged","gasUsed":4087273,"gasUsedForL1":2258391,"l2":1828882,"calldataBytes":420,"status":"0x1","notesIn":1,"outputs":1,"now":1}
+{"step":"challenge (missing proof)","gasUsed":1965452,"gasUsedForL1":1790348,"l2":175104,"calldataBytes":260,"status":"0x1"}
+{"step":"defend with the buyer's proofs","gasUsed":335306221,"gasUsedForL1":332833960,"l2":2472261,"calldataBytes":61252,"status":"0x1"}
+{"step":"a false payment","gasUsed":4139514,"gasUsedForL1":2344808,"l2":1794706,"calldataBytes":420,"status":"0x1","notesIn":1,"outputs":1,"now":1}
+{"step":"challenge the false one","gasUsed":1960608,"gasUsedForL1":1785492,"l2":175116,"calldataBytes":260,"status":"0x1"}
+{"step":"expire the false one","gasUsed":2580204,"gasUsedForL1":2456000,"l2":124204,"calldataBytes":228,"status":"0x1"}
+{"check":"the relayer lost its stake for it, the outputs stay","ok":true}
+{"step":"finalize the defended one","gasUsed":2624640,"gasUsedForL1":2512000,"l2":112640,"calldataBytes":228,"status":"0x1"}
+{"check":"the front of 100 is back in the vault","ok":true}
+{"step":"pay 1 of 1: 1 note in, 1 out (traced)","gasUsed":5127799,"gasUsedForL1":3368000,"l2":1759799,"status":"0x1"}
+{"step":"gas used by the contract to receive one payout","gasUsed":30816,"limit":100000}

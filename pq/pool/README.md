@@ -425,8 +425,8 @@ Nothing found that does not match the specification.
 Design: [`docs/pq-payments-v3-design.md`](../../docs/pq-payments-v3-design.md). A relayer claims the buyer's notes on the
 fast path with this contract as the recipient, and the same total becomes new notes in one transaction. The pool gained
 `setOperator`, so the contract can claim in the relayer's name; it checks that the relayer itself is calling.
-Native tests: `cargo test --release --test hybrid` (56 in all, 8 for payments). Sizes on 30 December 2026: hybrid pool
-65,300 bytes wasm, 23,730 brotli; payment contract 20,252 and 8,176. Run on local Nitro:
+Native tests: `cargo test --release --test hybrid` (57 in all, 9 for payments). Sizes on 1 January 2027: hybrid pool
+65,445 bytes wasm, 23,724 brotli (since that day it refuses an unfronted claim for a contract; run on local Nitro the same day, 275, 21 and 16 checks passed; `claimBatch` of 1, 8 and 32 claims takes 372,381 / 921,451 / 2,925,807 L2 gas fronted and 299,517 / 648,814 / 1,850,909 not fronted, where a claim became about 3,300 dearer, probably the new look at the recipient's code); payment contract 20,252 and 8,176. Run on local Nitro:
 `../sdk/test/e2e-hybrid-pay.mjs`, results below. Not reviewed, not audited,
 not deployed, not for real funds.
 
