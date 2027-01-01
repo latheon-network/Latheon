@@ -157,6 +157,9 @@ So that at least one honest watcher is always there:
   - V8 pools, router and relayer;
   - QR payments V1 and V2;
   - bridge and faucet.
+
+  Part 1 (local chain) passed on 1 January 2027: `rehearsal/arbos61` in l2-eval-ci. It showed that V9 must be deployed after the upgrade: Stylus programs
+  activated at ArbOS 51 stop answering until they are activated again.
 - **Force-inclusion delay.** 12 hours: `SequencerInbox` `maxTimeVariation`, an owner transaction on Arbitrum
   Sepolia.
 

@@ -165,7 +165,10 @@ on 1 January 2027: payment, one payment per order, restoring from the key alone,
 that hides a deposit, a note with a foreign half, settlement after the window. Not run on Nitro yet.
 
 `test/move.mjs`: 33 checks of moving and withdrawing with real proofs of three circuits, among them: new notes of somebody else, only some of the notes, a note twice, a new
-note that somebody deposited first, a payment's proofs sent as a withdrawal, a lost answer, 24 notes in two moves. `test/e2e-move.mjs` is the same for Nitro, with gas: **not run there yet.**
+note that somebody deposited first, a payment's proofs sent as a withdrawal, a lost answer, 24 notes in two moves. `test/e2e-move.mjs` is the same for Nitro, with gas. All 9 checks passed on 1 January 2027 on a local Nitro
+chain at ArbOS 61 (`../pool/results/e2e-move-arbos61-2027-01-01.jsonl`, l2-eval-ci run 53094990485). L2 gas: 16 notes into 16, the most in one move, 22.1 M; nine into nine empty pools 24.1 M; one
+1.97 M; four of V8 5.62 M. A withdrawal of one note through the relayer 0.36 M, without any relayer 2.49 M. Note: the `--dev` chain of nitro-node starts at ArbOS 59, so
+the earlier measurements here were made there, not at ArbOS 51.
 
 All notes of a payment are proven side by side; the pages use up to four STARK workers. `pq/pay/bench` builds one page that measures it on a phone.
 
