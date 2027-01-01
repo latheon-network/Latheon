@@ -1,0 +1,7 @@
+{
+  "name": "latheon-pay-v9",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Latheon Pay for the hybrid pools (V9). Local test chain only.",
+  "scripts": { "build": "node build.js", "test": "node test/pages.mjs", "texts": "node test/texts.js" }
+}

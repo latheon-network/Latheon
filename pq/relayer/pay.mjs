@@ -1,6 +1,7 @@
 // The relayer's side of payments V3 (docs/pq-payments-v3-design.md) on the hybrid pools' fast path.
 //
-//   putOrder / getOrder   a mailbox for the shops' signed orders, found by the hash in the QR code;
+//   putPaper / getPaper   a mailbox for encrypted texts (orders, refund requests), found by a number only the two sides know;
+//   putOrder / getOrder   the same for orders in the clear, found by the hash in the QR code (the first version; scripts use it);
 //   pay                   checks a buyer's payment completely, keeps its proofs, then sends it;
 //   entry / putEntry      the published proofs: what anyone needs to check or defend a claim;
 //   tick                  finishes payments, defends the relayer's claims when they are challenged, takes the vault's
@@ -11,8 +12,8 @@
 // proof has been checked with the pools' own verifiers and is written to disk. It cannot change a payment: outputs and
 // payer key are bound into the proofs.
 //
-// What it learns: the buyer's and the shop's IP addresses (kept in memory for the limits only), the price, and which
-// outputs are the shop's, if the shop leaves its order here. What it writes to disk: orders for a day, and the
+// What it learns: the buyer's and the shop's IP addresses (kept in memory for the limits only), and the sizes of all notes of a
+// payment. The price and which outputs are the shop's only from an order left in the clear; the wallet leaves it encrypted. What it writes to disk: orders for a day, and the
 // proofs, which are public anyway, until their batch is settled.
 //
 // Not reviewed, not audited, local dev chain only.
@@ -118,6 +119,17 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     return { order: x.order, root: x.root, signature: x.signature };
   }
 
+  // ---------------------------------------------------------------- papers: encrypted, the relayer cannot read them
+  let papers = store.keys('paper-').length;
+  function putPaper(body, ip = '') {
+    need(recent('order', ip).length < o.ordersPerIpHour, 'Too many orders from one address. Try later.', 429);
+    need(body && typeof body.id === 'string' && HASH.test(body.id) && typeof body.data === 'string' && body.data.length >= 40 && body.data.length <= 30000 && /^[\w-]+$/.test(body.data), 'Not a paper.');
+    const key = 'paper-' + body.id.slice(2), old = store.get(key); need(!old || old.data === body.data, 'This number is taken.', 409);
+    if (!old) { need(papers < o.maxOrders, 'The mailbox is full. Try later.', 503); store.set(key, { until: clock() + o.orderHours * 3600e3, data: body.data }); papers++; recent('order', ip).push(clock()); }
+    return { id: body.id };
+  }
+  function getPaper(id) { const x = HASH.test(id) && store.get('paper-' + id.slice(2)); need(x && x.until > clock(), 'No such order.', 404); return { data: x.data }; }
+
   // ---------------------------------------------------------------- proofs, published
   const entryKey = (claim) => 'claim-' + fast.claimId(prover, claim).slice(2);
   const entry = (id) => { const x = HASH.test(id) && store.get('claim-' + id.slice(2)); need(x, 'No such claim.', 404); return x; };
@@ -221,6 +233,7 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
   async function work() {
     const done = [], now = clock();
     for (const k of store.keys('order-')) { const x = store.get(k); if (x && x.until <= now) { store.del(k); orders--; } }
+    for (const k of store.keys('paper-')) { const x = store.get(k); if (x && x.until <= now) { store.del(k); papers--; } }
     // Payments whose answer was lost or whose second transaction did not go through.
     for (const k of store.keys('job-')) {
       const j = store.get(k); if (!j) continue;
@@ -255,7 +268,7 @@ export async function createPayRelayer({ rpc, prover, contract, pools: addresses
     const per = await Promise.all(pools.map(async (p) => { const r = await view(p.address, 'relayer(uint256)', wordUint(p.index)); return { address: p.address, denomination: String(p.denomination), coins: String(p.denomination / o.coin), relayerIndex: p.index, vault: String(readUint(r, 3)), stake: String(readUint(r, 1)), locked: String(readUint(r, 2)) }; }));
     return { chainId: String(chainId), contract: at, address: me, maxNotes: o.maxNotes, pools: per, toFinish: store.keys('job-').length };
   }
-  return { putOrder, getOrder, pay, entry, tick, status };
+  return { putPaper, getPaper, putOrder, getOrder, pay, entry, tick, status };
 }
 
 /** The HTTP side. `ipOf(req)`: behind a proxy, read the proxy's header, never a client's. */
@@ -264,14 +277,14 @@ export function handler(relayer, { ipOf = (req) => req.socket.remoteAddress, cor
     const reply = (status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': cors, 'access-control-allow-headers': 'content-type', 'cache-control': 'no-store' }); res.end(status === 204 ? undefined : JSON.stringify(body)); };
     try {
       if (req.method === 'OPTIONS') return reply(204);
-      const url = req.url.split('?')[0], m = /^\/(orders|claims)\/(0x[0-9a-f]{64})(?:\.json)?$/.exec(url);
+      const url = req.url.split('?')[0], m = /^\/(orders|claims|papers)\/(0x[0-9a-f]{64})(?:\.json)?$/.exec(url);
       if (req.method === 'GET' && url === '/status') return reply(200, await relayer.status());
-      if (req.method === 'GET' && m) return reply(200, m[1] === 'orders' ? relayer.getOrder(m[2]) : relayer.entry(m[2]));
-      if (req.method !== 'POST' || !['/orders', '/pay'].includes(url)) return reply(404, { error: 'Not found.' });
-      let size = 0; const parts = [], max = url === '/orders' ? 24_000 : maxBody;
+      if (req.method === 'GET' && m) return reply(200, m[1] === 'orders' ? relayer.getOrder(m[2]) : m[1] === 'papers' ? relayer.getPaper(m[2]) : relayer.entry(m[2]));
+      if (req.method !== 'POST' || !['/orders', '/papers', '/pay'].includes(url)) return reply(404, { error: 'Not found.' });
+      let size = 0; const parts = [], max = url === '/orders' ? 24_000 : url === '/papers' ? 31_000 : maxBody;
       for await (const c of req) { size += c.length; if (size > max) return reply(413, { error: 'The request is too large.' }); parts.push(c); }
       let body; try { body = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { return reply(400, { error: 'Not JSON.' }); }
-      return reply(200, url === '/orders' ? relayer.putOrder(body, ipOf(req)) : await relayer.pay(body, ipOf(req)));
+      return reply(200, url === '/orders' ? relayer.putOrder(body, ipOf(req)) : url === '/papers' ? relayer.putPaper(body, ipOf(req)) : await relayer.pay(body, ipOf(req)));
     } catch (e) {
       if (e instanceof Refusal) return reply(e.status, { error: e.message });
       log('error: ' + e.message); return reply(503, { error: 'The relayer has trouble with its node. Try again.' });

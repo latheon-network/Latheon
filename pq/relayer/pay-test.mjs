@@ -82,6 +82,11 @@ const orderWhy = (x) => { try { r.putOrder(x); return ''; } catch (e) { return e
 check('orders refused: unsigned, wrong sum, another contract, junk', /not signed/.test(orderWhy({ order: text })) && /add up/.test(orderWhy({ ...key, order: pay.encodeOrder({ chainId: CHAIN, contract: PAY, price: 38, time: 1, outputs: shop, key: key.root }) })) && /another chain/.test(orderWhy({ ...key, order: text.replace(PAY, POOLS[0]) })) && orderWhy({ ...key, order: '{' }) !== '' && orderWhy(null) !== '');
 c.time += 86401; await r.tick(); check('an order is gone after a day', /404/.test(await why((async () => r.getOrder(hash))())));
 
+// ---- papers
+{ const id = '0x' + 'ab'.repeat(32), data = 'A_-9'.repeat(20); r.putPaper({ id, data }); r.putPaper({ id, data }); const w = (f) => { try { f(); return ''; } catch (e) { return e.status + ' ' + e.message; } };
+  check('a paper is kept under its number, once', r.getPaper(id).data === data && /409/.test(w(() => r.putPaper({ id, data: data + 'x' })))); check('papers refused: junk, too long, unknown number', /400/.test(w(() => r.putPaper({ id, data: '<b>' }))) && /400/.test(w(() => r.putPaper({ id, data: 'a'.repeat(30001) }))) && /400/.test(w(() => r.putPaper(null))) && /404/.test(w(() => r.getPaper('0x' + 'cd'.repeat(32)))) && /404/.test(w(() => r.getPaper('../x'))));
+  c.time += 86401; await r.tick(); check('a paper is gone after a day', /404/.test(w(() => r.getPaper(id)))); }
+
 // ---- a payment
 let x = payment([1], [...shop, ...of13()]), a = await r.pay(x); check('37 of 50 is paid in one transaction', a.state === 'paid' && c.sent.length === 1 && c.vault[1] === 4950n * COIN, JSON.stringify(a));
 check('its proofs are published', r.entry(fast.claimId(prover, bytes(x.claims[0].claim))).proof === '0x01');
