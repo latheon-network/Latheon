@@ -2,7 +2,8 @@
 // on the stand-in chain (no gas, see stylus-chain.mjs). Needs pq/pool/build (tools/build.sh) and the prover's wasm.
 // Usage: node pq/sdk/test/wallet.mjs
 import * as sdk from '../src/index.js';
-import { HybridPools, HybridWallet, PayRelayer, chooseNotes, keyFromString, keyToString, memoryStore, newKey } from '../src/wallet.js';
+import { HybridPools, HybridWallet, PayRelayer, chooseNotes, keyFromString, keyToString, memoryStore, newKey, checkProof, readPaper } from '../src/wallet.js';
+import { checkChain, checkReport, readReport, receiptIn } from '../src/report.js';
 import { bytes, hex } from '../src/abi.js';
 import { SIZES, WINDOW, startV9 } from './v9-local.mjs';
 let passed = 0, failed = 0; const check = (n, ok, x = '') => { if (ok) passed++; else failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n}${x !== '' ? '   [' + x + ']' : ''}`); };
@@ -52,6 +53,23 @@ check('the shop checks the request', (await shop.checkRefund(req, order)).left =
 check('87 come back, private at once', buyer.state.balance === 350 && shop.state.balance === 600, `${inPools(buyer)} ${inPools(shop)}`);
 check('refused: the same request again', /already paid/.test(await why(shop.refund(req, order)))); check('refused: more than the price in all', /At most 700/.test(await why(shop.checkRefund({ ...req, amount: 701 }, order))));
 check('a refused refund is not counted', (await shop.checkRefund(await shop.readRefund(await buyer.askRefund(paid.reference, 700)), order)).left === 0);
+
+// ---- a receipt, proofs of one payment, the sales report
+{ const items = [['Coffee', 2, 30], ['Cake "Napoleon" <b>', 1, 45]], cafe = await wallet(), customer = await wallet(), settings = { name: 'Café Latheon', taxId: '7', taxRate: '20' }; await deposit(customer, 1000); await customer.scan();
+  check('refused: goods that do not add up, before a number is used', /add up/.test(await why(cafe.newOrder(100, { shop: 'x', items }))) && cafe.store.get('next-2', null) === null);
+  const o = await cafe.newOrder(105, { shop: 'Café Latheon', items }), idle = await cafe.newOrder(60), r1 = await customer.pay({ code: o.code, price: 105 }), kept = Object.values(customer.store.get('receipts'))[0];
+  check('the buyer has the receipt, signed by the shop', JSON.stringify(kept.receipt) === JSON.stringify({ shop: 'Café Latheon', number: 1, items })); check('the shop keeps little: the order is made again from its key', JSON.stringify(cafe.store.get('orders')).length < 900 && cafe.orderText(o) === kept.signed.order, JSON.stringify(cafe.store.get('orders')).length + ' bytes for two');
+  const acc = await connect(), proof = await readPaper(prover, cafe.relayer, await customer.provePaid(r1.reference, 'code-1')), got = await checkProof(acc, proof, 'code-1'); check('"I paid": price, goods and time for one checker', got.side === 'payer' && got.price === 105 && got.receipt.items.length === 2 && got.txHash === r1.txHash);
+  check('… of no use to another checker', /another person/.test(await why(checkProof(acc, proof, 'code-2')))); const sp = await readPaper(prover, cafe.relayer, await cafe.proveReceived(o, 'code-3')); check('"I received", from the shop', (await checkProof(acc, sp, 'code-3')).side === 'shop');
+  check('refused: a proof for an unpaid order', /not paid/.test(await why((async () => checkProof(acc, await readPaper(prover, cafe.relayer, await cafe.proveReceived(idle, 'c')), 'c'))()))); { const thief = await wallet(); thief.store.set('receipts', customer.store.get('receipts')); thief.store.set('payments', { [r1.reference]: { lane: 0, order: o.hash, signed: 0 } }); check('refused: somebody else\'s payment', /somebody else/.test(await why((async () => checkProof(acc, await readPaper(prover, cafe.relayer, await thief.provePaid(r1.reference, 'c')), 'c'))()))); }
+  await cafe.refund(await cafe.readRefund(await customer.askRefund(r1.reference, 45)), o); const one = await cafe.closeDay(settings), T = one.report.totals; check('report 1: two orders, one paid, one refund, the goods', T.revenue === 105 && T.refunded === 45 && T.net === 60 && T.tax === 10 && T.unpaidOrders === 1 && one.report.goods[0].join() === 'Coffee,2,60', JSON.stringify(T));
+  const v1 = await checkReport(acc, one.signed); check('the accountant checks it against the chain: no problems', !v1.length, JSON.stringify(v1)); check('the buyer\'s receipt stands in it', receiptIn(one.report, kept.signed.order)?.number === 1);
+  const big = await wallet(); await deposit(big, 5000); await big.scan(); const o4 = await cafe.newOrder(4999, { shop: 'Café Latheon', items: [['Coffee machine', 1, 4999]] }); await customer.scan(); await customer.pay({ code: idle.code, price: 60 }); await big.pay({ code: o4.code, price: 4999 }); const two = await cafe.closeDay(settings);
+  check('report 2: a new order, and the old one paid later', two.report.orders.map((x) => x.number + x.status + x.late).join() === '2paidtrue,3paidfalse' && two.report.totals.revenue === 5059, two.report.orders.map((x) => x.number).join()); check('… follows report 1, and both match the chain', !(await checkReport(acc, two.signed)).length && !checkChain([two, one].map((x) => readReport(prover, x.signed))).length);
+  const three = await cafe.closeDay(settings); check('an empty day is a report too', three.report.orders.length === 0 && !(await checkReport(acc, three.signed)).length); check('a missing report is noticed', checkChain([three, one].map((x) => readReport(prover, x.signed))).length === 1);
+  const forged = (f) => { const r = JSON.parse(one.signed.report); f(r); return { ...one.signed, report: JSON.stringify(r) }; }, says = async (f) => (await checkReport(acc, forged(f))).map((x) => x[0]).join('|');
+  check('a changed report is refused', /signature.*totals/.test(await says((r) => { r.orders[0].price = 5; })) && /is missing/.test(await says((r) => { r.orders.pop(); })) && /was paid, but/.test(await says((r) => { r.orders[0].status = 'unpaid'; })) && /does not match/.test(await says((r) => { r.orders[0].receipt.items[0][0] = 'Tea'; })) && /refund for order/.test(await says((r) => { r.refunds[0].amount = 1; })));
+  const lost = await wallet(cafe.key); await lost.scan(); check('the key alone finds the shop\'s money, without the receipts', lost.state.balance === cafe.state.balance && /lost its list/.test(JSON.stringify(await checkReport(acc, (await lost.closeDay(settings)).signed)))); }
 
 // ---- many small notes
 const small = await wallet(); for (let i = 0; i < 20; i++) await deposit(small, 1); await small.scan(); check('20 notes of 1: 18 is too much for one payment', /Join small notes/.test(await why(small.prepare({ outputs: [], price: 18 }))));

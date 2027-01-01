@@ -7,17 +7,25 @@ languages and camera are used as they are.
   The server knows the key of a test wallet, so its money moves to a key made in the browser at once.
 - **Shop** (`shop.html`): one key for the whole shop, saved before the first sale; the price, the QR code, orders, refunds. The shop receives
   private notes in the payment itself, so there is nothing to collect at the end of a day.
+- **Goods, basket, receipt.** The shop keeps a list of goods in its browser, fills a basket and shows one QR code for the total. The goods are
+  part of the order the shop signs, so the buyer sees them before paying and holds a signed receipt afterwards, on the screen and as a file.
+- **Closing the day** moves no money. It makes the sales report: every order since the last one with its receipt, goods sold, refunds, tax
+  inside the price; as a page and as a table with a line for each item. Order numbers follow one another, a report names the fingerprint of
+  the one before, and each report is signed.
+- **Check** (`check.html`): an accountant checks reports against the chain without any access to the shop, and one payment proven by the
+  buyer or the shop with a code made for this person only; the receipt comes with it.
+- What only the browser keeps: the list of goods, receipts, orders' goods and reports. The key alone brings back the money, not the receipts.
 - A QR code carries a 32-byte secret and the price. The signed order lies at the relayer, encrypted with that secret: the
   relayer sees neither the price nor which notes are the shop's. It still sees the sizes of all notes of a payment and the IP addresses.
 - The order is checked and both proofs of every note are made while the buyer reads the price. The STARK is made in a worker.
 
 ```
 PAY_MODULES=../../pay/node_modules node build.js
-PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # both pages in a browser with real proofs, 22 checks; SHOTS=dir keeps pictures
+PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # both pages in a browser with real proofs, 32 checks; SHOTS=dir keeps pictures
 PAY_MODULES=... SERVE=1 PORT=8099 node test/pages.mjs        # leaves the pages running on this computer, to try by hand
 node test/texts.js                                           # every text in Russian, Chinese and Vietnamese
 ```
 The contracts come from `pq/pool/build` (`tools/build.sh`), the prover from `pq/latheon-pq`.
 
-**Not done yet:** the sales report and closing the day, proving one payment to an accountant and the page that checks it, the demo, proofs of several
+**Not done yet:** one payment for goods of several shops at once (the contract allows it), the demo, proofs of several
 notes in parallel, a run on Nitro and on phones.

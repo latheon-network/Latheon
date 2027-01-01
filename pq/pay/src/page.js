@@ -21,7 +21,7 @@ function starkWorker(wasm) {
   w.postMessage({ wasm }); return (words) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); w.postMessage({ id: n, words }); });
 }
 async function setup() {
-  const cfg = await (await fetch('config.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js');
+  const cfg = await (await fetch('config.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
   const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm), C = CIRCUITS.withdraw_v7;
   const circuit = () => Promise.all([file('circuits/withdraw_v7.wasm', C.wasmSha256), file('circuits/withdraw_v7_final.zkey', C.zkeySha256)]).then(([w, zkey]) => ({ name: 'withdraw_v7', wasm: w, zkey }));
   const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkWorker(wasm);
@@ -29,11 +29,17 @@ async function setup() {
   /** The buyer's or the shop's wallet of this browser; null when there is no key yet. */
   const open = (name) => { const t = store.get(name + '-key'); if (!t) return null; const k = W.keyFromString(prover, t); if (k.chainId !== pools.chainId) throw new Error('This key belongs to another network'); return wallet(k.key, name); };
   const create = (name, text) => { const t = text || W.keyToString(prover, pools.chainId, W.newKey()), k = W.keyFromString(prover, t); if (k.chainId !== pools.chainId) throw new Error('This key belongs to another network'); if (!store.set(name + '-key', t)) throw new Error('This browser does not allow the page to keep the key.'); return open(name); };
-  return { cfg, W, pools, relayer, wallet, open, create, explorer: cfg.explorer, planJoins: sdk.planJoins };
+  return { cfg, W, report, bytes: sdk.bytes, pools, relayer, wallet, open, create, explorer: cfg.explorer, planJoins: sdk.planJoins };
 }
-const save = (name, text) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+const save = (name, text, type = 'text/plain') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
 /** Links: #o=<code>.<price> an order, #refund=<code> a request for money back. */
 const orderLink = (o) => new URL('./', location.href).href.replace(/#.*$/, '') + `#o=${o.code}.${o.price}`;
 const orderFrom = (text) => { const m = /#o=([\w-]{43})\.(\d{1,6})$/.exec(String(text).trim()); return m ? { code: m[1], price: Number(m[2]) } : null; };
 const refundFrom = (text) => { const m = /(?:#refund=|^)([\w-]{43})$/.exec(String(text).trim()); return m ? m[1] : null; };
-module.exports = { $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };
+/** Larger things than localStorage should hold: the sales reports. */
+const files = { db: () => new Promise((ok, no) => { const q = indexedDB.open(P + 'files', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }), async do(mode, f) { const db = await this.db(); try { return await new Promise((ok, no) => { const q = f(db.transaction('f', mode).objectStore('f')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { db.close(); } }, put(k, v) { return this.do('readwrite', (s) => s.put(v, k)); }, get(k) { return this.do('readonly', (s) => s.get(k)); } };
+/** The code of a person who checks: #code=<22 characters>. */
+const newCode = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const codeFrom = (text) => { const m = /(?:#code=|^)([\w-]{22})$/.exec(String(text).trim()); return m ? m[1] : null; };
+const proofFrom = (text) => { const m = /(?:#proof=|^)([\w-]{43})$/.exec(String(text).trim()); return m ? m[1] : null; };
+module.exports = { files, newCode, codeFrom, proofFrom, $, show, short, store, setup, save, orderLink, orderFrom, refundFrom };
