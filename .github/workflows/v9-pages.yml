@@ -10,7 +10,7 @@ on:
         required: false
         default: ""
   push:
-    paths: ['pq/pay/src/**', 'pq/pay/site.js', 'pq/pay/test/live.mjs', '.github/workflows/v9-pages.yml']
+    paths: ['pq/sdk/src/**', 'pq/pay/src/**', 'pq/pay/site.js', 'pq/pay/test/live.mjs', '.github/workflows/v9-pages.yml']
 
 permissions:
   contents: read

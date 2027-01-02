@@ -1,0 +1,12 @@
+// httpProvider: questions of one moment in one request, patience with a busy endpoint, a transaction never twice. node test/provider.mjs
+import { httpProvider } from '../src/index.js';
+let passed = 0, failed = 0; const check = (n, ok, x = '') => { ok ? passed++ : failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${x !== '' ? '   [' + x + ']' : ''}`); }, why = async (p) => { try { await p; return 'accepted'; } catch (e) { return e; } };
+let calls = [], mode = () => null; const fetch = async (_, { body }) => { const q = JSON.parse(body); calls.push(q); const m = mode(q, calls.length); if (m) { if (m instanceof Error) throw m; return { ok: m < 400, status: m, json: async () => ({}) }; } const one = (x) => (x.method === 'bad' ? { id: x.id, error: { code: 3, message: 'reverted', data: '0x08' } } : { id: x.id, result: x.method + x.params[0] }); return { ok: true, status: 200, json: async () => (Array.isArray(q) ? q.map(one).reverse() : one(q)) }; };
+const p = httpProvider('x', { fetch, pauses: [1, 1, 1] }), many = (n) => Promise.all(Array.from({ length: n }, (_, i) => p.request({ method: 'eth_call', params: [i] })));
+{ const r = await many(100); check('100 questions in 3 requests, every answer at its place', calls.length === 3 && r.every((x, i) => x === 'eth_call' + i), calls.map((c) => c.length).join()); }
+calls = []; check('one question is not a list', (await p.request({ method: 'eth_chainId', params: [1] })) === 'eth_chainId1' && !Array.isArray(calls[0]));
+{ const [a, e] = await Promise.all([p.request({ method: 'eth_call', params: [7] }), why(p.request({ method: 'bad', params: [] }))]); check('an error belongs to its own question', a === 'eth_call7' && e.message === 'reverted' && e.code === 3 && e.data === '0x08'); }
+calls = []; mode = (_, n) => (n === 1 ? new TypeError('Failed to fetch') : n === 2 ? 429 : null); check('a lost answer and a 429: asked again', (await many(2)).length === 2 && calls.length === 3);
+calls = []; mode = () => 503; check('in the end it gives up', (await why(many(2))).http === 503 && calls.length === 4); calls = []; mode = () => 403; check('a refusal is not repeated', (await why(many(2))).http === 403 && calls.length === 1);
+calls = []; mode = () => new TypeError('Failed to fetch'); check('a transaction is never sent twice', (await why(p.request({ method: 'eth_sendRawTransaction', params: ['0x'] }))).message === 'Failed to fetch' && calls.length === 1);
+console.log(`${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
