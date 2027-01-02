@@ -24,7 +24,7 @@ const MAX_PROOF = 80 * 1024;
 /** A JSON-RPC endpoint as an EIP-1193-style provider ({ request({ method, params }) }). */
 export function httpProvider(url, { fetch: f = globalThis.fetch, batch = 40, pauses = [400, 1200, 3000] } = {}) {
   let id = 0, waiting = [];
-  const error = (e) => Object.assign(new Error(e.message ?? 'JSON-RPC error'), { code: e.code, data: e.data });
+  const error = (e, method) => Object.assign(new Error(`${method}: ${e.message}`), { code: e.code, data: e.data, reason: revertReason(e.data) });
   async function post(body) {
     const r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw Object.assign(new Error('the node answered HTTP ' + r.status), { http: r.status });
@@ -41,16 +41,17 @@ export function httpProvider(url, { fetch: f = globalThis.fetch, batch = 40, pau
       (async () => {
         try {
           const one = part.length === 1, a = await ask(one ? part[0].q : part.map((x) => x.q), true), by = new Map((Array.isArray(a) ? a : [a]).map((x) => [x.id, x]));
-          for (const x of part) { const r = by.get(x.q.id) ?? (Array.isArray(a) ? null : a); if (!r) x.no(new Error('the node left a question without an answer')); else if (r.error) x.no(error(r.error)); else x.ok(r.result); }
+          for (const x of part) { const r = by.get(x.q.id) ?? (Array.isArray(a) ? null : a); if (!r) x.no(new Error('the node left a question without an answer')); else if (r.error) x.no(error(r.error, x.q.method)); else x.ok(r.result); }
         } catch (e) { for (const x of part) x.no(e); }
       })();
     }
   }
   return {
+    url,
     /** Questions of the same moment travel in one request. A transaction travels alone and is never sent twice. */
     async request({ method, params = [] }) {
       const q = { jsonrpc: '2.0', id: ++id, method, params };
-      if (/^eth_send/.test(method)) { const r = await ask(q, false); if (r.error) throw error(r.error); return r.result; }
+      if (/^eth_send/.test(method)) { const r = await ask(q, false); if (r.error) throw error(r.error, method); return r.result; }
       return new Promise((ok, no) => { waiting.push({ q, ok, no }); if (waiting.length === 1) queueMicrotask(flush); });
     },
   };
