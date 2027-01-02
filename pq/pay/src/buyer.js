@@ -1,12 +1,13 @@
 'use strict';
-const { $, show, store, setup, save, orderFrom, codeFrom } = require('./page'); require('./texts');
+const { $, show, store, setup, save, orderFrom, codeFrom } = require('./page'), before = require('./before'); require('./texts');
 const { receiptCard, receiptHtml } = require('./paper'), money = require('./money');
 const { say, initLanguage } = require('../../../pay/src/i18n'), { canScan, camera, stopCamera, drawQr, startProof } = require('../../../pay/src/prove-ui');
 const TRY_PRICE = 5, MANY = 16;
 let env, w = null, qr = null, job = null, busy = false, asking = null, code = null;
 const why = (e) => e.reason || e.message, counts = (notes) => { const m = new Map(); for (const n of notes) m.set(n.coins, (m.get(n.coins) || 0) + 1); return [...m].sort((a, b) => b[0] - a[0]).map(([v, n]) => (n > 1 ? `${n} × ${v}` : v)); };
 
-function home() { stopCamera(); qr = null; job = null; asking = null; history.replaceState(null, '', location.pathname); if (!w) return show('setup'); show('wallet'); refresh(); }
+const offerOld = () => document.querySelectorAll('.before').forEach((e) => { e.hidden = !env.cfg.before || !before.keys(store).length; });
+function home() { stopCamera(); offerOld(); qr = null; job = null; asking = null; history.replaceState(null, '', location.pathname); if (!w) return show('setup'); show('wallet'); refresh(); }
 async function refresh() {
   $('b-try').hidden = !store.get('test'); $('b-total').textContent = w.state ? w.state.balance : '…'; say($('b-note'), 'Looking for your money…');
   try {
@@ -69,7 +70,7 @@ async function pay() {
     say($('f-text'), sending && e.sent ? 'The payment was sent, but there is no answer yet. Do not pay again: look at the shop screen first.' : 'Nothing was paid. Your money is still private and yours.'); say($('f-why'), why(e)); show('failed');
   } finally { busy = false; }
 }
-function scanOrder() { show('scan'); say($('s-err'), ''); camera($('video'), (t) => { const q = orderFrom(t); if (!q) { say($('s-err'), 'This is not a Latheon order.'); return false; } qr = q; openOrder(); return true; }, (m) => say($('s-err'), m)); }
+function scanOrder() { show('scan'); say($('s-err'), ''); camera($('video'), (t) => { if (before.leave(env.cfg.before, t)) return true; const q = orderFrom(t); if (!q) { say($('s-err'), 'This is not a Latheon order.'); return false; } qr = q; openOrder(); return true; }, (m) => say($('s-err'), m)); }
 async function join() {
   $('join').disabled = true;
   try { const tell = () => say($('b-note'), 'Joining… {0} notes left', w.state.unspent.length); tell(); while (await w.join({ onPayment: () => { $('b-total').textContent = w.state.balance; tell(); } })); await refresh(); } catch (e) { say($('b-note'), why(e)); } finally { $('join').disabled = false; }
@@ -109,7 +110,8 @@ setup().then((e) => {
   env = e; w = env.open('wallet'); if (store.get('guest')) w = null;
   $('g-take').onclick = takeGuest; $('save').onclick = () => openKey($('key').value.trim() || 'x'); $('empty').onclick = () => openKey(); $('scan-btn').hidden = !canScan(); $('scan-btn').onclick = scanOrder; $('s-back').onclick = home; $('refresh').onclick = refresh; $('receipts').onclick = payments; $('a-back').onclick = () => { asking = null; $('a-copy').hidden = false; payments(); };
   $('pay').onclick = pay; $('g-pay').onclick = tryPayment; $('join').onclick = join; $('retry').onclick = () => (qr ? openOrder() : home()); document.querySelectorAll('.home').forEach((b) => { b.onclick = () => { code = null; home(); }; });
-  money.init({ env, wallet: () => w, why });
+  const { moveAll } = money.init({ env, wallet: () => w, why });
+  document.querySelectorAll('.before-go').forEach((b) => { b.onclick = async () => { const fresh = !w; if (!(await moveAll(() => (w ??= env.open('wallet') || env.create('wallet'))))) return; if (!before.keys(store).length) document.querySelectorAll('.before-go').forEach((x) => { x.hidden = true; }); if (fresh && w) { show('wallet'); } await refresh(); if (!w) offerOld(); }; });
   $('my-key').onclick = () => { $('m-key').value = w.text; say($('m-copy'), 'Copy the key'); show('mykey'); }; $('m-copy').onclick = () => navigator.clipboard.writeText(w.text).then(() => say($('m-copy'), 'Copied'), () => say($('m-copy'), 'Could not copy')); $('m-file').onclick = () => save('latheon-wallet-key.txt', w.text + '\n');
   window.addEventListener('hashchange', route); route();
 }).catch((e) => { say($('fatal'), e.message); show('error'); });

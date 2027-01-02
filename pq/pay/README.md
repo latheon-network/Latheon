@@ -32,6 +32,7 @@ yet. Today's pages in `pay/` are not changed; their style, languages and camera 
 ```
 PAY_MODULES=../../pay/node_modules node build.js
 PAY_MODULES=... PQ_WASM=... node site.js                     # the same with the test chain's addresses and the headers: public/ is what is uploaded to Netlify
+PAY_MODULES=... PQ_WASM=... node site.js --with-v8           # for latheon-pay.netlify.app: the pages of V8.1 (pay/) too, in v8/
 PAY_MODULES=... PQ_WASM=... PLAYWRIGHT_PATH=... node test/live.mjs   # opens it against the live chain, takes a test wallet, pays (workflow "V9 pages, live check")
 PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # all pages in a browser with real proofs, 50 checks (also needs `npm ci` in pq/sdk/test/evm); SHOTS=dir keeps pictures
 PAY_MODULES=... SERVE=1 PORT=8099 node test/pages.mjs        # leaves the pages running on this computer, to try by hand
@@ -40,3 +41,5 @@ node test/texts.js                                           # every text in Rus
 The contracts come from `pq/pool/build` (`tools/build.sh`), the prover from `pq/latheon-pq`.
 
 **Not done yet:** a commission for a marketplace, a withdrawal without the relayer on the page (the wallet has `withdrawTx`), a run of these pages on phones.
+
+**The previous version beside it** (`src/before.js`). Keys and orders of the V8.1 pages live in the browser's storage of latheon-pay.netlify.app, so those pages stay at the same address, in `v8/`. The V9 wallet notices old keys in the browser and moves their money with one press; old links and QR codes open the page that understands them; a shop with old orders sees the way to them. Nothing of the old storage is changed. In `v8/` payments go through the relayer only: the spare sender (a Netlify function with `SENDER_KEY`) is not part of this site.
