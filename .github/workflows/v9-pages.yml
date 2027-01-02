@@ -39,6 +39,7 @@ jobs:
           PQ_WASM: ${{ github.workspace }}/server/testnet/v9/vendor/latheon_pq.wasm
           PLAYWRIGHT_PATH: /tmp/pw/node_modules/playwright
           SHOTS: ${{ github.workspace }}/shots
+          SHOW: '1'   # the pictures in the log too
           SITE: ${{ inputs.site }}
         run: node pq/pay/test/live.mjs
       - if: always()
