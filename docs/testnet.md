@@ -66,6 +66,21 @@ https://explorer.testnet.latheon.xyz/quests checks steps for quest platforms (Ze
 
 Machine-readable, and the source of truth for addresses: [`sdk/deployments.json`](../sdk/deployments.json) (the same file as `demo/deployments.json`). If this page and that file ever differ, the file is right.
 
+### V9, post-quantum hybrid (since 2 January 2027, no public page yet)
+
+**Testnet only, not reviewed, not audited, development keys.** Every withdrawal needs a Groth16 and a STARK proof. Commit `0213587`, blocks 28051-28071. Relayer: `https://explorer.testnet.latheon.xyz/relay9/api` (`/status`).
+
+| Contract | Address |
+|---|---|
+| Pools 50000, 10000, 5000, 1000, 500 | `0x2ac17900AF3E1D3c2a5AeB4920d65D05E54Bd618`, `0x9b85e64C9f42D0A43C20782b0CEB6ACF9A25154A`, `0xA1B9bd9caC1794DB7B09146E7C6a946bdeAfF4e7`, `0x37F8Af7b04D954E4B294f0f2ceB9f937F357dCe5`, `0x827eE574Dc3a06DE315C45024962A70B827f6a2b` |
+| Pools 100, 50, 10, 5, 1 | `0x906B8c17d45Afd1E7bFE75A2a79D04DbbD883Bb3`, `0x31f88A2C86eE345E6a8da3E9a55c1e78547996aE`, `0xb1d24b101C15bAe5abc1e361957bb9C8C7A8B128`, `0x5B4545C73a70f8310c3c6d5a0ea48e23aCc175E9`, `0xc15C352796b3A3345cfe5646FeB31f0a6a0c097f` |
+| Deposit router | `0x70A14482a26bd82f331E011F7A231d9fa6AbE214` |
+| Payments V3 | `0xf7DA2BEb3d1E30C205B68d5Bc3F73879Cd72f129` |
+| Mover of V8 and V8.1 notes | `0xCa270485915755519B9e651868b363CF8169F375` |
+| Registry, STARK verifier | `0x963EDFA28Fa06653Af87e76Fcd79a756CAe74846`, `0x0BcFe0d5CB9d3cE55B9D70929f4E537e11E54FF6` |
+
+The classic verifier and the guardian are those of V8.1. Payments and withdrawals through the relayer are paid at once from its vault; anybody can challenge them for 18 hours.
+
 ### Current contracts (V8.1)
 
 **Deposit here.** Deployed 29 December 2026: the pools of 100, 50, 10 and 1 LTH and the verifiers in blocks 27578–27583 from Latheon commit `38cc8df`; the pools of 10000, 5000, 1000, 500 and 5 LTH, the router over all nine and the pay router in blocks 27593–27599 from `38999bb`; solc 0.8.39, optimizer 200 runs, EVM version paris. The V8 pool with two changes: a second deposit of the same commitment is refused, and the nullifier also contains the `viewKey` (circuit `withdraw_v7`; receipts `disclose_link_v2`). Commitments, tags, trees and public inputs are as in V8. Development keys: [`dev-ceremony-v81.md`](dev-ceremony-v81.md). Transactions: `deployTx` in [`sdk/deployments.json`](../sdk/deployments.json).
