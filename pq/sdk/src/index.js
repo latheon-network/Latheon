@@ -22,25 +22,37 @@ const MAX_PROOF = 80 * 1024;
 // ---------------------------------------------------------------- RPC
 
 /** A JSON-RPC endpoint as an EIP-1193-style provider ({ request({ method, params }) }). */
-export function httpProvider(url, { fetch: f = globalThis.fetch } = {}) {
-  let id = 0;
+export function httpProvider(url, { fetch: f = globalThis.fetch, batch = 40, pauses = [400, 1200, 3000] } = {}) {
+  let id = 0, waiting = [];
+  const error = (e, method) => Object.assign(new Error(`${method}: ${e.message}`), { code: e.code, data: e.data, reason: revertReason(e.data) });
+  async function post(body) {
+    const r = await f(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw Object.assign(new Error('the node answered HTTP ' + r.status), { http: r.status });
+    return r.json();
+  }
+  /** What only reads is asked again when the answer did not come: a public endpoint refuses more than some requests a second, and a browser shows that as a lost connection. */
+  async function ask(body, reads) {
+    for (let n = 0; ; n++) { try { return await post(body); } catch (e) { if (!reads || n >= pauses.length || (e.http && e.http !== 429 && e.http < 500)) throw e; await new Promise((ok) => setTimeout(ok, pauses[n])); } }
+  }
+  async function flush() {
+    const all = waiting; waiting = [];
+    for (let k = 0; k < all.length; k += batch) {
+      const part = all.slice(k, k + batch);
+      (async () => {
+        try {
+          const one = part.length === 1, a = await ask(one ? part[0].q : part.map((x) => x.q), true), by = new Map((Array.isArray(a) ? a : [a]).map((x) => [x.id, x]));
+          for (const x of part) { const r = by.get(x.q.id) ?? (Array.isArray(a) ? null : a); if (!r) x.no(new Error('the node left a question without an answer')); else if (r.error) x.no(error(r.error, x.q.method)); else x.ok(r.result); }
+        } catch (e) { for (const x of part) x.no(e); }
+      })();
+    }
+  }
   return {
     url,
+    /** Questions of the same moment travel in one request. A transaction travels alone and is never sent twice. */
     async request({ method, params = [] }) {
-      const res = await f(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
-      });
-      if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
-      const j = await res.json();
-      if (j.error) {
-        const e = new Error(`${method}: ${j.error.message}`);
-        e.data = j.error.data;
-        e.reason = revertReason(j.error.data);
-        throw e;
-      }
-      return j.result;
+      const q = { jsonrpc: '2.0', id: ++id, method, params };
+      if (/^eth_send/.test(method)) { const r = await ask(q, false); if (r.error) throw error(r.error, method); return r.result; }
+      return new Promise((ok, no) => { waiting.push({ q, ok, no }); if (waiting.length === 1) queueMicrotask(flush); });
     },
   };
 }

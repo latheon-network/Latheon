@@ -46,7 +46,7 @@ module.exports = Object.assign(D, {
   'No orders yet': ['Заказов пока нет', '暂无订单', 'Chưa có đơn hàng'],
   'Orders': ['Заказы', '订单', 'Đơn hàng'],
   'Not paid yet': ['Ещё не оплачен', '尚未付款', 'Chưa thanh toán'],
-  'Post-quantum version, local test only.': ['Постквантовая версия, только локальный тест.', '后量子版本，仅限本地测试。', 'Phiên bản hậu lượng tử, chỉ thử nghiệm cục bộ.'],
+  'Post-quantum version. New, expect rough edges.': ['Постквантовая версия. Новая, возможны шероховатости.', '后量子版本。刚刚推出，可能还有小问题。', 'Phiên bản hậu lượng tử. Còn mới, có thể có lỗi nhỏ.'],
   'Two proofs for each note: a classic one and a post-quantum one. Keep the page open.': ['Два доказательства на каждую ноту: классическое и постквантовое. Не закрывайте страницу.', '每张票据两个证明：经典证明和后量子证明。请保持页面打开。', 'Hai bằng chứng cho mỗi phiếu: một cổ điển và một hậu lượng tử. Hãy giữ trang mở.'],
   'The list of deposits does not match the pool. Please try again.': ['Список депозитов не совпадает с пулом. Попробуйте ещё раз.', '存款列表与资金池不符。请重试。', 'Danh sách khoản nạp không khớp với bể. Vui lòng thử lại.'],
   'The relayer refused': ['Релейер отказал', '中继器已拒绝', 'Bộ chuyển tiếp đã từ chối'],

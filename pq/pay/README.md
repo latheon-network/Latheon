@@ -1,7 +1,7 @@
 # Latheon Pay for the hybrid pools (V9 step 5)
 
-**Local test chain only.** Not deployed, not reviewed, not audited, not for real funds. Today's pages in `pay/` are not changed; their style,
-languages and camera are used as they are.
+**Test network only.** Not reviewed, not audited, not for real funds. The contracts and the relayer run on the test chain since 2 January 2027; the pages are ready to upload and not published
+yet. Today's pages in `pay/` are not changed; their style, languages and camera are used as they are.
 
 - **Wallet** (`index.html`): a test wallet, or one key (`lkey1-...`); pay by QR code, payments, ask for money back, join small notes.
   The server knows the key of a test wallet, so its money moves to a key made in the browser at once.
@@ -31,10 +31,12 @@ languages and camera are used as they are.
 
 ```
 PAY_MODULES=../../pay/node_modules node build.js
+PAY_MODULES=... PQ_WASM=... node site.js                     # the same with the test chain's addresses and the headers: public/ is what is uploaded to Netlify
+PAY_MODULES=... PQ_WASM=... PLAYWRIGHT_PATH=... node test/live.mjs   # opens it against the live chain, takes a test wallet, pays (workflow "V9 pages, live check")
 PAY_MODULES=... PLAYWRIGHT_PATH=... node test/pages.mjs      # all pages in a browser with real proofs, 50 checks (also needs `npm ci` in pq/sdk/test/evm); SHOTS=dir keeps pictures
 PAY_MODULES=... SERVE=1 PORT=8099 node test/pages.mjs        # leaves the pages running on this computer, to try by hand
 node test/texts.js                                           # every text in Russian, Chinese and Vietnamese
 ```
 The contracts come from `pq/pool/build` (`tools/build.sh`), the prover from `pq/latheon-pq`.
 
-**Not done yet:** a commission for a marketplace, a withdrawal without the relayer on the page (the wallet has `withdrawTx`), a run of these pages on Nitro and on phones.
+**Not done yet:** a commission for a marketplace, a withdrawal without the relayer on the page (the wallet has `withdrawTx`), a run of these pages on phones.

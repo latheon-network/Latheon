@@ -1,0 +1,52 @@
+# The V9 pages against the live test chain: builds the site exactly as it is uploaded, opens it in a phone-sized browser, takes one test wallet and pays 37
+# test LTH. Needs no secrets. The site and the pictures are kept with the run.
+name: V9 pages, live check
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "An uploaded site to check, for example https://example.netlify.app/ (empty: the one built here)"
+        required: false
+        default: ""
+  push:
+    paths: ['pq/sdk/src/**', 'pq/pay/src/**', 'pq/pay/site.js', 'pq/pay/test/live.mjs', '.github/workflows/v9-pages.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v9-pages
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: latheon-network/l2-eval-ci
+          path: server
+          sparse-checkout: testnet/v9/vendor
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: |
+          (cd pay && npm ci --no-audit --no-fund > /dev/null) && mkdir -p /tmp/pw && cd /tmp/pw && npm init -y > /dev/null && npm install --no-audit --no-fund playwright@1.56.1 > /dev/null && npx playwright install --with-deps chromium > /dev/null
+      - name: Live check
+        env:
+          PAY_MODULES: ${{ github.workspace }}/pay/node_modules
+          PQ_WASM: ${{ github.workspace }}/server/testnet/v9/vendor/latheon_pq.wasm
+          PLAYWRIGHT_PATH: /tmp/pw/node_modules/playwright
+          SHOTS: ${{ github.workspace }}/shots
+          SHOW: '1'   # the pictures in the log too
+          SITE: ${{ inputs.site }}
+        run: node pq/pay/test/live.mjs
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: v9-pages
+          path: |
+            shots
+            pq/pay/public
+          retention-days: 14
