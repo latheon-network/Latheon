@@ -50,7 +50,64 @@
       "v8DiscloseLinkVerifier": "0xD56e01bB35bDCeFD7A8BE65158b2fEd500aab805",
       "v8Guardian": "0x1719434AE21D573e650D36B6eb81609867235fD7",
       "v81Verifier": "0xAaE2C4734AE248Ef9d0b2E33Ae73cE235BeC3Bb5",
-      "v81DiscloseLinkVerifier": "0x3576680B674D337694e7AbCC7690c73010B56bA6"
+      "v81DiscloseLinkVerifier": "0x3576680B674D337694e7AbCC7690c73010B56bA6",
+      "v9": {
+        "note": "V9, post-quantum hybrid (Groth16 and STARK). Testnet only, not reviewed, not audited, development keys. Installed 2 January 2027; read by the V9 pages, not by the demo.",
+        "commit": "021358771303ccce1c1218dde7749551ced70be2",
+        "relayer": "https://explorer.testnet.latheon.xyz/relay9/api",
+        "deployBlock": 28051,
+        "payRouter": "0xf7DA2BEb3d1E30C205B68d5Bc3F73879Cd72f129",
+        "router": "0x70A14482a26bd82f331E011F7A231d9fa6AbE214",
+        "mover": "0xCa270485915755519B9e651868b363CF8169F375",
+        "registry": "0x963EDFA28Fa06653Af87e76Fcd79a756CAe74846",
+        "verifiers": {
+          "stark": "0x0BcFe0d5CB9d3cE55B9D70929f4E537e11E54FF6",
+          "classic": "0xAaE2C4734AE248Ef9d0b2E33Ae73cE235BeC3Bb5"
+        },
+        "guardian": "0x1719434AE21D573e650D36B6eb81609867235fD7",
+        "pools": [
+          {
+            "amount": 50000,
+            "address": "0x2ac17900AF3E1D3c2a5AeB4920d65D05E54Bd618"
+          },
+          {
+            "amount": 10000,
+            "address": "0x9b85e64C9f42D0A43C20782b0CEB6ACF9A25154A"
+          },
+          {
+            "amount": 5000,
+            "address": "0xA1B9bd9caC1794DB7B09146E7C6a946bdeAfF4e7"
+          },
+          {
+            "amount": 1000,
+            "address": "0x37F8Af7b04D954E4B294f0f2ceB9f937F357dCe5"
+          },
+          {
+            "amount": 500,
+            "address": "0x827eE574Dc3a06DE315C45024962A70B827f6a2b"
+          },
+          {
+            "amount": 100,
+            "address": "0x906B8c17d45Afd1E7bFE75A2a79D04DbbD883Bb3"
+          },
+          {
+            "amount": 50,
+            "address": "0x31f88A2C86eE345E6a8da3E9a55c1e78547996aE"
+          },
+          {
+            "amount": 10,
+            "address": "0xb1d24b101C15bAe5abc1e361957bb9C8C7A8B128"
+          },
+          {
+            "amount": 5,
+            "address": "0x5B4545C73a70f8310c3c6d5a0ea48e23aCc175E9"
+          },
+          {
+            "amount": 1,
+            "address": "0xc15C352796b3A3345cfe5646FeB31f0a6a0c097f"
+          }
+        ]
+      }
     },
     "ethereum-sepolia": {
       "name": "Ethereum Sepolia",
