@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url), { chromium } = require(process.e
 let failed = 0; const check = (n, ok, x = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${x !== '' ? '   [' + x + ']' : ''}`); }, types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' };
 let base = process.env.SITE, cfg;
 if (!base) {
-  const { site } = require('../site.js'), s = await site(); const srv = createServer((q, a) => { const u = q.url.split('?')[0], f = path.join(s.out, u === '/' ? 'index.html' : path.normalize(u)); if (!f.startsWith(s.out) || !existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream', 'content-security-policy': s.CSP }); a.end(readFileSync(f)); });
+  const { site } = require('../site.js'), s = await site({ old: true }); const srv = createServer((q, a) => { const u = q.url.split('?')[0], f = path.join(s.out, path.normalize(u.endsWith('/') ? u + 'index.html' : u)); if (!f.startsWith(s.out) || !existsSync(f)) { a.writeHead(404); return a.end(); } a.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream', 'content-security-policy': s.CSP }); a.end(readFileSync(f)); });
   await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); base = `http://127.0.0.1:${srv.address().port}/`; cfg = s.cfg;
 } else cfg = await (await fetch(new URL('addresses.json', base))).json();
 const status = await (await fetch(cfg.relayer + '/status')).json(); check('the relayer serves these contracts', status.enabled && status.contract === cfg.contract.toLowerCase() && status.mover === cfg.mover.toLowerCase(), JSON.stringify(status.guest ?? 'no test wallets'));
@@ -24,6 +24,15 @@ try {
     const link = await shop.getAttribute('#w-link', 'href'); await buyer.evaluate((h) => { location.hash = h; }, link.slice(link.indexOf('#'))); await on(buyer, 'order'); await buyer.waitForFunction(() => !document.getElementById('pay').disabled); await shot(buyer, '4-order'); t = Date.now(); await buyer.click('#pay'); await on(buyer, 'done'); check('37 LTH paid', true, `${await buyer.textContent('#d-time')} on the screen, ${secs(t)} seen`); await shot(buyer, '5-paid');
     await shop.waitForFunction(() => !document.getElementById('waiting').classList.contains('on')); check('the shop sees it by itself', true, secs(t)); await shot(shop, '6-shop-paid');
     await buyer.goto(base); await on(buyer, 'wallet'); await buyer.waitForFunction(() => document.getElementById('b-total').textContent === '963'); check('opened again: 963 left', true); await shot(buyer, '7-after');
+  }
+  if (cfg.before) {   // the version before in the same place: a browser that has its key moves the money with one press
+    const g = await fetch(new URL('/relay/api/guest', cfg.relayer), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((x) => x.json()).catch(() => ({})); if (!g.key) console.log('NOTE no test wallet of the version before: moving is not checked. ' + (g.error ?? ''));
+    else {
+      const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); await c.addInitScript((k) => { localStorage['latheon-pay:keys'] = JSON.stringify([k]); }, g.key);
+      const before = await open(cfg.before, c); await on(before, 'wallet'); await before.waitForFunction(() => document.getElementById('b-total').textContent === '1000'); check('the version before opens in its folder, with its money', true); await shot(before, '8-before');
+      const p = await open('', c); await on(p, 'setup'); await shot(p, '9-offer'); const t = Date.now(); await p.click('#setup .before-go'); await on(p, 'wallet'); await p.waitForFunction(() => document.getElementById('b-total').textContent === '1000'); check('1000 LTH of the version before moved into the new wallet', true, secs(t)); await shot(p, '10-moved');
+      const q = await open(cfg.before, c); await on(q, 'wallet'); await q.waitForFunction(() => document.getElementById('b-total').textContent === '0'); check('the old wallet is empty', true);
+    }
   }
 } catch (e) { check('no step hangs', false, e.message.split('\n')[0]); for (const c of b.contexts()) for (const [i, p] of c.pages().entries()) { await shot(p, 'failed-' + i); console.log(await p.evaluate(() => [...document.querySelectorAll('section.on')].map((s) => 'NOTE on the screen: ' + s.innerText.replace(/\s+/g, ' ').slice(0, 400)).join('\n')).catch(() => '')); } }
 check('no errors and nothing blocked in the pages', !errors.length, errors.slice(0, 3).join(' | ')); await b.close(); process.exit(failed ? 1 : 0);

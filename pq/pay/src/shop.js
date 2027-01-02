@@ -1,12 +1,12 @@
 'use strict';
-const { $, show, short, store, setup, save, orderLink, refundFrom, files, codeFrom, linkCode } = require('./page'); require('./texts');
+const { $, show, short, store, setup, save, orderLink, refundFrom, files, codeFrom, linkCode } = require('./page'), before = require('./before'); require('./texts');
 const { receiptCard, receiptHtml, reportHtml, reportCsv, rows } = require('./paper'), { TEMPLATES } = require('../../../pay/src/report-templates');
 const { say, t, initLanguage, locale } = require('../../../pay/src/i18n'), { canScan, camera, stopCamera, drawQr, startProof } = require('../../../pay/src/prove-ui');
 const MAX_PRICE = 100000, MANY = 16;
 let env, w, order = null, timer = 0, started = 0, refunding = null, cart = new Map(), code = null;
 const why = (e) => e.reason || e.message, lth = (n) => n + ' LTH', orders = () => Object.values(w.store.get('orders', {})).sort((a, b) => b.k - a.k), returned = (o) => Object.values(w.store.get('refunds', {})).filter((x) => x.order === o.hash).reduce((s, x) => s + x.amount, 0);
 
-function home() { stopCamera(); order = null; refunding = null; clearTimeout(timer); $('price').value = ''; say($('err'), ''); if (!store.get('shop-saved')) return showKey(); cart = new Map(); drawGoods(); show('new'); balance(); }
+function home() { stopCamera(); order = null; refunding = null; clearTimeout(timer); $('price').value = ''; say($('err'), ''); if (!store.get('shop-saved')) return showKey(); cart = new Map(); drawGoods(); document.querySelector('.before').hidden = !env.cfg.before || !before.hasShop(); show('new'); balance(); }
 function showKey() { $('k-key').value = w.text; $('k-saved').checked = false; $('k-done').disabled = true; say($('k-copy'), 'Copy the key'); show('first'); }
 async function balance() { try { const s = await w.scan(); $('n-sum').textContent = lth(s.balance); say($('n-note'), ''); $('join').hidden = s.unspent.length <= MANY || !env.planJoins(s.unspent, env.pools.coins, { maxPayments: 1 }).length; } catch (e) { say($('n-note'), 'Could not read the network: {0}', why(e)); } }
 async function create() {
@@ -109,7 +109,7 @@ setup().then((e) => {
   env = e; w = env.open('shop') || env.create('shop');
   $('create').onclick = create; $('price').onkeydown = (ev) => { if (ev.key === 'Enter') create(); }; for (const id of ['cancel', 'next', 'l-back']) $(id).onclick = () => { code = null; home(); }; $('sales-btn').onclick = sales; $('refund-btn').onclick = openRefund; $('q-back').onclick = home; $('q-go').onclick = payRefund; $('q-read').onclick = () => readRefund($('q-code').value); $('join').onclick = join;
   $('goods-btn').onclick = editGoods; $('e-add').onclick = addGoods; $('e-price').onkeydown = (ev) => { if (ev.key === 'Enter') addGoods(); }; $('e-back').onclick = home; $('day-btn').onclick = openDay; $('market-btn').onclick = () => openMarket(); $('m-make').onclick = makeBook; $('m-take').onclick = () => takeSales($('m-list').value); $('m-back').onclick = home; $('d-back').onclick = home; $('d-go').onclick = closeDay; $('z-back').onclick = openDay;
-  $('q-scan').onclick = () => { $('q-camera').hidden = false; $('q-scan').hidden = true; camera($('q-camera'), (t) => { if (!refundFrom(t)) { say($('q-err'), 'This is not a refund code.'); return false; } readRefund(t); return true; }, (m) => { say($('q-err'), m); $('q-camera').hidden = true; }); };
+  $('q-scan').onclick = () => { $('q-camera').hidden = false; $('q-scan').hidden = true; camera($('q-camera'), (t) => { if (before.leave(env.cfg.before, t)) return true; if (!refundFrom(t)) { say($('q-err'), 'This is not a refund code.'); return false; } readRefund(t); return true; }, (m) => { say($('q-err'), m); $('q-camera').hidden = true; }); };
   $('key-btn').onclick = showKey; $('k-saved').onchange = () => { $('k-done').disabled = !$('k-saved').checked; }; $('k-done').onclick = () => { store.set('shop-saved', true); home(); }; $('k-copy').onclick = () => navigator.clipboard.writeText(w.text).then(() => say($('k-copy'), 'Copied'), () => say($('k-copy'), 'Could not copy')); $('k-file').onclick = () => save('latheon-shop-key.txt', w.text + '\n');
   window.addEventListener('hashchange', route); route();
 }).catch((e) => { say($('fatal'), e.message); show('error'); });

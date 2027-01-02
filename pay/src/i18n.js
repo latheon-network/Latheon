@@ -5,6 +5,8 @@ const { store } = require('./page');
 const D = {
   // common
   'Loading…': ['Загрузка…', '加载中…', 'Đang tải…'],
+  'This is the previous version. Money and orders stay here until you move them.': ['Это прежняя версия. Деньги и заказы остаются здесь, пока вы их не перенесёте.', '这是旧版本。资金和订单会留在这里，直到您将其转移。', 'Đây là phiên bản trước. Tiền và đơn hàng ở lại đây cho đến khi bạn chuyển đi.'],
+  'Open the new version': ['Открыть новую версию', '打开新版本', 'Mở phiên bản mới'],
   'Something is wrong': ['Что-то не так', '出错了', 'Có lỗi xảy ra'],
   'Back': ['Назад', '返回', 'Quay lại'],
   'Cancel': ['Отмена', '取消', 'Hủy'],

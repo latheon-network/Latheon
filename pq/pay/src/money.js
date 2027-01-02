@@ -1,6 +1,6 @@
 'use strict';
 // The wallet page: money in from an ordinary wallet, out to an ordinary address, and in from the pools before V9.
-const { $, show } = require('./page'), { say } = require('../../../pay/src/i18n');
+const { $, show, store } = require('./page'), before = require('./before'), { say } = require('../../../pay/src/i18n');
 const hexOf = (n) => '0x' + BigInt(n).toString(16), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** One thing at a time: while one of these runs, its button waits and a second press does nothing. */
 function task(button, state, err, why, f) { let on = false; return async () => { if (on) return; on = true; $(button).disabled = true; say($(err), ''); say($(state), ''); try { await f(); } catch (e) { say($(state), ''); const [k, ...a] = e.say || [why(e)]; say($(err), k, ...a); } finally { on = false; $(button).disabled = false; } }; }
@@ -53,7 +53,21 @@ function init({ env, wallet, why }) {
     try { const r = await wallet().moveIn(o, notes, { onProof: (i, n) => say($('y-state'), 'Proofs: {0} of {1}', i, n), onMoved: (x) => { done = x; } }); forget(); $('y-key').value = ''; say($('y-state'), 'Done: {0} LTH are in this wallet, private. The old key is empty.', r.moved); link('y-tx', r.txHashes.at(-1)); }
     catch (e) { forget(); if (done) throw tell('{0} LTH moved, then it stopped: {1}', done, why(e)); throw e; }
   }
+  /** Everything of the old version's keys in this browser, one key after another. */
+  let moving = false;
+  async function moveAll(own) {
+    if (moving) return; moving = true; const all = (c, ...x) => document.querySelectorAll('.before-' + c).forEach((e) => say(e, ...x)), go = (off) => document.querySelectorAll('.before-go').forEach((e) => { e.disabled = off; }); go(true); all('err', ''); let sum = 0, other = 0;
+    try {
+      all('state', 'Looking for your money…'); const o = await connect();
+      for (const k of before.keys(store)) {
+        const f = await o.find(k); if (f.unspent.length) { const had = sum; await own().moveIn(o, f.unspent, { onProof: (i, n) => all('state', 'Proofs: {0} of {1}', i, n), onMoved: (x) => { sum = had + x; } }); sum = had + f.balance; }
+        other += f.other; if (!f.other) before.done(store, k);
+      }
+      all('state', sum ? 'Done: {0} LTH are in this wallet, private. The old key is empty.' : 'The old keys have no money left.', sum); if (other) all('err', 'This key has {0} LTH in pools that cannot be moved here. Withdraw them in the old demo.', other); return true;
+    } catch (e) { all('state', ''); const [k, ...a] = e.say || [why(e)]; if (sum) all('err', '{0} LTH moved, then it stopped: {1}', sum, why(e)); else all('err', k, ...a); return sum > 0; } finally { moving = false; go(false); }
+  }
   $('add-btn').onclick = () => { link('i-tx', null); plan(); open('add', ['i-state', 'i-err']); }; $('out-btn').onclick = () => { link('u-tx', null); open('out', ['u-state', 'u-err']); }; $('old-btn').onclick = () => { forget(); link('y-tx', null); open('old', ['y-state', 'y-err']); };
   $('i-amount').oninput = plan; $('y-key').oninput = () => { if (found) forget(); }; $('i-go').onclick = task('i-go', 'i-state', 'i-err', why, deposit); $('u-go').onclick = task('u-go', 'u-state', 'u-err', why, withdraw); $('y-look').onclick = task('y-look', 'y-state', 'y-err', why, look); $('y-go').onclick = task('y-go', 'y-state', 'y-err', why, move);
+  return { moveAll };
 }
 module.exports = { init };

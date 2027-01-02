@@ -1,7 +1,7 @@
 'use strict';
 // Shared by the V9 pages: the chain, the relayer, the wallets of this browser. pay/src/i18n.js and prove-ui.js use this file in place
 // of their own page.js (see build.js), so the languages and the camera are the same as in today's pages.
-const { ethers } = require('./ethers'), { CIRCUITS } = require('../../../sdk/src/constants');
+const before = require('./before'), { ethers } = require('./ethers'), { CIRCUITS } = require('../../../sdk/src/constants');
 const $ = (id) => document.getElementById(id);
 const show = (id) => { document.querySelectorAll('main > section').forEach((s) => s.classList.toggle('on', s.id === id)); window.scrollTo(0, 0); };
 const short = (a) => a.slice(0, 6) + '…' + a.slice(-4), P = 'latheon-pay9:';
@@ -22,7 +22,8 @@ function starkWorker(wasm) {
   w.postMessage({ wasm }); return (words) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); w.postMessage({ id: n, words }); });
 }
 async function setup() {
-  const cfg = await (await fetch('addresses.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
+  const cfg = await (await fetch('addresses.json', { cache: 'no-store' })).json(); if (before.leave(cfg.before)) await new Promise(() => {}); window.addEventListener('hashchange', () => before.leave(cfg.before));
+  const sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
   const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm);
   const circuitOf = (n) => Promise.all([file(`circuits/${n}.wasm`, CIRCUITS[n].wasmSha256), file(`circuits/${n}_final.zkey`, CIRCUITS[n].zkeySha256)]).then(([w, zkey]) => ({ name: n, wasm: w, zkey })), circuit = () => circuitOf('withdraw_v7');
   const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkPool(wasm);
