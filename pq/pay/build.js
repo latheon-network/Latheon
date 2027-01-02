@@ -1,6 +1,6 @@
 'use strict';
 // Builds public/ of the V9 pages. Needs pay/node_modules (esbuild, snarkjs, ethers, qrcode-generator, jsqr), the prover's wasm and circuits/build.
-// Today's pages in pay/ are not touched; their languages, camera and style are used as they are. config.json is written by whoever serves it.
+// Today's pages in pay/ are not touched; their languages, camera and style are used as they are. addresses.json is written by whoever serves it.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), ROOT = path.resolve(__dirname, '..', '..'), PAY = path.join(ROOT, 'pay'), OUT = path.join(__dirname, 'public');
 const modules = [process.env.PAY_MODULES || path.join(PAY, 'node_modules')], esbuild = require(path.join(modules[0], 'esbuild')), src = (f) => path.join(__dirname, 'src', f);
 const empty = { name: 'empty', setup(b) { b.onResolve({ filter: /^(fs|path|crypto|os|readline)$/ }, (a) => ({ path: a.path, namespace: 'empty' })); b.onLoad({ filter: /.*/, namespace: 'empty' }, () => ({ contents: 'module.exports = { resolve: () => "" , join: () => "" };' })); } };

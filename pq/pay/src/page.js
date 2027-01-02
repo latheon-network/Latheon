@@ -22,7 +22,7 @@ function starkWorker(wasm) {
   w.postMessage({ wasm }); return (words) => new Promise((ok, no) => { waiting.set(++n, [ok, no]); w.postMessage({ id: n, words }); });
 }
 async function setup() {
-  const cfg = await (await fetch('config.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
+  const cfg = await (await fetch('addresses.json', { cache: 'no-store' })).json(), sdk = await import('../../sdk/src/index.js'), W = await import('../../sdk/src/wallet.js'), { createHost } = await import('../../sdk/src/host.js'), report = await import('../../sdk/src/report.js');
   const wasm = await file('latheon_pq.wasm', cfg.wasmSha256), prover = await sdk.loadProver(wasm);
   const circuitOf = (n) => Promise.all([file(`circuits/${n}.wasm`, CIRCUITS[n].wasmSha256), file(`circuits/${n}_final.zkey`, CIRCUITS[n].zkeySha256)]).then(([w, zkey]) => ({ name: n, wasm: w, zkey })), circuit = () => circuitOf('withdraw_v7');
   const rpc = sdk.httpProvider(cfg.rpcUrl), pools = await W.HybridPools.connect({ rpc, prover, host: createHost({ circuit, ethers }), contract: cfg.contract, addresses: cfg.pools, router: cfg.router, fromBlock: cfg.fromBlock }), relayer = new W.PayRelayer(cfg.relayer), stark = starkPool(wasm);
