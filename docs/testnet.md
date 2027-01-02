@@ -189,6 +189,7 @@ At the chain's minimum price of 0.1 gwei these cost about 0.001 to 0.005 LTH. A 
 ## How it is run
 
 - One rented server runs the node (Arbitrum Nitro), the explorer (Blockscout), the faucet and an HTTPS proxy. Setup, scripts and the CI rehearsals: [latheon-network/l2-eval-ci](https://github.com/latheon-network/l2-eval-ci), folder `testnet/`.
+- Since 1 January 2027 the chain runs ArbOS 61 (from block 28036; before that ArbOS 51) on Nitro v3.13.0, and a transaction sent through the inbox on Arbitrum Sepolia can be forced in without the sequencer after 12 hours instead of 96 (not tested).
 - The node is the only sequencer and the only validator. Its assertions on Arbitrum Sepolia are confirmed after the challenge period (30 minutes), so a withdrawal from the chain to Arbitrum Sepolia becomes executable after three waits in a row: the batch poster posts the batch that contains it (at low traffic it waits up to about an hour to fill a batch), the validator posts an assertion covering that batch (it checks every 15 minutes), and the assertion is confirmed after the challenge period. Measured on 24 October 2026: a withdrawal sent at 13:33 UTC was in a batch at 14:20, in an assertion at 14:43, confirmable at about 15:29, and claimed at 15:38, about two hours in total.
 - Public RPC and explorer API are rate-limited per IP (RPC 25 requests a second and 600 a minute; explorer API 40 a second); above that the answer is HTTP 429 with Retry-After. The node's debug methods are not exposed.
 - The endpoints are checked from outside every 15 minutes.

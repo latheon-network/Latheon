@@ -103,7 +103,7 @@ recipient and relayer fee from the vault in the same transaction. Finalization r
 ### 3.4 The window
 
 W must be longer than the time the sequencer can keep a challenge out: the force-inclusion delay. On the test
-chain that is 345,600 seconds, 96 hours (`docs/withdraw-without-our-interface.md`). The rollup owner can shorten
+chain that was 345,600 seconds, 96 hours, until 1 January 2027 and is 12 hours since (`docs/withdraw-without-our-interface.md`). The rollup owner can shorten
 it (`SequencerInbox` `maxTimeVariation`). A proposal for discussion: 12 hours of force-inclusion delay, W = 18
 hours, defence window D = 18 hours. With the front vault, users do not see W.
 
