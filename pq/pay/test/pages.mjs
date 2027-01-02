@@ -15,13 +15,13 @@ let passed = 0, failed = 0; const check = (n, ok, x = '') => { if (ok) passed++;
 const { out, wasmSha256 } = await build(), v = await startV9(), rpc = await v.chain.listen(0), rpcUrl = 'http://127.0.0.1:' + rpc.address().port;
 // ---- today's pools next to V9, with money in them
 const provider = new ethers.BrowserProvider(v.chain, undefined, { cacheTimeout: -1 }), owner = new ethers.Wallet(DEV_KEY, provider), old = await startOld({ signer: owner, chainId: v.chain.chainId, router: v.router }), oldKey = (await old.deposit(old.v81, 1687)).masterKey; v.mover = (await old.mover.getAddress()).toLowerCase(); await v.restart();
-// ---- the site: files, config.json, and the keys of test wallets made beforehand
+// ---- the site: files, addresses.json, and the keys of test wallets made beforehand
 const pools = await HybridPools.connect({ rpc: v.chain, prover: v.prover, host: v.host, contract: v.contract, addresses: v.pools, router: v.router }), maker = () => new HybridWallet({ pools, relayer: new PayRelayer(v.url), key: newKey(), store: memoryStore() }), guests = [];
 const fund = async (...coins) => { const w = maker(); for (const c of coins) await v.send(v.dev, await w.depositTx(c)); return w.text; }; for (let i = 0; i < 2; i++) guests.push(await fund(1000));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }, tx = [];
 const site = createServer((q, a) => {
   const url = q.url.split('?')[0], send = (s, t, b) => { a.writeHead(s, { 'content-type': t, 'content-security-policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' data: blob: ${rpcUrl} ${v.url}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` }); a.end(b); };
-  if (url === '/config.json') return send(200, types['.json'], JSON.stringify({ rpcUrl, relayer: v.url, contract: v.contract, router: v.router, pools: v.pools, fromBlock: 0, explorer: '', wasmSha256, guest: '/guest', mover: v.mover, old: old.cfg }));
+  if (url === '/addresses.json') return send(200, types['.json'], JSON.stringify({ rpcUrl, relayer: v.url, contract: v.contract, router: v.router, pools: v.pools, fromBlock: 0, explorer: '', wasmSha256, guest: '/guest', mover: v.mover, old: old.cfg }));
   if (url === '/guest') { const key = guests.shift(); return send(key ? 200 : 503, types['.json'], JSON.stringify(key ? { key, amount: 1000 } : { error: 'All test wallets are taken.' })); }
   const f = path.join(out, url === '/' ? 'index.html' : path.normalize(url)); if (!f.startsWith(out) || !existsSync(f)) return send(404, 'text/plain', 'no'); send(200, types[path.extname(f)] ?? 'application/octet-stream', readFileSync(f));
 });
